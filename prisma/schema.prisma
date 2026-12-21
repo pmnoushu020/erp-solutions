@@ -1,0 +1,1405 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ClientType {
+  BUSINESS
+  INDIVIDUAL
+}
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PAID
+  PARTIAL
+  OVERDUE
+  CANCELLED
+}
+
+enum EstimateStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  CONVERTED
+}
+
+enum CreditNoteStatus {
+  DRAFT
+  ISSUED
+  APPLIED
+  REFUNDED
+  CANCELLED
+}
+
+enum RefundPaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum RecurringFrequency {
+  WEEKLY
+  MONTHLY
+  QUARTERLY
+  YEARLY
+}
+
+enum RecurringStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REVERSED
+}
+
+model Workspace {
+  id              String           @id @default(cuid())
+  slug            String           @unique @default("default")
+  name            String           @default("ERP Solutions")
+  nameAr          String?          @default("حلول ERP")
+  vatNumber       String?
+  crNumber        String?
+  address         String?
+  defaultCurrency     String           @default("SAR")
+  defaultLanguage     String           @default("en")
+  defaultTaxRate      Decimal          @default(15.00) @db.Decimal(5, 2)
+  invoicePrefix            String           @default("INV")
+  defaultPaymentTerms      Int              @default(30)
+  defaultInvoiceNotes      String?
+  defaultInvoiceTerms      String?
+  invoicePreviewBeforeSave Boolean          @default(true)
+  showInvoiceProfitTab     Boolean          @default(false)
+  invoicingMethod          String           @default("BOTH")
+  invoiceLayout            String           @default("CLASSIC")
+  customFieldsTitle        String           @default("Invoice More Information")
+  customFieldsTitleAr      String?          @default("معلومات إضافية للفاتورة")
+  enableItemNotes          Boolean          @default(false)
+  defaultOrderSourceId     String?
+  orderSourceMandatory     Boolean          @default(false)
+  shippingEnabled          Boolean          @default(true)
+  codFeeOptionId           String?
+  estimatesEnabled         Boolean          @default(true)
+  estimatePrefix           String           @default("")
+  estimateNextNumber       Int              @default(1)
+  estimateNumberPadding    Int              @default(6)
+  estimateApplyOffers      Boolean          @default(false)
+  estimateAllowManualItems Boolean          @default(true)
+  salesOrdersEnabled       Boolean          @default(false)
+  clientCodePrefix         String           @default("CLI-")
+  clientNextNumber         Int              @default(1)
+  clientNumberPadding      Int              @default(6)
+  defaultClientType        String           @default("BOTH")
+  defaultClientCountry     String           @default("SA")
+  clientOpeningBalance     Boolean          @default(false)
+  clientCreditLimit        Boolean          @default(false)
+  clientCreditPeriodLimit  Boolean          @default(false)
+  requireClientEmail       Boolean          @default(false)
+  requireClientPhone       Boolean          @default(false)
+  requireBusinessVat       Boolean          @default(false)
+  clientPortalSettings     Json?
+  inventorySettings        Json?
+  purchaseSettings         Json?
+  financeSettings          Json?
+  accountingSettings       Json?
+  employeeSettings         Json?
+  templateSettings         Json?
+  systemSettings           Json?
+  enabledModules           String[]         @default(["sales.invoicing"])
+  currencies      CurrencyConfig[]
+  languages       LanguageConfig[]
+  clients         Client[]
+  invoices        Invoice[]
+  invoiceCustomFields InvoiceCustomField[]
+  itemNotes       ItemNote[]
+  priceLists      PriceList[]
+  orderSources    OrderSource[]
+  shippingOptions ShippingOption[]
+  clientCategories ClientCategory[]
+  clientRelatedForms ClientRelatedForm[]
+  itemGroups       ItemGroup[]
+  products         Product[]
+  warehouses       Warehouse[]
+  requisitions     Requisition[]
+  stocktakings     Stocktaking[]
+  suppliers        Supplier[]
+  purchaseInvoices PurchaseInvoice[]
+  purchaseRefunds  PurchaseRefund[]
+  debitNotes       DebitNote[]
+  supplierPayments SupplierPayment[]
+  treasuryAccounts TreasuryAccount[]
+  expenses         Expense[]
+  incomes          Income[]
+  chartAccounts    ChartAccount[]
+  costCenters      CostCenter[]
+  journalEntries   JournalEntry[]
+  fixedAssets      FixedAsset[]
+  estimates       Estimate[]
+  creditNotes     CreditNote[]
+  refundReceipts  RefundReceipt[]
+  recurringInvoices RecurringInvoice[]
+  clientPayments  ClientPayment[]
+  zatcaSettings   ZatcaSettings?
+  zatcaBranches   ZatcaBranch[]
+  zatcaTaxCodes   ZatcaTaxCode[]
+  employeeRoles   EmployeeRole[]
+  employees       Employee[]
+  users           User[]
+  activityLogs    ActivityLog[]
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+}
+
+model CurrencyConfig {
+  id           String    @id @default(cuid())
+  workspaceId  String
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  code         String
+  name         String
+  nameAr       String?
+  symbol       String
+  exchangeRate Decimal   @default(1.0000) @db.Decimal(12, 4)
+  isDefault    Boolean   @default(false)
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([workspaceId, code])
+  @@index([workspaceId])
+}
+
+model LanguageConfig {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  code        String
+  name        String
+  nativeName  String
+  direction   String    @default("ltr")
+  isDefault   Boolean   @default(false)
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([workspaceId, code])
+  @@index([workspaceId])
+}
+
+model Client {
+  id               String     @id @default(cuid())
+  workspaceId      String
+  workspace        Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  clientCode       String
+  clientMutationId String?    @unique
+  type             ClientType @default(BUSINESS)
+  name             String
+  nameAr           String?
+  contactPerson    String?
+  nationalId       String?
+  email            String?
+  phone            String?
+  vatNumber        String?
+  crNumber         String?
+  address          String?
+  city             String?
+  country          String     @default("SA")
+  postalCode       String?
+  currency         String     @default("SAR")
+  paymentTerms     Int        @default(30)
+  notes            String?
+  isActive         Boolean    @default(true)
+  invoices         Invoice[]
+  estimates        Estimate[]
+  creditNotes      CreditNote[]
+  refundReceipts   RefundReceipt[]
+  recurringInvoices RecurringInvoice[]
+  clientPayments   ClientPayment[]
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  @@unique([workspaceId, clientCode])
+  @@index([workspaceId])
+  @@index([name])
+  @@index([email])
+  @@index([vatNumber])
+}
+
+model Invoice {
+  id               String        @id @default(cuid())
+  workspaceId      String
+  workspace        Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  invoiceNumber    String
+  clientMutationId String?       @unique
+  clientId         String
+  client           Client        @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  status           InvoiceStatus @default(DRAFT)
+  issueDate        DateTime      @default(now())
+  dueDate          DateTime
+  currency         String        @default("SAR")
+  taxRate          Decimal       @default(15.00) @db.Decimal(5, 2)
+  discountType     String        @default("FIXED")
+  discountValue    Decimal       @default(0.00) @db.Decimal(12, 2)
+  subtotal         Decimal       @db.Decimal(14, 2)
+  discountAmount   Decimal       @default(0.00) @db.Decimal(14, 2)
+  taxAmount        Decimal       @db.Decimal(14, 2)
+  total            Decimal       @db.Decimal(14, 2)
+  paidAmount       Decimal       @default(0.00) @db.Decimal(14, 2)
+  notes            String?
+  terms            String?
+  customFields     Json?
+  items            InvoiceItem[]
+  creditNotes      CreditNote[]
+  refundReceipts   RefundReceipt[]
+  clientPayments   ClientPayment[]
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  @@unique([workspaceId, invoiceNumber])
+  @@index([workspaceId])
+  @@index([clientId])
+  @@index([status])
+  @@index([issueDate])
+}
+
+model InvoiceItem {
+  id            String  @id @default(cuid())
+  invoiceId     String
+  invoice       Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  description   String
+  descriptionAr String?
+  itemNote      String?
+  quantity      Decimal @db.Decimal(12, 2)
+  unitPrice     Decimal @db.Decimal(14, 2)
+  costPrice     Decimal @default(0.00) @db.Decimal(14, 2)
+  discount      Decimal @default(0.00) @db.Decimal(12, 2)
+  taxRate       Decimal @default(15.00) @db.Decimal(5, 2)
+  taxAmount     Decimal @db.Decimal(14, 2)
+  lineTotal     Decimal @db.Decimal(14, 2)
+  sortOrder     Int     @default(0)
+
+  @@index([invoiceId])
+}
+
+model InvoiceCustomField {
+  id           String    @id @default(cuid())
+  workspaceId  String
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  fieldKey     String
+  fieldType    String
+  label        String
+  labelAr      String?
+  placeholder  String?
+  defaultValue String?
+  options      Json?
+  required     Boolean   @default(false)
+  showOnPrint  Boolean   @default(true)
+  sortOrder    Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([workspaceId, fieldKey])
+  @@index([workspaceId])
+}
+
+model ItemNote {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  title       String
+  content     String
+  contentAr   String?
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([workspaceId])
+}
+
+model PriceList {
+  id              String          @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name            String
+  nameAr          String?
+  description     String?
+  currency        String          @default("SAR")
+  pricingType     String          @default("CUSTOM")
+  adjustmentType  String?
+  adjustmentValue Decimal?        @db.Decimal(8, 2)
+  isDefault       Boolean         @default(false)
+  isActive        Boolean         @default(true)
+  items           PriceListItem[]
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([workspaceId])
+}
+
+model PriceListItem {
+  id          String    @id @default(cuid())
+  priceListId String
+  priceList   PriceList @relation(fields: [priceListId], references: [id], onDelete: Cascade)
+  itemName    String
+  sku         String?
+  unitPrice   Decimal   @db.Decimal(14, 2)
+  minQty      Decimal   @default(1.00) @db.Decimal(12, 2)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([priceListId])
+}
+
+model OrderSource {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  isActive    Boolean   @default(true)
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([workspaceId])
+}
+
+model Estimate {
+  id                 String         @id @default(cuid())
+  workspaceId        String
+  workspace          Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  estimateNumber     String
+  clientMutationId   String?        @unique
+  clientId           String
+  client             Client         @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  status             EstimateStatus @default(DRAFT)
+  issueDate          DateTime       @default(now())
+  expiryDate         DateTime
+  currency           String         @default("SAR")
+  taxRate            Decimal        @default(15.00) @db.Decimal(5, 2)
+  discountType       String         @default("FIXED")
+  discountValue      Decimal        @default(0.00) @db.Decimal(12, 2)
+  subtotal           Decimal        @db.Decimal(14, 2)
+  discountAmount     Decimal        @default(0.00) @db.Decimal(14, 2)
+  taxAmount          Decimal        @db.Decimal(14, 2)
+  shippingFee        Decimal        @default(0.00) @db.Decimal(14, 2)
+  adjustmentLabel    String?
+  adjustmentAmount   Decimal        @default(0.00) @db.Decimal(14, 2)
+  depositAmount      Decimal        @default(0.00) @db.Decimal(14, 2)
+  total              Decimal        @db.Decimal(14, 2)
+  notes              String?
+  terms              String?
+  attachments        Json?
+  convertedInvoiceId String?
+  items              EstimateItem[]
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  @@unique([workspaceId, estimateNumber])
+  @@index([workspaceId])
+  @@index([clientId])
+  @@index([status])
+  @@index([issueDate])
+}
+
+model EstimateItem {
+  id            String   @id @default(cuid())
+  estimateId    String
+  estimate      Estimate @relation(fields: [estimateId], references: [id], onDelete: Cascade)
+  description   String
+  descriptionAr String?
+  quantity      Decimal  @db.Decimal(12, 2)
+  unitPrice     Decimal  @db.Decimal(14, 2)
+  discount      Decimal  @default(0.00) @db.Decimal(12, 2)
+  taxRate       Decimal  @default(15.00) @db.Decimal(5, 2)
+  taxAmount     Decimal  @db.Decimal(14, 2)
+  lineTotal     Decimal  @db.Decimal(14, 2)
+  sortOrder     Int      @default(0)
+
+  @@index([estimateId])
+}
+
+model CreditNote {
+  id               String           @id @default(cuid())
+  workspaceId      String
+  workspace        Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  creditNoteNumber String
+  clientMutationId String?          @unique
+  clientId         String
+  client           Client           @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  invoiceId        String?
+  invoice          Invoice?         @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  status           CreditNoteStatus @default(DRAFT)
+  issueDate        DateTime         @default(now())
+  currency         String           @default("SAR")
+  taxRate          Decimal          @default(15.00) @db.Decimal(5, 2)
+  discountType     String           @default("FIXED")
+  discountValue    Decimal          @default(0.00) @db.Decimal(12, 2)
+  subtotal         Decimal          @db.Decimal(14, 2)
+  discountAmount   Decimal          @default(0.00) @db.Decimal(14, 2)
+  taxAmount        Decimal          @db.Decimal(14, 2)
+  shippingFee      Decimal          @default(0.00) @db.Decimal(14, 2)
+  adjustmentLabel  String?
+  adjustmentAmount Decimal          @default(0.00) @db.Decimal(14, 2)
+  depositAmount    Decimal          @default(0.00) @db.Decimal(14, 2)
+  total            Decimal          @db.Decimal(14, 2)
+  reason           String?
+  notes            String?
+  attachments      Json?
+  items            CreditNoteItem[]
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@unique([workspaceId, creditNoteNumber])
+  @@index([workspaceId])
+  @@index([clientId])
+  @@index([invoiceId])
+  @@index([status])
+  @@index([issueDate])
+}
+
+model CreditNoteItem {
+  id            String     @id @default(cuid())
+  creditNoteId  String
+  creditNote    CreditNote @relation(fields: [creditNoteId], references: [id], onDelete: Cascade)
+  description   String
+  descriptionAr String?
+  quantity      Decimal    @db.Decimal(12, 2)
+  unitPrice     Decimal    @db.Decimal(14, 2)
+  discount      Decimal    @default(0.00) @db.Decimal(12, 2)
+  taxRate       Decimal    @default(15.00) @db.Decimal(5, 2)
+  taxAmount     Decimal    @db.Decimal(14, 2)
+  lineTotal     Decimal    @db.Decimal(14, 2)
+  sortOrder     Int        @default(0)
+
+  @@index([creditNoteId])
+}
+
+model RefundReceipt {
+  id               String              @id @default(cuid())
+  workspaceId      String
+  workspace        Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  refundNumber     String
+  clientMutationId String?             @unique
+  clientId         String
+  client           Client              @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  invoiceId        String?
+  invoice          Invoice?            @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  paymentStatus    RefundPaymentStatus @default(COMPLETED)
+  paymentMethod    String              @default("BANK_TRANSFER")
+  refundDate       DateTime            @default(now())
+  currency         String              @default("SAR")
+  amount           Decimal             @db.Decimal(14, 2)
+  referenceNo      String?
+  reason           String?
+  notes            String?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  @@unique([workspaceId, refundNumber])
+  @@index([workspaceId])
+  @@index([clientId])
+  @@index([invoiceId])
+  @@index([paymentStatus])
+  @@index([refundDate])
+}
+
+model RecurringInvoice {
+  id               String                 @id @default(cuid())
+  workspaceId      String
+  workspace        Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  recurringNumber  String
+  subscriptionName String
+  clientMutationId String?                @unique
+  clientId         String
+  client           Client                 @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  frequency        RecurringFrequency     @default(MONTHLY)
+  status           RecurringStatus        @default(ACTIVE)
+  startDate        DateTime               @default(now())
+  nextRunDate      DateTime
+  endDate          DateTime?
+  currency         String                 @default("SAR")
+  taxRate          Decimal                @default(15.00) @db.Decimal(5, 2)
+  discountType     String                 @default("FIXED")
+  discountValue    Decimal                @default(0.00) @db.Decimal(12, 2)
+  subtotal         Decimal                @db.Decimal(14, 2)
+  discountAmount   Decimal                @default(0.00) @db.Decimal(14, 2)
+  taxAmount        Decimal                @db.Decimal(14, 2)
+  total            Decimal                @db.Decimal(14, 2)
+  notes            String?
+  terms            String?
+  items            RecurringInvoiceItem[]
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+
+  @@unique([workspaceId, recurringNumber])
+  @@index([workspaceId])
+  @@index([clientId])
+  @@index([status])
+  @@index([nextRunDate])
+}
+
+model RecurringInvoiceItem {
+  id                 String           @id @default(cuid())
+  recurringInvoiceId String
+  recurringInvoice   RecurringInvoice @relation(fields: [recurringInvoiceId], references: [id], onDelete: Cascade)
+  description        String
+  descriptionAr      String?
+  quantity           Decimal          @db.Decimal(12, 2)
+  unitPrice          Decimal          @db.Decimal(14, 2)
+  discount           Decimal          @default(0.00) @db.Decimal(12, 2)
+  taxRate            Decimal          @default(15.00) @db.Decimal(5, 2)
+  taxAmount          Decimal          @db.Decimal(14, 2)
+  lineTotal          Decimal          @db.Decimal(14, 2)
+  sortOrder          Int              @default(0)
+
+  @@index([recurringInvoiceId])
+}
+
+model ClientPayment {
+  id               String        @id @default(cuid())
+  workspaceId      String
+  workspace        Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  paymentNumber    String
+  clientMutationId String?       @unique
+  clientId         String
+  client           Client        @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  invoiceId        String?
+  invoice          Invoice?      @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  status           PaymentStatus @default(COMPLETED)
+  paymentMethod    String        @default("BANK_TRANSFER")
+  paymentDate      DateTime      @default(now())
+  currency         String        @default("SAR")
+  amount           Decimal       @db.Decimal(14, 2)
+  referenceNo      String?
+  notes            String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  @@unique([workspaceId, paymentNumber])
+  @@index([workspaceId])
+  @@index([clientId])
+  @@index([invoiceId])
+  @@index([status])
+  @@index([paymentDate])
+}
+
+model ShippingOption {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  nameAr      String?
+  optionType  String    @default("SHIPPING")
+  fee         Decimal   @default(0.00) @db.Decimal(14, 2)
+  taxRate     Decimal   @default(15.00) @db.Decimal(5, 2)
+  taxLabel    String?
+  account     String    @default("Shipping Income")
+  description String?
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([workspaceId])
+}
+
+model ClientCategory {
+  id          String           @id @default(cuid())
+  workspaceId String
+  workspace   Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  nameAr      String?
+  parentId    String?
+  parent      ClientCategory?  @relation("ClientCategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children    ClientCategory[] @relation("ClientCategoryTree")
+  description String?
+  isActive    Boolean          @default(true)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([workspaceId])
+  @@index([parentId])
+}
+
+model ClientRelatedForm {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  formKey     String
+  description String?
+  isActive    Boolean   @default(true)
+  permissions Json?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([workspaceId, formKey])
+  @@index([workspaceId])
+}
+
+model ItemGroup {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  nameAr      String?
+  category    String?
+  brand       String?
+  description String?
+  attributes  Json?
+  isActive    Boolean   @default(true)
+  products    Product[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId])
+}
+
+model Product {
+  id            String     @id @default(cuid())
+  workspaceId   String
+  workspace     Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  code          String
+  barcode       String?
+  type          String     @default("PRODUCT")
+  name          String
+  nameAr        String?
+  description   String?
+  category      String?
+  brand         String?
+  itemGroupId   String?
+  itemGroup     ItemGroup? @relation(fields: [itemGroupId], references: [id], onDelete: SetNull)
+  unit          String     @default("Pcs")
+  costPrice     Decimal    @default(0.00) @db.Decimal(14, 2)
+  sellingPrice  Decimal    @default(0.00) @db.Decimal(14, 2)
+  taxRate       Decimal    @default(15.00) @db.Decimal(5, 2)
+  stockQty      Decimal    @default(0.00) @db.Decimal(12, 2)
+  lowStockAlert Decimal    @default(5.00) @db.Decimal(12, 2)
+  imageUrl      String?
+  isActive      Boolean    @default(true)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  @@unique([workspaceId, code])
+  @@index([workspaceId])
+  @@index([itemGroupId])
+}
+
+model Requisition {
+  id                String            @id @default(cuid())
+  workspaceId       String
+  workspace         Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  requisitionNumber String
+  type              String            @default("INBOUND")
+  source            String            @default("MANUAL")
+  warehouse         String            @default("Main Warehouse")
+  targetWarehouse   String?
+  status            String            @default("DRAFT")
+  requisitionDate   DateTime          @default(now())
+  referenceNo       String?
+  notes             String?
+  items             RequisitionItem[]
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  @@unique([workspaceId, requisitionNumber])
+  @@index([workspaceId])
+  @@index([status])
+  @@index([source])
+  @@index([warehouse])
+}
+
+model RequisitionItem {
+  id            String      @id @default(cuid())
+  requisitionId String
+  requisition   Requisition @relation(fields: [requisitionId], references: [id], onDelete: Cascade)
+  productId     String?
+  productName   String
+  code          String?
+  unit          String      @default("Pcs")
+  quantity      Decimal     @db.Decimal(12, 2)
+  unitCost      Decimal     @default(0.00) @db.Decimal(14, 2)
+  notes         String?
+
+  @@index([requisitionId])
+}
+
+model Warehouse {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  code        String
+  name        String
+  nameAr      String?
+  location                 String?
+  shippingAddress          String?
+  manager                  String?
+  phone                    String?
+  description              String?
+  viewPermission           String    @default("EVERYONE")
+  viewUsers                String[]  @default([])
+  createInvoicesPermission String    @default("EVERYONE")
+  createInvoicesUsers      String[]  @default([])
+  updateStockPermission    String    @default("EVERYONE")
+  updateStockUsers         String[]  @default([])
+  isPrimary                Boolean   @default(false)
+  isActive    Boolean   @default(true)
+  employees   Employee[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([workspaceId, code])
+  @@index([workspaceId])
+}
+
+model Stocktaking {
+  id                String            @id @default(cuid())
+  workspaceId       String
+  workspace         Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  stocktakingNumber String
+  warehouse         String            @default("Primary Warehouse")
+  status            String            @default("DRAFT")
+  stocktakingDate   DateTime          @default(now())
+  notes             String?
+  items             StocktakingItem[]
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  @@unique([workspaceId, stocktakingNumber])
+  @@index([workspaceId])
+  @@index([status])
+  @@index([warehouse])
+}
+
+model StocktakingItem {
+  id            String      @id @default(cuid())
+  stocktakingId String
+  stocktaking   Stocktaking @relation(fields: [stocktakingId], references: [id], onDelete: Cascade)
+  productId     String?
+  productName   String
+  code          String?
+  unit          String      @default("Pcs")
+  systemQty     Decimal     @default(0.00) @db.Decimal(12, 2)
+  countedQty    Decimal     @default(0.00) @db.Decimal(12, 2)
+  unitCost      Decimal     @default(0.00) @db.Decimal(14, 2)
+  notes         String?
+
+  @@index([stocktakingId])
+}
+
+model Supplier {
+  id               String            @id @default(cuid())
+  workspaceId      String
+  workspace        Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  supplierCode     String
+  type             String            @default("BUSINESS")
+  name             String
+  nameAr           String?
+  contactPerson    String?
+  email            String?
+  phone            String?
+  vatNumber        String?
+  crNumber         String?
+  address          String?
+  city             String?
+  country          String            @default("SA")
+  currency         String            @default("SAR")
+  paymentTerms       Int               @default(30)
+  openingBalance     Decimal           @default(0.00) @db.Decimal(14, 2)
+  openingBalanceDate DateTime?
+  bankName           String?
+  accountName        String?
+  accountNumber      String?
+  iban               String?
+  swiftCode          String?
+  attachments        Json?
+  notes              String?
+  isActive         Boolean           @default(true)
+  purchaseInvoices PurchaseInvoice[]
+  purchaseRefunds  PurchaseRefund[]
+  debitNotes       DebitNote[]
+  supplierPayments SupplierPayment[]
+  expenses         Expense[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@unique([workspaceId, supplierCode])
+  @@index([workspaceId])
+  @@index([name])
+}
+
+model PurchaseInvoice {
+  id               String                @id @default(cuid())
+  workspaceId      String
+  workspace        Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  invoiceNumber    String
+  supplierId       String
+  supplier         Supplier              @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  warehouse        String?
+  status           String                @default("DRAFT")
+  issueDate        DateTime              @default(now())
+  paymentTerms     Int                   @default(30)
+  dueDate          DateTime
+  currency         String                @default("SAR")
+  taxRate          Decimal               @default(15.00) @db.Decimal(5, 2)
+  subtotal         Decimal               @default(0.00) @db.Decimal(14, 2)
+  discountType     String                @default("FIXED")
+  discountValue    Decimal               @default(0.00) @db.Decimal(12, 2)
+  discountAmount   Decimal               @default(0.00) @db.Decimal(14, 2)
+  taxAmount        Decimal               @default(0.00) @db.Decimal(14, 2)
+  shippingFee      Decimal               @default(0.00) @db.Decimal(14, 2)
+  adjustmentLabel  String?
+  adjustmentAmount Decimal               @default(0.00) @db.Decimal(14, 2)
+  depositAmount    Decimal               @default(0.00) @db.Decimal(14, 2)
+  total            Decimal               @default(0.00) @db.Decimal(14, 2)
+  paidAmount       Decimal               @default(0.00) @db.Decimal(14, 2)
+  referenceNo      String?
+  notes            String?
+  terms            String?
+  attachments      Json?
+  items            PurchaseInvoiceItem[]
+  purchaseRefunds  PurchaseRefund[]
+  debitNotes       DebitNote[]
+  supplierPayments SupplierPayment[]
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  @@unique([workspaceId, invoiceNumber])
+  @@index([workspaceId])
+  @@index([supplierId])
+  @@index([status])
+  @@index([issueDate])
+}
+
+model PurchaseInvoiceItem {
+  id                String          @id @default(cuid())
+  purchaseInvoiceId String
+  purchaseInvoice   PurchaseInvoice @relation(fields: [purchaseInvoiceId], references: [id], onDelete: Cascade)
+  productId         String?
+  description       String
+  unit              String          @default("Pcs")
+  quantity          Decimal         @db.Decimal(12, 2)
+  unitCost          Decimal         @db.Decimal(14, 2)
+  taxRate           Decimal         @default(15.00) @db.Decimal(5, 2)
+  taxAmount         Decimal         @default(0.00) @db.Decimal(14, 2)
+  lineTotal         Decimal         @default(0.00) @db.Decimal(14, 2)
+
+  @@index([purchaseInvoiceId])
+}
+
+model PurchaseRefund {
+  id                String           @id @default(cuid())
+  workspaceId       String
+  workspace         Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  refundNumber      String
+  supplierId        String
+  supplier          Supplier         @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  purchaseInvoiceId String?
+  purchaseInvoice   PurchaseInvoice? @relation(fields: [purchaseInvoiceId], references: [id], onDelete: SetNull)
+  paymentStatus     String           @default("COMPLETED")
+  paymentMethod     String           @default("BANK_TRANSFER")
+  refundDate        DateTime         @default(now())
+  currency          String           @default("SAR")
+  amount            Decimal          @db.Decimal(14, 2)
+  referenceNo       String?
+  reason            String?
+  notes             String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  @@unique([workspaceId, refundNumber])
+  @@index([workspaceId])
+  @@index([supplierId])
+  @@index([purchaseInvoiceId])
+  @@index([paymentStatus])
+}
+
+model DebitNote {
+  id                String           @id @default(cuid())
+  workspaceId       String
+  workspace         Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  debitNoteNumber   String
+  supplierId        String
+  supplier          Supplier         @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  purchaseInvoiceId String?
+  purchaseInvoice   PurchaseInvoice? @relation(fields: [purchaseInvoiceId], references: [id], onDelete: SetNull)
+  status            String           @default("DRAFT")
+  issueDate         DateTime         @default(now())
+  currency          String           @default("SAR")
+  taxRate           Decimal          @default(15.00) @db.Decimal(5, 2)
+  subtotal          Decimal          @default(0.00) @db.Decimal(14, 2)
+  taxAmount         Decimal          @default(0.00) @db.Decimal(14, 2)
+  total             Decimal          @default(0.00) @db.Decimal(14, 2)
+  reason            String?
+  notes             String?
+  items             DebitNoteItem[]
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  @@unique([workspaceId, debitNoteNumber])
+  @@index([workspaceId])
+  @@index([supplierId])
+  @@index([purchaseInvoiceId])
+  @@index([status])
+}
+
+model DebitNoteItem {
+  id          String    @id @default(cuid())
+  debitNoteId String
+  debitNote   DebitNote @relation(fields: [debitNoteId], references: [id], onDelete: Cascade)
+  productId   String?
+  description String
+  unit        String    @default("Pcs")
+  quantity    Decimal   @db.Decimal(12, 2)
+  unitCost    Decimal   @db.Decimal(14, 2)
+  taxRate     Decimal   @default(15.00) @db.Decimal(5, 2)
+  taxAmount   Decimal   @default(0.00) @db.Decimal(14, 2)
+  lineTotal   Decimal   @default(0.00) @db.Decimal(14, 2)
+
+  @@index([debitNoteId])
+}
+
+model SupplierPayment {
+  id                String           @id @default(cuid())
+  workspaceId       String
+  workspace         Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  paymentNumber     String
+  supplierId        String
+  supplier          Supplier         @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  purchaseInvoiceId String?
+  purchaseInvoice   PurchaseInvoice? @relation(fields: [purchaseInvoiceId], references: [id], onDelete: SetNull)
+  status            String           @default("COMPLETED")
+  paymentMethod     String           @default("BANK_TRANSFER")
+  paymentDate       DateTime         @default(now())
+  currency          String           @default("SAR")
+  amount            Decimal          @db.Decimal(14, 2)
+  referenceNo       String?
+  notes             String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  @@unique([workspaceId, paymentNumber])
+  @@index([workspaceId])
+  @@index([supplierId])
+  @@index([purchaseInvoiceId])
+  @@index([status])
+}
+
+model TreasuryAccount {
+  id             String    @id @default(cuid())
+  workspaceId    String
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  accountCode    String
+  type           String    @default("TREASURY")
+  name           String
+  nameAr         String?
+  bankName       String?
+  accountNumber  String?
+  iban           String?
+  swiftCode      String?
+  currency       String    @default("SAR")
+  openingBalance Decimal   @default(0.00) @db.Decimal(14, 2)
+  currentBalance Decimal   @default(0.00) @db.Decimal(14, 2)
+  isDefault          Boolean   @default(false)
+  isActive           Boolean   @default(true)
+  allowOverdraft     Boolean   @default(true)
+  viewPermission     String    @default("EVERYONE")
+  depositPermission  String    @default("EVERYONE")
+  withdrawPermission String    @default("EVERYONE")
+  viewUsers          String[]  @default([])
+  chartAccountId String?
+  notes          String?
+  expenses       Expense[]
+  incomes        Income[]
+  employees      Employee[]
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([workspaceId, accountCode])
+  @@index([workspaceId])
+}
+
+model Expense {
+  id                String           @id @default(cuid())
+  workspaceId       String
+  workspace         Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  expenseNumber     String
+  treasuryAccountId String?
+  treasuryAccount   TreasuryAccount? @relation(fields: [treasuryAccountId], references: [id], onDelete: SetNull)
+  supplierId        String?
+  supplier          Supplier?        @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  costCenterId      String?
+  costCenter        CostCenter?      @relation(fields: [costCenterId], references: [id], onDelete: SetNull)
+  category          String?
+  vendor            String?
+  description       String
+  amount            Decimal          @db.Decimal(14, 2)
+  taxType           String           @default("EXCLUSIVE")
+  taxCode           String?
+  taxRate           Decimal          @default(0.00) @db.Decimal(5, 2)
+  taxAmount         Decimal          @default(0.00) @db.Decimal(14, 2)
+  total             Decimal          @db.Decimal(14, 2)
+  currency          String           @default("SAR")
+  expenseDate       DateTime         @default(now())
+  paymentMethod     String           @default("BANK_TRANSFER")
+  status            String           @default("PAID")
+  referenceNo       String?
+  notes             String?
+  attachments       Json?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  @@unique([workspaceId, expenseNumber])
+  @@index([workspaceId])
+  @@index([treasuryAccountId])
+  @@index([supplierId])
+  @@index([costCenterId])
+  @@index([expenseDate])
+  @@index([status])
+}
+
+model Income {
+  id                String           @id @default(cuid())
+  workspaceId       String
+  workspace         Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  incomeNumber      String
+  treasuryAccountId String?
+  treasuryAccount   TreasuryAccount? @relation(fields: [treasuryAccountId], references: [id], onDelete: SetNull)
+  category          String?
+  payer             String?
+  description       String
+  amount            Decimal          @db.Decimal(14, 2)
+  taxRate           Decimal          @default(0.00) @db.Decimal(5, 2)
+  taxAmount         Decimal          @default(0.00) @db.Decimal(14, 2)
+  total             Decimal          @db.Decimal(14, 2)
+  currency          String           @default("SAR")
+  incomeDate        DateTime         @default(now())
+  paymentMethod     String           @default("BANK_TRANSFER")
+  status            String           @default("RECEIVED")
+  referenceNo       String?
+  notes             String?
+  attachments       Json?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  @@unique([workspaceId, incomeNumber])
+  @@index([workspaceId])
+  @@index([treasuryAccountId])
+  @@index([incomeDate])
+  @@index([status])
+}
+
+model ZatcaSettings {
+  id               String    @id @default(cuid())
+  workspaceId      String    @unique
+  workspace        Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  organizationName String    @default("ERP Solutions")
+  vatNumber        String?
+  crNumber         String?
+  industryCategory String    @default("General")
+  commonName       String    @default("ERP Solutions")
+  city             String?
+  address          String?
+  phase            String    @default("PHASE_1")
+  environment      String    @default("SANDBOX")
+  sendingMode      String    @default("MANUAL")
+  autoClearB2B     Boolean   @default(true)
+  autoReportB2C    Boolean   @default(true)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+model ZatcaBranch {
+  id                String    @id @default(cuid())
+  workspaceId       String
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  branchName        String
+  branchCode        String
+  city              String?
+  egsSerial         String?
+  otp               String?
+  certificateStatus String    @default("NOT_CONNECTED")
+  isActive          Boolean   @default(true)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([workspaceId])
+}
+
+model ZatcaTaxCode {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  taxCategory     String
+  name            String
+  nameAr          String?
+  rate            Decimal   @default(0.00) @db.Decimal(5, 2)
+  zatcaReasonCode String?
+  description     String?
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([workspaceId])
+}
+
+model ChartAccount {
+  id           String             @id @default(cuid())
+  workspaceId  String
+  workspace    Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  code         String
+  name         String
+  nameAr       String?
+  accountType  String             @default("ASSET")
+  parentCode   String?
+  isGroup      Boolean            @default(false)
+  isActive     Boolean            @default(true)
+  balance      Decimal            @default(0.00) @db.Decimal(14, 2)
+  description  String?
+  journalLines JournalEntryLine[]
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@unique([workspaceId, code])
+  @@index([workspaceId])
+  @@index([accountType])
+}
+
+model CostCenter {
+  id           String             @id @default(cuid())
+  workspaceId  String
+  workspace    Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  code         String
+  name         String
+  nameAr       String?
+  parentId     String?
+  parent       CostCenter?        @relation("CostCenterParent", fields: [parentId], references: [id], onDelete: SetNull)
+  children     CostCenter[]       @relation("CostCenterParent")
+  description  String?
+  isActive     Boolean            @default(true)
+  journalLines JournalEntryLine[]
+  assets       FixedAsset[]
+  expenses     Expense[]
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@unique([workspaceId, code])
+  @@index([workspaceId])
+  @@index([parentId])
+}
+
+model JournalEntry {
+  id           String             @id @default(cuid())
+  workspaceId  String
+  workspace    Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  entryNumber  String
+  entryDate    DateTime           @default(now())
+  currency     String             @default("SAR")
+  exchangeRate Decimal            @default(1.0000) @db.Decimal(12, 4)
+  referenceNo  String?
+  sourceType   String             @default("MANUAL")
+  description  String?
+  status       String             @default("POSTED")
+  totalDebit   Decimal            @default(0.00) @db.Decimal(14, 2)
+  totalCredit  Decimal            @default(0.00) @db.Decimal(14, 2)
+  notes        String?
+  customFields Json?
+  lines        JournalEntryLine[]
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@unique([workspaceId, entryNumber])
+  @@index([workspaceId])
+  @@index([entryDate])
+  @@index([status])
+}
+
+model JournalEntryLine {
+  id             String       @id @default(cuid())
+  journalEntryId String
+  journalEntry   JournalEntry @relation(fields: [journalEntryId], references: [id], onDelete: Cascade)
+  accountId      String
+  account        ChartAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  costCenterId   String?
+  costCenter     CostCenter?  @relation(fields: [costCenterId], references: [id], onDelete: SetNull)
+  description    String?
+  debit          Decimal      @default(0.00) @db.Decimal(14, 2)
+  credit         Decimal      @default(0.00) @db.Decimal(14, 2)
+  createdAt      DateTime     @default(now())
+
+  @@index([journalEntryId])
+  @@index([accountId])
+  @@index([costCenterId])
+}
+
+model FixedAsset {
+  id                       String      @id @default(cuid())
+  workspaceId              String
+  workspace                Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  assetCode                String
+  name                     String
+  nameAr                   String?
+  category                 String?
+  categoryAccountId        String?
+  inServiceDate            DateTime?
+  purchaseDate             DateTime    @default(now())
+  purchaseCost             Decimal     @db.Decimal(14, 2)
+  currency                 String      @default("SAR")
+  salvageValue             Decimal     @default(0.00) @db.Decimal(14, 2)
+  usefulLifeYears          Int         @default(5)
+  usefulLifeUnit           String      @default("YEARS")
+  barcode                  String?
+  quantity                 Int         @default(1)
+  defineUnitDetails        Boolean     @default(false)
+  unitDetails              Json?
+  usedBy                   String?
+  cashAccountId            String?
+  tax1                     String?
+  tax2                     String?
+  depreciationMethod       String      @default("STRAIGHT_LINE")
+  accumulatedDepreciation  Decimal     @default(0.00) @db.Decimal(14, 2)
+  accumulatedDepAccountId  String?
+  depreciationExpAccountId String?
+  costCenterId             String?
+  costCenter               CostCenter? @relation(fields: [costCenterId], references: [id], onDelete: SetNull)
+  locationName             String?
+  storageName              String?
+  customFields             Json?
+  attachments              Json?
+  status                   String      @default("ACTIVE")
+  notes                    String?
+  createdAt                DateTime    @default(now())
+  updatedAt                DateTime    @updatedAt
+
+  @@unique([workspaceId, assetCode])
+  @@index([workspaceId])
+  @@index([status])
+}
+
+model EmployeeRole {
+  id          String     @id @default(cuid())
+  workspaceId String
+  workspace   Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  nameAr      String?
+  description String?
+  isSystem    Boolean    @default(false)
+  isActive    Boolean    @default(true)
+  permissions Json?
+  employees   Employee[]
+  users       User[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId])
+}
+
+model Employee {
+  id                 String           @id @default(cuid())
+  workspaceId        String
+  workspace          Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  employeeCode       String
+  photoUrl           String?
+  firstName          String
+  surname            String?
+  lastName           String?
+  fullName           String
+  fullNameAr         String?
+  email              String?
+  phone              String?
+  mobile             String?
+  jobTitle           String?
+  department         String?
+  branch             String?
+  employmentType     String           @default("FULL_TIME")
+  status             String           @default("ACTIVE")
+  hireDate           DateTime?
+  salary             Decimal          @default(0.00) @db.Decimal(14, 2)
+  currency           String           @default("SAR")
+  nationalId         String?
+  address            String?
+  bankName           String?
+  bankAccountHolder  String?
+  bankAccountNumber  String?
+  bankIban           String?
+  bankSwiftCode      String?
+  notes              String?
+  roleId             String?
+  role               EmployeeRole?    @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  defaultTreasuryId  String?
+  defaultTreasury    TreasuryAccount? @relation(fields: [defaultTreasuryId], references: [id], onDelete: SetNull)
+  defaultWarehouseId String?
+  defaultWarehouse   Warehouse?       @relation(fields: [defaultWarehouseId], references: [id], onDelete: SetNull)
+  allowSystemAccess  Boolean          @default(true)
+  username           String?
+  language           String           @default("en")
+  userAccount        User?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  @@unique([workspaceId, employeeCode])
+  @@index([workspaceId])
+  @@index([roleId])
+  @@index([status])
+}
+
+model ActivityLog {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  module      String
+  action      String
+  entityType  String
+  entityId    String?
+  entityLabel String
+  actorName   String    @default("System")
+  amount      Decimal?  @db.Decimal(14, 2)
+  currency    String?
+  details     Json?
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId])
+  @@index([module])
+  @@index([createdAt])
+}
+
+model User {
+  id                  String        @id @default(cuid())
+  workspaceId         String
+  workspace           Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  fullName            String
+  fullNameAr          String?
+  username            String
+  email               String?
+  phone               String?
+  passwordHash        String
+  isSuperAdmin        Boolean       @default(false)
+  isActive            Boolean       @default(true)
+  roleId              String?
+  role                EmployeeRole? @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  employeeId          String?       @unique
+  employee            Employee?     @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  permissionsOverride Json?
+  language            String        @default("en")
+  lastLoginAt         DateTime?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  @@unique([workspaceId, username])
+  @@index([workspaceId])
+  @@index([roleId])
+  @@index([isActive])
+}

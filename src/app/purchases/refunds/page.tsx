@@ -1,0 +1,258 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { Plus, Pencil, Trash2, X, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import { useLanguage } from "@/components/LanguageProvider";
+import { useWorkspace } from "@/components/WorkspaceProvider";
+import { formatCurrency } from "@/lib/format";
+
+interface SupplierOption { id: string; name: string; nameAr: string | null; }
+interface InvoiceOption { id: string; invoiceNumber: string; supplierId: string; total: string | number; }
+interface RefundRecord {
+  id: string;
+  refundNumber: string;
+  supplierId: string;
+  supplier: SupplierOption;
+  purchaseInvoiceId: string | null;
+  purchaseInvoice: { id: string; invoiceNumber: string } | null;
+  paymentStatus: string;
+  paymentMethod: string;
+  refundDate: string;
+  amount: string | number;
+  referenceNo: string | null;
+  reason: string | null;
+}
+
+export default function PurchaseRefundsPage() {
+  const { t, locale } = useLanguage();
+  const { workspace } = useWorkspace();
+  const isAr = locale === "ar";
+  const currency = workspace.defaultCurrency || "SAR";
+
+  const [refunds, setRefunds] = useState<RefundRecord[]>([]);
+  const [suppliers, setSuppliers] = useState<SupplierOption[]>([]);
+  const [invoices, setInvoices] = useState<InvoiceOption[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const [showModal, setShowModal] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [refundNumber, setRefundNumber] = useState("");
+  const [supplierId, setSupplierId] = useState("");
+  const [purchaseInvoiceId, setPurchaseInvoiceId] = useState("");
+  const [amount, setAmount] = useState("0");
+  const [paymentMethod, setPaymentMethod] = useState("BANK_TRANSFER");
+  const [paymentStatus, setPaymentStatus] = useState("COMPLETED");
+  const [refundDate, setRefundDate] = useState(new Date().toISOString().slice(0, 10));
+  const [reason, setReason] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/purchases/refunds", { cache: "no-store" });
+      const data = await res.json();
+      setRefunds(Array.isArray(data.refunds) ? data.refunds : []);
+      setSuppliers(Array.isArray(data.suppliers) ? data.suppliers : []);
+      setInvoices(Array.isArray(data.invoices) ? data.invoices : []);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  const openAdd = () => {
+    setEditingId(null);
+    setRefundNumber("");
+    setSupplierId(suppliers[0]?.id ?? "");
+    setPurchaseInvoiceId("");
+    setAmount("0");
+    setPaymentMethod("BANK_TRANSFER");
+    setPaymentStatus("COMPLETED");
+    setRefundDate(new Date().toISOString().slice(0, 10));
+    setReason("");
+    setError(null);
+    setShowModal(true);
+  };
+
+  const openEdit = (r: RefundRecord) => {
+    setEditingId(r.id);
+    setRefundNumber(r.refundNumber);
+    setSupplierId(r.supplierId);
+    setPurchaseInvoiceId(r.purchaseInvoiceId ?? "");
+    setAmount(String(Number(r.amount)));
+    setPaymentMethod(r.paymentMethod);
+    setPaymentStatus(r.paymentStatus);
+    setRefundDate(r.refundDate.slice(0, 10));
+    setReason(r.reason ?? "");
+    setError(null);
+    setShowModal(true);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!supplierId) return;
+    setSaving(true);
+    try {
+      const url = editingId ? `/api/purchases/refunds/${editingId}` : "/api/purchases/refunds";
+      const res = await fetch(url, {
+        method: editingId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          refundNumber: refundNumber.trim() || null,
+          supplierId,
+          purchaseInvoiceId: purchaseInvoiceId || null,
+          amount: Number(amount) || 0,
+          paymentMethod,
+          paymentStatus,
+          refundDate,
+          reason: reason.trim() || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to save refund.");
+        return;
+      }
+      setShowModal(false);
+      await loadData();
+      setNotice(isAr ? "تم حفظ مرتجع المشتريات." : "Purchase refund saved.");
+      setTimeout(() => setNotice(null), 3000);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!window.confirm(isAr ? "هل تريد حذف هذا المرتجع؟" : "Delete this refund?")) return;
+    await fetch(`/api/purchases/refunds/${id}`, { method: "DELETE" });
+    await loadData();
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <span className="text-sm font-medium text-slate-700">{refunds.length} {isAr ? "مرتجع" : "refund(s)"}</span>
+        <Link
+          href="/purchases/refunds/new"
+          className="inline-flex items-center gap-1.5 rounded-xs bg-[#5cb071] px-4 py-2 text-sm font-semibold text-white hover:bg-[#4ea063]"
+        >
+          <Plus className="h-4 w-4" strokeWidth={2.5} />
+          <span>{isAr ? "إضافة مرتجع مشتريات" : "Add Purchase Refund"}</span>
+        </Link>
+      </div>
+
+      {notice && <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800"><CheckCircle2 className="h-4 w-4" />{notice}</div>}
+
+      {loading ? (
+        <div className="flex items-center justify-center gap-2 rounded-xs border border-slate-200 bg-white p-10 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />{t.common.loading}</div>
+      ) : refunds.length === 0 ? (
+        <div className="flex items-center gap-2.5 rounded-xs border border-[#e3b366] bg-[#fdf2df] px-5 py-4 text-sm text-[#75501a]">
+          <AlertCircle className="h-5 w-5 shrink-0 text-[#c99028]" />
+          <p>{isAr ? "لم يتم العثور على مرتجعات مشتريات، " : "No purchase refunds found, "}<Link href="/purchases/refunds/new" className="font-semibold underline">{isAr ? "اضغط هنا للإضافة" : "click here to add"}</Link></p>
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-xs border border-slate-200 bg-white shadow-2xs">
+          <table className="w-full min-w-[700px] border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-600">
+                <th className="px-4 py-3 text-start">{isAr ? "الرقم" : "Refund #"}</th>
+                <th className="px-4 py-3 text-start">{isAr ? "المورد" : "Supplier"}</th>
+                <th className="px-4 py-3 text-start">{isAr ? "الفاتورة" : "Invoice"}</th>
+                <th className="px-4 py-3 text-start">{isAr ? "التاريخ" : "Date"}</th>
+                <th className="px-4 py-3 text-end">{isAr ? "المبلغ" : "Amount"}</th>
+                <th className="px-4 py-3 text-center">{isAr ? "الحالة" : "Status"}</th>
+                <th className="px-4 py-3 text-end">{t.common.actions}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {refunds.map((r) => (
+                <tr key={r.id} className="hover:bg-slate-50/70">
+                  <td className="px-4 py-3 font-mono text-xs font-bold">{r.refundNumber}</td>
+                  <td className="px-4 py-3 font-medium">{isAr && r.supplier.nameAr ? r.supplier.nameAr : r.supplier.name}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-slate-600">{r.purchaseInvoice?.invoiceNumber ?? "—"}</td>
+                  <td className="px-4 py-3 text-xs text-slate-600">{r.refundDate.slice(0, 10)}</td>
+                  <td className="px-4 py-3 text-end font-bold">{formatCurrency(r.amount, currency, locale)}</td>
+                  <td className="px-4 py-3 text-center"><span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">{r.paymentStatus}</span></td>
+                  <td className="px-4 py-3">
+                    <div className="flex justify-end gap-1.5">
+                      <button type="button" onClick={() => openEdit(r)} className="rounded-lg border border-slate-200 p-1.5 text-slate-600"><Pencil className="h-4 w-4" /></button>
+                      <button type="button" onClick={() => void handleDelete(r.id)} className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600"><Trash2 className="h-4 w-4" /></button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {showModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+          <form onSubmit={handleSave} className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <h3 className="text-lg font-bold">{editingId ? (isAr ? "تعديل مرتجع مشتريات" : "Edit Purchase Refund") : (isAr ? "إضافة مرتجع مشتريات" : "Add Purchase Refund")}</h3>
+              <button type="button" onClick={() => setShowModal(false)} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
+            </div>
+            {error && <div className="mt-3 rounded bg-rose-50 p-2 text-xs text-rose-700">{error}</div>}
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-semibold">{isAr ? "كود / رقم مرتجع المشتريات (تلقائي)" : "Purchase Refund Code (auto if blank)"}</label>
+                <input
+                  type="text"
+                  value={refundNumber}
+                  onChange={(e) => setRefundNumber(e.target.value)}
+                  placeholder="PR-0001"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold">{isAr ? "المورد" : "Supplier"} *</label>
+                <select required value={supplierId} onChange={(e) => setSupplierId(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                  <option value="">{isAr ? "-- اختر المورد --" : "-- Select supplier --"}</option>
+                  {suppliers.map((s) => <option key={s.id} value={s.id}>{isAr && s.nameAr ? s.nameAr : s.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold">{isAr ? "فاتورة المشتريات" : "Purchase Invoice"}</label>
+                <select value={purchaseInvoiceId} onChange={(e) => setPurchaseInvoiceId(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                  <option value="">{isAr ? "بدون ربط" : "None"}</option>
+                  {invoices.filter((i) => !supplierId || i.supplierId === supplierId).map((i) => <option key={i.id} value={i.id}>{i.invoiceNumber}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold">{isAr ? "المبلغ" : "Amount"} *</label>
+                <input type="number" min={0} step="0.01" required value={amount} onChange={(e) => setAmount(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm" />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold">{isAr ? "طريقة الاسترداد" : "Payment Method"}</label>
+                <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                  <option value="BANK_TRANSFER">Bank Transfer</option>
+                  <option value="CASH">Cash</option>
+                  <option value="CARD">Card</option>
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold">{isAr ? "تاريخ مرتجع المشتريات" : "Purchase Refund Date"}</label>
+                <input type="date" value={refundDate} onChange={(e) => setRefundDate(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-semibold">{isAr ? "السبب" : "Reason"}</label>
+                <textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              </div>
+            </div>
+            <div className="mt-6 flex justify-end gap-2 border-t border-slate-200 pt-4">
+              <button type="button" onClick={() => setShowModal(false)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold">{t.common.cancel}</button>
+              <button type="submit" disabled={saving} className="inline-flex items-center gap-2 rounded-lg bg-[#5cb071] px-5 py-2 text-sm font-semibold text-white">{saving && <Loader2 className="h-4 w-4 animate-spin" />}{t.common.save}</button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

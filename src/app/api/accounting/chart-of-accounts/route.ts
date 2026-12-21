@@ -1,0 +1,60 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
+import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
+import { ensureStarterChartOfAccounts } from "@/lib/accounting";
+
+export async function GET() {
+  try {
+    const workspace = await getOrCreateDefaultWorkspace();
+    await ensureStarterChartOfAccounts(workspace.id);
+
+    const accounts = await prisma.chartAccount.findMany({
+      where: { workspaceId: workspace.id },
+      orderBy: [{ code: "asc" }],
+    });
+
+    return NextResponse.json({ accounts });
+  } catch (error) {
+    return handleApiError(error, "Failed to load chart of accounts");
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const workspace = await getOrCreateDefaultWorkspace();
+    const body = await request.json();
+
+    const code = cleanOptionalString(body.code);
+    const name = cleanOptionalString(body.name);
+    if (!code || !name) {
+      return NextResponse.json(
+        { error: "Account code and name are required." },
+        { status: 400 }
+      );
+    }
+
+    const isGroup =
+      typeof body.accountLevel === "string"
+        ? body.accountLevel.toUpperCase() === "MAIN"
+        : Boolean(body.isGroup);
+
+    const account = await prisma.chartAccount.create({
+      data: {
+        workspaceId: workspace.id,
+        code,
+        name,
+        nameAr: cleanOptionalString(body.nameAr),
+        accountType: cleanOptionalString(body.accountType) ?? "ASSET",
+        parentCode: cleanOptionalString(body.parentCode),
+        isGroup,
+        isActive: body.isActive !== false,
+        description: cleanOptionalString(body.description),
+      },
+    });
+
+    return NextResponse.json({ account }, { status: 201 });
+  } catch (error) {
+    return handleApiError(error, "Failed to create chart account");
+  }
+}
