@@ -23,6 +23,29 @@ export async function getOrCreateDefaultWorkspace() {
   });
 
   if (existing) {
+    const sysObj =
+      existing.systemSettings &&
+      typeof existing.systemSettings === "object" &&
+      !Array.isArray(existing.systemSettings)
+        ? (existing.systemSettings as Record<string, unknown>)
+        : {};
+
+    if (!sysObj.aiDefaultSeeded && !existing.enabledModules.includes("ai.assistant")) {
+      return prisma.workspace.update({
+        where: { id: existing.id },
+        data: {
+          enabledModules: Array.from(
+            new Set([...existing.enabledModules, "ai.assistant"])
+          ),
+          systemSettings: { ...sysObj, aiDefaultSeeded: true } as never,
+        },
+        include: {
+          currencies: { orderBy: [{ isDefault: "desc" }, { code: "asc" }] },
+          languages: { orderBy: [{ isDefault: "desc" }, { code: "asc" }] },
+        },
+      });
+    }
+
     return existing;
   }
 
@@ -34,7 +57,8 @@ export async function getOrCreateDefaultWorkspace() {
       defaultCurrency: "SAR",
       defaultLanguage: "en",
       defaultTaxRate: 15,
-      enabledModules: ["sales.invoicing"],
+      enabledModules: ["sales.invoicing", "ai.assistant"],
+      systemSettings: { aiDefaultSeeded: true } as never,
       currencies: {
         create: DEFAULT_CURRENCIES,
       },

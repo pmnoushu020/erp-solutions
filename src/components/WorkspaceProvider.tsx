@@ -82,7 +82,7 @@ const FALLBACK_WORKSPACE: WorkspaceData = {
   invoiceLayout: "CLASSIC",
   enableItemNotes: false,
   salesOrdersEnabled: false,
-  enabledModules: ["sales.invoicing"],
+  enabledModules: ["sales.invoicing", "ai.assistant"],
   systemSettings: null,
   currencies: [
     { id: "c-sar", code: "SAR", name: "Saudi Riyal", nameAr: "ريال سعودي", symbol: "SAR", exchangeRate: 1, isDefault: true, isActive: true },

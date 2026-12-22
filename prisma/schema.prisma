@@ -118,7 +118,7 @@ model Workspace {
   employeeSettings         Json?
   templateSettings         Json?
   systemSettings           Json?
-  enabledModules           String[]         @default(["sales.invoicing"])
+  enabledModules           String[]         @default(["sales.invoicing", "ai.assistant"])
   currencies      CurrencyConfig[]
   languages       LanguageConfig[]
   clients         Client[]
