@@ -618,63 +618,51 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const handleAiTabClick = () => {
-    if (pathname === "/ai-assistant") {
-      setAiOpen((prev) => !prev);
+    if (aiOpen) {
+      setAiOpen(false);
     } else {
       closeAllMenus("ai");
-      router.push("/ai-assistant");
     }
-    setMobileOpen(false);
   };
 
   const handleDashboardTabClick = () => {
-    if (pathname === "/dashboard") {
-      setDashboardOpen((prev) => !prev);
+    if (dashboardOpen) {
+      setDashboardOpen(false);
     } else {
       closeAllMenus("dashboard");
-      router.push("/dashboard");
     }
-    setMobileOpen(false);
   };
 
   const handleSalesTabClick = () => {
-    if (pathname === "/sales") {
-      setSalesOpen((prev) => !prev);
+    if (salesOpen) {
+      setSalesOpen(false);
     } else {
       closeAllMenus("sales");
-      router.push("/sales");
     }
-    setMobileOpen(false);
   };
 
   const handleClientsTabClick = () => {
-    if (pathname === "/clients") {
-      setClientsOpen((prev) => !prev);
+    if (clientsOpen) {
+      setClientsOpen(false);
     } else {
       closeAllMenus("clients");
-      router.push("/clients");
     }
-    setMobileOpen(false);
   };
 
   const handleInventoryTabClick = () => {
-    if (pathname === "/inventory") {
-      setInventoryOpen((prev) => !prev);
+    if (inventoryOpen) {
+      setInventoryOpen(false);
     } else {
       closeAllMenus("inventory");
-      router.push("/inventory");
     }
-    setMobileOpen(false);
   };
 
   const handlePurchasesTabClick = () => {
-    if (pathname === "/purchases") {
-      setPurchasesOpen((prev) => !prev);
+    if (purchasesOpen) {
+      setPurchasesOpen(false);
     } else {
       closeAllMenus("purchases");
-      router.push("/purchases");
     }
-    setMobileOpen(false);
   };
 
   const handleFinanceTabClick = () => {
@@ -686,13 +674,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const handleAccountingTabClick = () => {
-    if (pathname === "/accounting") {
-      setAccountingOpen((prev) => !prev);
+    if (accountingOpen) {
+      setAccountingOpen(false);
     } else {
       closeAllMenus("accounting");
-      router.push("/accounting");
     }
-    setMobileOpen(false);
   };
 
   const handleEmployeesTabClick = () => {
@@ -791,9 +777,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         : "bg-slate-950";
 
   const sidebarContent = (
-    <div className={`flex h-full flex-col ${sidebarThemeCls} text-slate-100`}>
-      <div className="flex items-center gap-3 border-b border-slate-800 px-5 py-4">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-emerald-600 text-white shadow-sm">
+    <div className={`flex h-full flex-col ${sidebarThemeCls} text-slate-100 select-none`}>
+      <div className="flex items-center gap-2.5 border-b border-slate-800/80 px-4 py-3">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-md bg-emerald-600 text-white shadow-xs">
           {showLogoInSidebar && sidebarLogoUrl ? (
             <img
               src={sidebarLogoUrl}
@@ -801,20 +787,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className="h-full w-full bg-white object-contain p-0.5"
             />
           ) : (
-            <Receipt className="h-5 w-5" />
+            <Receipt className="h-4 w-4" />
           )}
         </div>
         <div className="min-w-0">
-          <p className="truncate text-base font-bold tracking-tight text-white">
+          <p className="truncate text-sm font-bold tracking-tight text-white">
             {orgName}
           </p>
-          <p className="truncate text-xs text-slate-300">
+          <p className="truncate text-[11px] text-slate-400">
             {t.brandSub} · {workspace.defaultCurrency}
           </p>
         </div>
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-4">
+      <nav className="sidebar-scroll flex-1 overflow-y-auto px-2.5 py-2.5">
         {/* Main Dashboard Tab (Top of Sidebar) */}
         {can("dashboard", "view") && (
           <>
@@ -822,7 +808,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={handleDashboardTabClick}
-            className={`flex flex-1 items-center justify-between rounded-lg px-3.5 py-2.5 text-base font-semibold transition-colors ${
+            className={`flex flex-1 items-center justify-between rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors ${
               pathname === "/dashboard"
                 ? "bg-emerald-600 text-white shadow-sm"
                 : pathname.startsWith("/dashboard")
@@ -831,7 +817,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             }`}
           >
             <span className="flex items-center gap-2.5">
-              <Home className="h-4.5 w-4.5 shrink-0" />
+              <Home className="h-4 w-4 shrink-0" />
               <span>{t.dashboardSection}</span>
             </span>
           </button>
@@ -840,7 +826,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             type="button"
             onClick={() => setDashboardOpen((prev) => !prev)}
             aria-label={dashboardOpen ? "Hide Dashboard menu" : "Show Dashboard menu"}
-            className="rounded-lg p-2.5 text-slate-300 transition hover:bg-slate-800 hover:text-white"
+            className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-800/70 hover:text-white"
           >
             {dashboardOpen ? (
               <ChevronDown className="h-4 w-4" />
@@ -851,7 +837,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
 
         {dashboardOpen && (
-          <ul className="mt-2 space-y-1 border-s border-slate-800 ps-2.5 ms-3">
+          <ul className="mt-1 space-y-0.5 border-s border-slate-800/80 ps-2 ms-3">
             {dashboardSubItems.map((item) => {
               const Icon = item.icon;
               return (
@@ -859,13 +845,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     href={item.href}
                     onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                    className={`flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[12.5px] font-normal transition-colors ${
                       item.isActive
-                        ? "bg-emerald-600 text-white shadow-xs"
-                        : "text-slate-200 hover:bg-slate-800/80 hover:text-white"
+                        ? "bg-emerald-600/90 font-medium text-white shadow-2xs"
+                        : "text-slate-300 hover:bg-slate-800/60 hover:text-white"
                     }`}
                   >
-                    <Icon className="h-4 w-4 shrink-0" />
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{item.label}</span>
                   </Link>
                 </li>
@@ -879,11 +865,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Main Sales Tab */}
         {can("sales", "view") && (
           <>
-            <div className="mt-4 flex items-center gap-1">
+            <div className="mt-1 flex items-center gap-0.5">
           <button
             type="button"
             onClick={handleSalesTabClick}
-            className={`flex flex-1 items-center justify-between rounded-lg px-3.5 py-2.5 text-base font-semibold transition-colors ${
+            className={`flex flex-1 items-center justify-between rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors ${
               pathname === "/sales"
                 ? "bg-emerald-600 text-white shadow-sm"
                 : pathname.startsWith("/sales")
@@ -892,7 +878,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             }`}
           >
             <span className="flex items-center gap-2.5">
-              <Briefcase className="h-4.5 w-4.5 shrink-0" />
+              <Briefcase className="h-4 w-4 shrink-0" />
               <span>{t.salesSection}</span>
             </span>
           </button>
@@ -901,7 +887,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             type="button"
             onClick={() => setSalesOpen((prev) => !prev)}
             aria-label={salesOpen ? "Hide Sales menu" : "Show Sales menu"}
-            className="rounded-lg p-2.5 text-slate-300 transition hover:bg-slate-800 hover:text-white"
+            className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-800/70 hover:text-white"
           >
             {salesOpen ? (
               <ChevronDown className="h-4 w-4" />
@@ -913,7 +899,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Hide / Unhide Sub-Menu under Sales */}
         {salesOpen && (
-          <ul className="mt-2 space-y-1 border-s border-slate-800 ps-2.5 ms-3">
+          <ul className="mt-1 space-y-0.5 border-s border-slate-800/80 ps-2 ms-3">
             {salesSubItems.map((item) => {
               const Icon = item.icon;
               return (
@@ -921,13 +907,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     href={item.href}
                     onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                    className={`flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[12.5px] font-normal transition-colors ${
                       item.isActive
-                        ? "bg-emerald-600 text-white shadow-xs"
-                        : "text-slate-200 hover:bg-slate-800/80 hover:text-white"
+                        ? "bg-emerald-600/90 font-medium text-white shadow-2xs"
+                        : "text-slate-300 hover:bg-slate-800/60 hover:text-white"
                     }`}
                   >
-                    <Icon className="h-4 w-4 shrink-0" />
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{item.label}</span>
                   </Link>
                 </li>
@@ -941,11 +927,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Main Clients Tab below Sales */}
         {can("clients", "view") && (
           <>
-            <div className="mt-4 flex items-center gap-1">
+            <div className="mt-1 flex items-center gap-0.5">
           <button
             type="button"
             onClick={handleClientsTabClick}
-            className={`flex flex-1 items-center justify-between rounded-lg px-3.5 py-2.5 text-base font-semibold transition-colors ${
+            className={`flex flex-1 items-center justify-between rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors ${
               pathname === "/clients"
                 ? "bg-emerald-600 text-white shadow-sm"
                 : pathname.startsWith("/clients")
@@ -954,7 +940,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             }`}
           >
             <span className="flex items-center gap-2.5">
-              <Users className="h-4.5 w-4.5 shrink-0" />
+              <Users className="h-4 w-4 shrink-0" />
               <span>{t.clientsSection}</span>
             </span>
           </button>
@@ -963,7 +949,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             type="button"
             onClick={() => setClientsOpen((prev) => !prev)}
             aria-label={clientsOpen ? "Hide Clients menu" : "Show Clients menu"}
-            className="rounded-lg p-2.5 text-slate-300 transition hover:bg-slate-800 hover:text-white"
+            className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-800/70 hover:text-white"
           >
             {clientsOpen ? (
               <ChevronDown className="h-4 w-4" />
@@ -975,7 +961,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Hide / Unhide Sub-Menu under Clients */}
         {clientsOpen && (
-          <ul className="mt-2 space-y-1 border-s border-slate-800 ps-2.5 ms-3">
+          <ul className="mt-1 space-y-0.5 border-s border-slate-800/80 ps-2 ms-3">
             {clientSubItems.map((item) => {
               const Icon = item.icon;
               return (
@@ -983,13 +969,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     href={item.href}
                     onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                    className={`flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[12.5px] font-normal transition-colors ${
                       item.isActive
-                        ? "bg-emerald-600 text-white shadow-xs"
-                        : "text-slate-200 hover:bg-slate-800/80 hover:text-white"
+                        ? "bg-emerald-600/90 font-medium text-white shadow-2xs"
+                        : "text-slate-300 hover:bg-slate-800/60 hover:text-white"
                     }`}
                   >
-                    <Icon className="h-4 w-4 shrink-0" />
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{item.label}</span>
                   </Link>
                 </li>
@@ -1003,11 +989,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Main Inventory Tab below Clients */}
         {can("inventory", "view") && (
           <>
-            <div className="mt-4 flex items-center gap-1">
+            <div className="mt-1 flex items-center gap-0.5">
           <button
             type="button"
             onClick={handleInventoryTabClick}
-            className={`flex flex-1 items-center justify-between rounded-lg px-3.5 py-2.5 text-base font-semibold transition-colors ${
+            className={`flex flex-1 items-center justify-between rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors ${
               pathname === "/inventory"
                 ? "bg-emerald-600 text-white shadow-sm"
                 : pathname.startsWith("/inventory")
@@ -1016,7 +1002,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             }`}
           >
             <span className="flex items-center gap-2.5">
-              <Package className="h-4.5 w-4.5 shrink-0" />
+              <Package className="h-4 w-4 shrink-0" />
               <span>{t.inventorySection}</span>
             </span>
           </button>
@@ -1027,7 +1013,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             aria-label={
               inventoryOpen ? "Hide Inventory menu" : "Show Inventory menu"
             }
-            className="rounded-lg p-2.5 text-slate-300 transition hover:bg-slate-800 hover:text-white"
+            className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-800/70 hover:text-white"
           >
             {inventoryOpen ? (
               <ChevronDown className="h-4 w-4" />
@@ -1039,7 +1025,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Hide / Unhide Sub-Menu under Inventory */}
         {inventoryOpen && (
-          <ul className="mt-2 space-y-1 border-s border-slate-800 ps-2.5 ms-3">
+          <ul className="mt-1 space-y-0.5 border-s border-slate-800/80 ps-2 ms-3">
             {inventorySubItems.map((item) => {
               const Icon = item.icon;
               return (
@@ -1047,13 +1033,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     href={item.href}
                     onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                    className={`flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[12.5px] font-normal transition-colors ${
                       item.isActive
-                        ? "bg-emerald-600 text-white shadow-xs"
-                        : "text-slate-200 hover:bg-slate-800/80 hover:text-white"
+                        ? "bg-emerald-600/90 font-medium text-white shadow-2xs"
+                        : "text-slate-300 hover:bg-slate-800/60 hover:text-white"
                     }`}
                   >
-                    <Icon className="h-4 w-4 shrink-0" />
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{item.label}</span>
                   </Link>
                 </li>
@@ -1067,11 +1053,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Main Purchases Tab below Inventory */}
         {can("purchases", "view") && (
           <>
-            <div className="mt-4 flex items-center gap-1">
+            <div className="mt-1 flex items-center gap-0.5">
           <button
             type="button"
             onClick={handlePurchasesTabClick}
-            className={`flex flex-1 items-center justify-between rounded-lg px-3.5 py-2.5 text-base font-semibold transition-colors ${
+            className={`flex flex-1 items-center justify-between rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors ${
               pathname === "/purchases"
                 ? "bg-emerald-600 text-white shadow-sm"
                 : pathname.startsWith("/purchases")
@@ -1080,7 +1066,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             }`}
           >
             <span className="flex items-center gap-2.5">
-              <Truck className="h-4.5 w-4.5 shrink-0" />
+              <Truck className="h-4 w-4 shrink-0" />
               <span>{t.purchasesSection}</span>
             </span>
           </button>
@@ -1091,7 +1077,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             aria-label={
               purchasesOpen ? "Hide Purchases menu" : "Show Purchases menu"
             }
-            className="rounded-lg p-2.5 text-slate-300 transition hover:bg-slate-800 hover:text-white"
+            className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-800/70 hover:text-white"
           >
             {purchasesOpen ? (
               <ChevronDown className="h-4 w-4" />
@@ -1103,7 +1089,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Hide / Unhide Sub-Menu under Purchases */}
         {purchasesOpen && (
-          <ul className="mt-2 space-y-1 border-s border-slate-800 ps-2.5 ms-3">
+          <ul className="mt-1 space-y-0.5 border-s border-slate-800/80 ps-2 ms-3">
             {purchasesSubItems.map((item) => {
               const Icon = item.icon;
               return (
@@ -1111,13 +1097,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     href={item.href}
                     onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                    className={`flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[12.5px] font-normal transition-colors ${
                       item.isActive
-                        ? "bg-emerald-600 text-white shadow-xs"
-                        : "text-slate-200 hover:bg-slate-800/80 hover:text-white"
+                        ? "bg-emerald-600/90 font-medium text-white shadow-2xs"
+                        : "text-slate-300 hover:bg-slate-800/60 hover:text-white"
                     }`}
                   >
-                    <Icon className="h-4 w-4 shrink-0" />
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{item.label}</span>
                   </Link>
                 </li>
@@ -1131,18 +1117,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Main Finance Tab below Purchases */}
         {can("finance", "view") && (
           <>
-            <div className="mt-4 flex items-center gap-1">
+            <div className="mt-1 flex items-center gap-0.5">
           <button
             type="button"
             onClick={handleFinanceTabClick}
-            className={`flex flex-1 items-center justify-between rounded-lg px-3.5 py-2.5 text-base font-semibold transition-colors ${
+            className={`flex flex-1 items-center justify-between rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors ${
               pathname.startsWith("/finance")
                 ? "bg-slate-800/80 text-white"
                 : "text-slate-200 hover:bg-slate-800/60"
             }`}
           >
             <span className="flex items-center gap-2.5">
-              <Landmark className="h-4.5 w-4.5 shrink-0" />
+              <Landmark className="h-4 w-4 shrink-0" />
               <span>{t.financeSection}</span>
             </span>
           </button>
@@ -1151,7 +1137,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             type="button"
             onClick={() => setFinanceOpen((prev) => !prev)}
             aria-label={financeOpen ? "Hide Finance menu" : "Show Finance menu"}
-            className="rounded-lg p-2.5 text-slate-300 transition hover:bg-slate-800 hover:text-white"
+            className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-800/70 hover:text-white"
           >
             {financeOpen ? (
               <ChevronDown className="h-4 w-4" />
@@ -1163,7 +1149,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Hide / Unhide Sub-Menu under Finance */}
         {financeOpen && (
-          <ul className="mt-2 space-y-1 border-s border-slate-800 ps-2.5 ms-3">
+          <ul className="mt-1 space-y-0.5 border-s border-slate-800/80 ps-2 ms-3">
             {financeSubItems.map((item) => {
               const Icon = item.icon;
               return (
@@ -1171,13 +1157,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     href={item.href}
                     onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                    className={`flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[12.5px] font-normal transition-colors ${
                       item.isActive
-                        ? "bg-emerald-600 text-white shadow-xs"
-                        : "text-slate-200 hover:bg-slate-800/80 hover:text-white"
+                        ? "bg-emerald-600/90 font-medium text-white shadow-2xs"
+                        : "text-slate-300 hover:bg-slate-800/60 hover:text-white"
                     }`}
                   >
-                    <Icon className="h-4 w-4 shrink-0" />
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{item.label}</span>
                   </Link>
                 </li>
@@ -1191,11 +1177,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Main Accounting Tab below Finance */}
         {can("accounting", "view") && (
           <>
-            <div className="mt-4 flex items-center gap-1">
+            <div className="mt-1 flex items-center gap-0.5">
           <button
             type="button"
             onClick={handleAccountingTabClick}
-            className={`flex flex-1 items-center justify-between rounded-lg px-3.5 py-2.5 text-base font-semibold transition-colors ${
+            className={`flex flex-1 items-center justify-between rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors ${
               pathname === "/accounting"
                 ? "bg-emerald-600 text-white shadow-sm"
                 : pathname.startsWith("/accounting")
@@ -1204,7 +1190,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             }`}
           >
             <span className="flex items-center gap-2.5">
-              <Banknote className="h-4.5 w-4.5 shrink-0" />
+              <Banknote className="h-4 w-4 shrink-0" />
               <span>{t.accountingSection}</span>
             </span>
           </button>
@@ -1215,7 +1201,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             aria-label={
               accountingOpen ? "Hide Accounting menu" : "Show Accounting menu"
             }
-            className="rounded-lg p-2.5 text-slate-300 transition hover:bg-slate-800 hover:text-white"
+            className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-800/70 hover:text-white"
           >
             {accountingOpen ? (
               <ChevronDown className="h-4 w-4" />
@@ -1227,7 +1213,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Hide / Unhide Sub-Menu under Accounting */}
         {accountingOpen && (
-          <ul className="mt-2 space-y-1 border-s border-slate-800 ps-2.5 ms-3">
+          <ul className="mt-1 space-y-0.5 border-s border-slate-800/80 ps-2 ms-3">
             {accountingSubItems.map((item) => {
               const Icon = item.icon;
               return (
@@ -1235,13 +1221,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     href={item.href}
                     onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                    className={`flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[12.5px] font-normal transition-colors ${
                       item.isActive
-                        ? "bg-emerald-600 text-white shadow-xs"
-                        : "text-slate-200 hover:bg-slate-800/80 hover:text-white"
+                        ? "bg-emerald-600/90 font-medium text-white shadow-2xs"
+                        : "text-slate-300 hover:bg-slate-800/60 hover:text-white"
                     }`}
                   >
-                    <Icon className="h-4 w-4 shrink-0" />
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{item.label}</span>
                   </Link>
                 </li>
@@ -1255,18 +1241,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Main Employees Tab below Accounting */}
         {can("employees", "view") && (
           <>
-            <div className="mt-4 flex items-center gap-1">
+            <div className="mt-1 flex items-center gap-0.5">
           <button
             type="button"
             onClick={handleEmployeesTabClick}
-            className={`flex flex-1 items-center justify-between rounded-lg px-3.5 py-2.5 text-base font-semibold transition-colors ${
+            className={`flex flex-1 items-center justify-between rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors ${
               pathname.startsWith("/employees")
                 ? "bg-slate-800/80 text-white"
                 : "text-slate-200 hover:bg-slate-800/60"
             }`}
           >
             <span className="flex items-center gap-2.5">
-              <UserCog className="h-4.5 w-4.5 shrink-0" />
+              <UserCog className="h-4 w-4 shrink-0" />
               <span>{t.employeesSection}</span>
             </span>
           </button>
@@ -1277,7 +1263,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             aria-label={
               employeesOpen ? "Hide Employees menu" : "Show Employees menu"
             }
-            className="rounded-lg p-2.5 text-slate-300 transition hover:bg-slate-800 hover:text-white"
+            className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-800/70 hover:text-white"
           >
             {employeesOpen ? (
               <ChevronDown className="h-4 w-4" />
@@ -1289,7 +1275,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Hide / Unhide Sub-Menu under Employees */}
         {employeesOpen && (
-          <ul className="mt-2 space-y-1 border-s border-slate-800 ps-2.5 ms-3">
+          <ul className="mt-1 space-y-0.5 border-s border-slate-800/80 ps-2 ms-3">
             {employeesSubItems.map((item) => {
               const Icon = item.icon;
               return (
@@ -1297,13 +1283,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     href={item.href}
                     onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                    className={`flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[12.5px] font-normal transition-colors ${
                       item.isActive
-                        ? "bg-emerald-600 text-white shadow-xs"
-                        : "text-slate-200 hover:bg-slate-800/80 hover:text-white"
+                        ? "bg-emerald-600/90 font-medium text-white shadow-2xs"
+                        : "text-slate-300 hover:bg-slate-800/60 hover:text-white"
                     }`}
                   >
-                    <Icon className="h-4 w-4 shrink-0" />
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{item.label}</span>
                   </Link>
                 </li>
@@ -1317,18 +1303,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Main Reports Tab below Employees */}
         {can("reports", "view") && (
           <>
-            <div className="mt-4 flex items-center gap-1">
+            <div className="mt-1 flex items-center gap-0.5">
           <button
             type="button"
             onClick={handleReportsTabClick}
-            className={`flex flex-1 items-center justify-between rounded-lg px-3.5 py-2.5 text-base font-semibold transition-colors ${
+            className={`flex flex-1 items-center justify-between rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors ${
               pathname.startsWith("/reports")
                 ? "bg-slate-800/80 text-white"
                 : "text-slate-200 hover:bg-slate-800/60"
             }`}
           >
             <span className="flex items-center gap-2.5">
-              <BarChart3 className="h-4.5 w-4.5 shrink-0" />
+              <BarChart3 className="h-4 w-4 shrink-0" />
               <span>{t.reportsSection}</span>
             </span>
           </button>
@@ -1337,7 +1323,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             type="button"
             onClick={() => setReportsOpen((prev) => !prev)}
             aria-label={reportsOpen ? "Hide Reports menu" : "Show Reports menu"}
-            className="rounded-lg p-2.5 text-slate-300 transition hover:bg-slate-800 hover:text-white"
+            className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-800/70 hover:text-white"
           >
             {reportsOpen ? (
               <ChevronDown className="h-4 w-4" />
@@ -1349,7 +1335,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Hide / Unhide Sub-Menu under Reports */}
         {reportsOpen && (
-          <ul className="mt-2 space-y-1 border-s border-slate-800 ps-2.5 ms-3">
+          <ul className="mt-1 space-y-0.5 border-s border-slate-800/80 ps-2 ms-3">
             {reportsSubItems.map((item) => {
               const Icon = item.icon;
               return (
@@ -1357,14 +1343,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     href={item.href}
                     onClick={() => setMobileOpen(false)}
-                    className={`flex items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                    className={`flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-[12.5px] font-normal transition-colors ${
                       item.isActive
-                        ? "bg-emerald-600 text-white shadow-xs"
-                        : "text-slate-200 hover:bg-slate-800/80 hover:text-white"
+                        ? "bg-emerald-600/90 font-medium text-white shadow-2xs"
+                        : "text-slate-300 hover:bg-slate-800/60 hover:text-white"
                     }`}
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
-                      <Icon className="h-4 w-4 shrink-0" />
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
                       <span className="truncate">{item.label}</span>
                     </span>
                     {item.trailingBot && (
@@ -1382,18 +1368,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Main Templates Tab below Reports */}
         {can("templates", "view") && (
           <>
-            <div className="mt-4 flex items-center gap-1">
+            <div className="mt-1 flex items-center gap-0.5">
           <button
             type="button"
             onClick={handleTemplatesTabClick}
-            className={`flex flex-1 items-center justify-between rounded-lg px-3.5 py-2.5 text-base font-semibold transition-colors ${
+            className={`flex flex-1 items-center justify-between rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors ${
               pathname.startsWith("/templates")
                 ? "bg-slate-800/80 text-white"
                 : "text-slate-200 hover:bg-slate-800/60"
             }`}
           >
             <span className="flex items-center gap-2.5">
-              <FileText className="h-4.5 w-4.5 shrink-0" />
+              <FileText className="h-4 w-4 shrink-0" />
               <span>{t.templatesSection}</span>
             </span>
           </button>
@@ -1404,7 +1390,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             aria-label={
               templatesOpen ? "Hide Templates menu" : "Show Templates menu"
             }
-            className="rounded-lg p-2.5 text-slate-300 transition hover:bg-slate-800 hover:text-white"
+            className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-800/70 hover:text-white"
           >
             {templatesOpen ? (
               <ChevronDown className="h-4 w-4" />
@@ -1416,7 +1402,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Hide / Unhide Sub-Menu under Templates */}
         {templatesOpen && (
-          <ul className="mt-2 space-y-1 border-s border-slate-800 ps-2.5 ms-3">
+          <ul className="mt-1 space-y-0.5 border-s border-slate-800/80 ps-2 ms-3">
             {templatesSubItems.map((item) => {
               const Icon = item.icon;
               return (
@@ -1424,13 +1410,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     href={item.href}
                     onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                    className={`flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[12.5px] font-normal transition-colors ${
                       item.isActive
-                        ? "bg-emerald-600 text-white shadow-xs"
-                        : "text-slate-200 hover:bg-slate-800/80 hover:text-white"
+                        ? "bg-emerald-600/90 font-medium text-white shadow-2xs"
+                        : "text-slate-300 hover:bg-slate-800/60 hover:text-white"
                     }`}
                   >
-                    <Icon className="h-4 w-4 shrink-0" />
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{item.label}</span>
                   </Link>
                 </li>
@@ -1444,18 +1430,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Main Settings Tab below Templates */}
         {can("settings", "view") && (
           <>
-            <div className="mt-4 flex items-center gap-1">
+            <div className="mt-1 flex items-center gap-0.5">
           <button
             type="button"
             onClick={handleSettingsTabClick}
-            className={`flex flex-1 items-center justify-between rounded-lg px-3.5 py-2.5 text-base font-semibold transition-colors ${
+            className={`flex flex-1 items-center justify-between rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors ${
               pathname.startsWith("/settings")
                 ? "bg-slate-800/80 text-white"
                 : "text-slate-200 hover:bg-slate-800/60"
             }`}
           >
             <span className="flex items-center gap-2.5">
-              <Settings className="h-4.5 w-4.5 shrink-0" />
+              <Settings className="h-4 w-4 shrink-0" />
               <span>{t.common.settings}</span>
             </span>
           </button>
@@ -1466,7 +1452,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             aria-label={
               settingsOpen ? "Hide Settings menu" : "Show Settings menu"
             }
-            className="rounded-lg p-2.5 text-slate-300 transition hover:bg-slate-800 hover:text-white"
+            className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-800/70 hover:text-white"
           >
             {settingsOpen ? (
               <ChevronDown className="h-4 w-4" />
@@ -1478,7 +1464,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Hide / Unhide Sub-Menu under Settings */}
         {settingsOpen && (
-          <ul className="mt-2 space-y-1 border-s border-slate-800 ps-2.5 ms-3">
+          <ul className="mt-1 space-y-0.5 border-s border-slate-800/80 ps-2 ms-3">
             {settingsSubItems.map((item) => {
               const Icon = item.icon;
               return (
@@ -1486,14 +1472,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     href={item.href}
                     onClick={() => setMobileOpen(false)}
-                    className={`flex items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                    className={`flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-[12.5px] font-normal transition-colors ${
                       item.isActive
-                        ? "bg-emerald-600 text-white shadow-xs"
-                        : "text-slate-200 hover:bg-slate-800/80 hover:text-white"
+                        ? "bg-emerald-600/90 font-medium text-white shadow-2xs"
+                        : "text-slate-300 hover:bg-slate-800/60 hover:text-white"
                     }`}
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
-                      <Icon className="h-4 w-4 shrink-0" />
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
                       <span className="truncate">{item.label}</span>
                     </span>
                     {item.trailingBrush && (
@@ -1511,11 +1497,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Main AI Assistant Tab below Settings (Optional SaaS Module) */}
         {authUser && aiAddonEnabled && can("ai_assistant", "view") && (
           <>
-            <div className="mt-4 flex items-center gap-1">
+            <div className="mt-1 flex items-center gap-0.5">
               <button
                 type="button"
                 onClick={handleAiTabClick}
-                className={`flex flex-1 items-center justify-between rounded-lg px-3.5 py-2.5 text-base font-semibold transition-colors ${
+                className={`flex flex-1 items-center justify-between rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors ${
                   pathname === "/ai-assistant"
                     ? "bg-emerald-600 text-white shadow-sm"
                     : pathname.startsWith("/ai-assistant")
@@ -1533,7 +1519,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => setAiOpen((prev) => !prev)}
                 aria-label={aiOpen ? "Hide AI Assistant menu" : "Show AI Assistant menu"}
-                className="rounded-lg p-2.5 text-slate-300 transition hover:bg-slate-800 hover:text-white"
+                className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-800/70 hover:text-white"
               >
                 {aiOpen ? (
                   <ChevronDown className="h-4 w-4" />
@@ -1544,7 +1530,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
 
             {aiOpen && (
-              <ul className="mt-2 space-y-1 border-s border-slate-800 ps-2.5 ms-3">
+              <ul className="mt-1 space-y-0.5 border-s border-slate-800/80 ps-2 ms-3">
                 {aiSubItems.map((item) => {
                   const Icon = item.icon;
                   return (
@@ -1552,13 +1538,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <Link
                         href={item.href}
                         onClick={() => setMobileOpen(false)}
-                        className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                        className={`flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[12.5px] font-normal transition-colors ${
                           item.isActive
-                            ? "bg-emerald-600 text-white shadow-xs"
-                            : "text-slate-200 hover:bg-slate-800/80 hover:text-white"
+                            ? "bg-emerald-600/90 font-medium text-white shadow-2xs"
+                            : "text-slate-300 hover:bg-slate-800/60 hover:text-white"
                         }`}
                       >
-                        <Icon className="h-4 w-4 shrink-0" />
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
                         <span className="truncate">{item.label}</span>
                       </Link>
                     </li>
@@ -1575,7 +1561,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen bg-slate-50 text-slate-900">
       {/* Desktop Sidebar */}
-      <aside className="no-print hidden w-72 shrink-0 border-e border-slate-800 lg:block">
+      <aside className="no-print hidden w-64 shrink-0 border-e border-slate-800 lg:block">
         <div className="sticky top-0 h-screen">{sidebarContent}</div>
       </aside>
 
@@ -1586,7 +1572,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="fixed inset-0 bg-slate-950/60"
             onClick={() => setMobileOpen(false)}
           />
-          <div className="relative z-10 w-72 max-w-[85vw]">
+          <div className="relative z-10 w-64 max-w-[85vw]">
             <button
               type="button"
               onClick={() => setMobileOpen(false)}
