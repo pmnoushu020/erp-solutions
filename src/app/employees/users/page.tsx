@@ -74,6 +74,12 @@ export default function UsersAccessPage() {
   const [users, setUsers] = useState<UserRow[]>([]);
   const [roles, setRoles] = useState<RoleItem[]>([]);
   const [employees, setEmployees] = useState<EmployeeOption[]>([]);
+  const [quota, setQuota] = useState<{
+    usersCount: number;
+    maxUsers: number;
+    planName: string;
+    planNameAr: string;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -111,6 +117,7 @@ export default function UsersAccessPage() {
       setUsers(Array.isArray(data.users) ? data.users : []);
       setRoles(Array.isArray(data.roles) ? data.roles : []);
       setEmployees(Array.isArray(data.employees) ? data.employees : []);
+      if (data.subscriptionQuota) setQuota(data.subscriptionQuota);
     } catch {
       setError("Network error while loading users.");
     } finally {
@@ -344,6 +351,23 @@ export default function UsersAccessPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {quota && (
+            <Link
+              href="/settings/subscription"
+              className={`inline-flex items-center gap-1.5 rounded-xs border px-3 py-2 text-xs font-semibold ${
+                quota.usersCount >= quota.maxUsers
+                  ? "border-amber-300 bg-amber-50 text-amber-800"
+                  : "border-slate-200 bg-slate-50 text-slate-700"
+              }`}
+            >
+              <span>
+                {isAr ? "المقاعد:" : "Seats:"} {quota.usersCount}/{quota.maxUsers}
+              </span>
+              <span className="text-[#2b58c8] underline">
+                {isAr ? "ترقية" : "Add Users"}
+              </span>
+            </Link>
+          )}
           <Link
             href="/employees/roles"
             className="inline-flex items-center gap-1.5 rounded-xs border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"

@@ -2,10 +2,27 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
+import { getSubscriptionQuotas } from "@/lib/system-settings";
 
 export async function POST(request: NextRequest) {
   try {
     const workspace = await getOrCreateDefaultWorkspace();
+    const { maxBranches, subscription } = getSubscriptionQuotas(
+      workspace.systemSettings
+    );
+    const currentBranches = await prisma.zatcaBranch.count({
+      where: { workspaceId: workspace.id },
+    });
+    if (currentBranches >= maxBranches) {
+      return NextResponse.json(
+        {
+          error: `Branch limit reached (${currentBranches}/${maxBranches} on ${subscription.planName}). Increase Branches in Settings → Subscription & Plan.`,
+          code: "BRANCH_LIMIT_REACHED",
+        },
+        { status: 403 }
+      );
+    }
+
     const body = await request.json();
 
     const branchName =

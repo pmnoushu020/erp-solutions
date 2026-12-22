@@ -39,6 +39,10 @@ interface AccountInfoPayload {
     clientsCount: number;
     suppliersCount: number;
     enabledModulesCount: number;
+    usersCount?: number;
+    branchesCount?: number;
+    maxUsers?: number;
+    maxBranches?: number;
   };
 }
 
@@ -91,6 +95,36 @@ export default function AccountInformationPage() {
         >
           <Pencil className="h-3.5 w-3.5" />
           <span>{isAr ? "تعديل إعدادات الحساب" : "Edit Account Settings"}</span>
+        </Link>
+      </div>
+
+      {/* Subscription Summary Banner */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xs border border-blue-200 bg-blue-50/40 px-5 py-3.5 text-xs">
+        <div className="flex flex-wrap items-center gap-4">
+          <div>
+            <span className="text-slate-500">{isAr ? "الباقة:" : "Subscription Plan:"}</span>{" "}
+            <span className="font-bold text-slate-900">
+              {isAr ? system.subscription.planNameAr : system.subscription.planName}
+            </span>
+          </div>
+          <div>
+            <span className="text-slate-500">{isAr ? "المستخدمون:" : "Users:"}</span>{" "}
+            <span className="font-bold text-[#2b58c8]">
+              {stats.usersCount ?? 0} / {stats.maxUsers ?? 1}
+            </span>
+          </div>
+          <div>
+            <span className="text-slate-500">{isAr ? "الفروع:" : "Branches:"}</span>{" "}
+            <span className="font-bold text-emerald-700">
+              {stats.branchesCount ?? 0} / {stats.maxBranches ?? 1}
+            </span>
+          </div>
+        </div>
+        <Link
+          href="/settings/subscription"
+          className="rounded-xs bg-[#2b58c8] px-3 py-1.5 font-semibold text-white hover:bg-[#2349a8]"
+        >
+          {isAr ? "تعديل الاشتراك والمقاعد" : "Manage Plan & Seats"}
         </Link>
       </div>
 

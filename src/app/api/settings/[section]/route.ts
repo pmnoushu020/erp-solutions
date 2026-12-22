@@ -8,9 +8,13 @@ import {
   readEmployeeSettings,
 } from "@/lib/employees";
 import {
+  SUBSCRIPTION_PLAN_PRESETS,
+  getSubscriptionQuotas,
+  readSubscriptionConfig,
   readSystemSettings,
   type AutoNumberRow,
 } from "@/lib/system-settings";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 interface RouteContext {
   params: Promise<{ section: string }>;
@@ -33,15 +37,26 @@ export async function GET(_request: NextRequest, context: RouteContext) {
     const sys = readSystemSettings(ws.systemSettings, ws);
 
     if (section === "account-info") {
-      const [employeesCount, treasuriesCount, warehousesCount, taxCodesCount, clientsCount, suppliersCount] =
-        await Promise.all([
-          prisma.employee.count({ where: { workspaceId: ws.id } }),
-          prisma.treasuryAccount.count({ where: { workspaceId: ws.id } }),
-          prisma.warehouse.count({ where: { workspaceId: ws.id } }),
-          prisma.zatcaTaxCode.count({ where: { workspaceId: ws.id } }),
-          prisma.client.count({ where: { workspaceId: ws.id } }),
-          prisma.supplier.count({ where: { workspaceId: ws.id } }),
-        ]);
+      const [
+        employeesCount,
+        treasuriesCount,
+        warehousesCount,
+        taxCodesCount,
+        clientsCount,
+        suppliersCount,
+        usersCount,
+        branchesCount,
+      ] = await Promise.all([
+        prisma.employee.count({ where: { workspaceId: ws.id } }),
+        prisma.treasuryAccount.count({ where: { workspaceId: ws.id } }),
+        prisma.warehouse.count({ where: { workspaceId: ws.id } }),
+        prisma.zatcaTaxCode.count({ where: { workspaceId: ws.id } }),
+        prisma.client.count({ where: { workspaceId: ws.id } }),
+        prisma.supplier.count({ where: { workspaceId: ws.id } }),
+        prisma.user.count({ where: { workspaceId: ws.id } }),
+        prisma.zatcaBranch.count({ where: { workspaceId: ws.id } }),
+      ]);
+      const quotas = getSubscriptionQuotas(ws.systemSettings);
       return NextResponse.json({
         workspace: ws,
         system: sys,
@@ -53,6 +68,29 @@ export async function GET(_request: NextRequest, context: RouteContext) {
           clientsCount,
           suppliersCount,
           enabledModulesCount: ws.enabledModules.length,
+          usersCount,
+          branchesCount,
+          maxUsers: quotas.maxUsers,
+          maxBranches: quotas.maxBranches,
+        },
+      });
+    }
+
+    if (section === "subscription") {
+      const [usersCount, branchesCount] = await Promise.all([
+        prisma.user.count({ where: { workspaceId: ws.id } }),
+        prisma.zatcaBranch.count({ where: { workspaceId: ws.id } }),
+      ]);
+      const quotas = getSubscriptionQuotas(ws.systemSettings);
+      return NextResponse.json({
+        currency: ws.defaultCurrency || "SAR",
+        subscription: quotas.subscription,
+        presets: SUBSCRIPTION_PLAN_PRESETS,
+        usage: {
+          usersCount,
+          branchesCount,
+          maxUsers: quotas.maxUsers,
+          maxBranches: quotas.maxBranches,
         },
       });
     }
@@ -219,7 +257,79 @@ export async function PUT(request: NextRequest, context: RouteContext) {
     const { section } = await context.params;
     const body = await request.json();
     const ws = await getOrCreateDefaultWorkspace();
+    const rawRoot = readObj(ws.systemSettings);
     const sys = readSystemSettings(ws.systemSettings, ws);
+
+    if (section === "subscription") {
+      const auth = await requireAuthorizedUser("settings", "edit");
+      if (auth.errorResponse) return auth.errorResponse;
+
+      if (body.requestUpgrade) {
+        const reqDetail = `Upgrade Request: ${String(body.requestedPlan || sys.subscription.planName)} (+${Number(body.requestedUsers) || 0} Users, +${Number(body.requestedBranches) || 0} Branches)`;
+        await logActivity({
+          workspaceId: ws.id,
+          module: "SETTINGS",
+          action: "REQUEST",
+          entityType: "SubscriptionUpgrade",
+          entityLabel: reqDetail,
+          actorName: auth.user.fullName,
+        });
+        return NextResponse.json({
+          ok: true,
+          message: "Upgrade request logged for SaaS Provider review.",
+        });
+      }
+
+      if (sys.subscription.lockedByProvider && !body.providerUnlock) {
+        return NextResponse.json(
+          {
+            error: "Subscription plan is locked by SaaS Provider. Use Request Upgrade instead.",
+            code: "SUBSCRIPTION_LOCKED",
+          },
+          { status: 403 }
+        );
+      }
+
+      const nextSub = readSubscriptionConfig({
+        ...sys.subscription,
+        ...(body.subscription || body),
+      });
+      await prisma.workspace.update({
+        where: { id: ws.id },
+        data: {
+          systemSettings: {
+            ...rawRoot,
+            ...sys,
+            subscription: nextSub,
+          } as never,
+        },
+      });
+
+      const [usersCount, branchesCount] = await Promise.all([
+        prisma.user.count({ where: { workspaceId: ws.id } }),
+        prisma.zatcaBranch.count({ where: { workspaceId: ws.id } }),
+      ]);
+      const quotas = getSubscriptionQuotas({ subscription: nextSub });
+
+      await logActivity({
+        workspaceId: ws.id,
+        module: "SETTINGS",
+        action: "UPDATE",
+        entityType: "SubscriptionPlan",
+        entityLabel: `${nextSub.planName} (${quotas.maxUsers} Users, ${quotas.maxBranches} Branches)`,
+        actorName: auth.user.fullName,
+      });
+
+      return NextResponse.json({
+        subscription: nextSub,
+        usage: {
+          usersCount,
+          branchesCount,
+          maxUsers: quotas.maxUsers,
+          maxBranches: quotas.maxBranches,
+        },
+      });
+    }
 
     if (section === "account") {
       const bd = { ...sys.businessDetails, ...(body.businessDetails || {}) };
@@ -227,6 +337,7 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       const ap = { ...sys.adminProfile, ...(body.adminProfile || {}) };
       const logo = bd.logoDataUrl ?? sys.branding.logoDataUrl;
       const nextSys = {
+        ...rawRoot,
         ...sys,
         businessDetails: { ...bd, logoDataUrl: logo },
         systemConfig: sc,
@@ -276,7 +387,7 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       await prisma.workspace.update({
         where: { id: ws.id },
         data: {
-          systemSettings: { ...sys, smtp: nextSmtp } as never,
+          systemSettings: { ...rawRoot, ...sys, smtp: nextSmtp } as never,
         },
       });
       return NextResponse.json({ smtp: nextSmtp });
@@ -289,7 +400,7 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       await prisma.workspace.update({
         where: { id: ws.id },
         data: {
-          systemSettings: { ...sys, paymentMethods: nextMethods } as never,
+          systemSettings: { ...rawRoot, ...sys, paymentMethods: nextMethods } as never,
         },
       });
       return NextResponse.json({ paymentMethods: nextMethods });
@@ -407,6 +518,7 @@ export async function PUT(request: NextRequest, context: RouteContext) {
     if (section === "branding") {
       const nextBranding = { ...sys.branding, ...(body.branding || body) };
       const nextSys = {
+        ...rawRoot,
         ...sys,
         branding: nextBranding,
         businessDetails: {
@@ -425,7 +537,7 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       const nextApi = { ...sys.api, ...(body.api || body) };
       await prisma.workspace.update({
         where: { id: ws.id },
-        data: { systemSettings: { ...sys, api: nextApi } as never },
+        data: { systemSettings: { ...rawRoot, ...sys, api: nextApi } as never },
       });
       return NextResponse.json({ api: nextApi });
     }

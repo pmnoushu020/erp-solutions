@@ -64,6 +64,7 @@ import {
   ShieldAlert,
   Sparkles,
   ShoppingBag,
+  Crown,
 } from "lucide-react";
 import { useLanguage } from "./LanguageProvider";
 import { useWorkspace } from "./WorkspaceProvider";
@@ -183,6 +184,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       label: t.nav.accountSettings,
       icon: UserCog,
       isActive: pathname === "/settings/account",
+      trailingBrush: false,
+    },
+    {
+      href: "/settings/subscription",
+      label: t.nav.subscriptionPlan,
+      icon: Crown,
+      isActive: pathname.startsWith("/settings/subscription"),
       trailingBrush: false,
     },
     {
@@ -1642,7 +1650,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <span className="font-semibold text-emerald-700">
                     {pathname === "/settings/account"
                       ? t.nav.accountSettings
-                      : pathname.startsWith("/settings/smtp")
+                      : pathname.startsWith("/settings/subscription")
+                        ? t.nav.subscriptionPlan
+                        : pathname.startsWith("/settings/smtp")
                         ? t.nav.smtpSettings
                         : pathname.startsWith("/settings/payment-methods")
                           ? t.nav.paymentMethods

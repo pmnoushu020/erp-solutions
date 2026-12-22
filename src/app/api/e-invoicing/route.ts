@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
+import { getSubscriptionQuotas } from "@/lib/system-settings";
 
 const DEFAULT_TAX_CODES = [
   {
@@ -100,7 +101,18 @@ export async function GET() {
   try {
     const workspace = await getOrCreateDefaultWorkspace();
     const data = await getOrInitEInvoicing(workspace.id);
-    return NextResponse.json(data);
+    const { subscription, maxBranches } = getSubscriptionQuotas(
+      workspace.systemSettings
+    );
+    return NextResponse.json({
+      ...data,
+      branchQuota: {
+        branchesCount: data.branches.length,
+        maxBranches,
+        planName: subscription.planName,
+        planNameAr: subscription.planNameAr,
+      },
+    });
   } catch (error) {
     return handleApiError(error, "Failed to load E-Invoicing settings");
   }

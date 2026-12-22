@@ -96,6 +96,138 @@ export interface ApiConfigPayload {
   keys: ApiKeyItem[];
 }
 
+export type PlanTierCode =
+  | "SINGLE_PREMIUM"
+  | "TEAM_GROWTH"
+  | "ENTERPRISE"
+  | "CUSTOM";
+
+export interface SubscriptionPlanConfig {
+  planCode: PlanTierCode;
+  planName: string;
+  planNameAr: string;
+  billingCycle: "MONTHLY" | "YEARLY";
+  basePrice: number;
+  baseUsers: number;
+  additionalUsers: number;
+  additionalUserPrice: number;
+  baseBranches: number;
+  additionalBranches: number;
+  additionalBranchPrice: number;
+  status: "ACTIVE" | "TRIAL" | "SUSPENDED";
+  expiresAt: string;
+  notes: string;
+  lockedByProvider?: boolean;
+}
+
+export interface SubscriptionPreset {
+  code: PlanTierCode;
+  name: string;
+  nameAr: string;
+  tagline: string;
+  taglineAr: string;
+  monthlyPrice: number;
+  baseUsers: number;
+  baseBranches: number;
+  additionalUserPrice: number;
+  additionalBranchPrice: number;
+  features: string[];
+  featuresAr: string[];
+}
+
+export const SUBSCRIPTION_PLAN_PRESETS: SubscriptionPreset[] = [
+  {
+    code: "SINGLE_PREMIUM",
+    name: "Single User Complete Premium",
+    nameAr: "باقة المستخدم الواحد الشاملة (بريميوم)",
+    tagline: "1 Full Admin/Accountant User + 1 Branch · Complete ERP Suite unlocked",
+    taglineAr: "مستخدم واحد بصلاحيات كاملة + فرع واحد · جميع وحدات النظام مفعلة",
+    monthlyPrice: 239,
+    baseUsers: 1,
+    baseBranches: 1,
+    additionalUserPrice: 59,
+    additionalBranchPrice: 99,
+    features: [
+      "1 Base User (Full Complete Access)",
+      "1 Branch Included (Add more anytime)",
+      "All ERP Modules: Sales, ZATCA, Accounting, Finance, Inventory, Purchases, Reports",
+      "Expandable with Additional Users (+59/mo) & Extra Branches (+99/mo)",
+    ],
+    featuresAr: [
+      "مستخدم أساسي واحد بصلاحيات شاملة كاملة",
+      "فرع واحد مشمول (قابل للزيادة في أي وقت)",
+      "كافة الوحدات: المبيعات، الزكاة، المحاسبة، المالية، المخزون، المشتريات، والتقارير",
+      "إمكانية إضافة مستخدمين (+59/شهر) وفروع (+99/شهر)",
+    ],
+  },
+  {
+    code: "TEAM_GROWTH",
+    name: "Business Multi-User Plan",
+    nameAr: "باقة الأعمال متعددة المستخدمين",
+    tagline: "5 Users + 3 Branches · Role-based finance, sales & store teams",
+    taglineAr: "5 مستخدمين + 3 فروع · صلاحيات متعددة لفرق المحاسبة والمبيعات والمستودعات",
+    monthlyPrice: 479,
+    baseUsers: 5,
+    baseBranches: 3,
+    additionalUserPrice: 55,
+    additionalBranchPrice: 85,
+    features: [
+      "5 Base Users with Role & Access Control",
+      "3 Branches Included",
+      "All ERP & Accounting Reports + Multi-Currency",
+      "Expandable with Additional Users (+55/mo) & Branches (+85/mo)",
+    ],
+    featuresAr: [
+      "5 مستخدمين أساسيين مع التحكم بالأدوار والصلاحيات",
+      "3 فروع مشمولة",
+      "جميع التقارير المحاسبية وتعدد العملات",
+      "إمكانية التوسع بمستخدمين (+55/شهر) وفروع (+85/شهر)",
+    ],
+  },
+  {
+    code: "ENTERPRISE",
+    name: "Enterprise Scale Plan",
+    nameAr: "باقة المؤسسات الكبرى",
+    tagline: "20 Users + 10 Branches · Full multi-branch enterprise operations",
+    taglineAr: "20 مستخدماً + 10 فروع · إدارة مؤسسية متعددة الفروع",
+    monthlyPrice: 1199,
+    baseUsers: 20,
+    baseBranches: 10,
+    additionalUserPrice: 49,
+    additionalBranchPrice: 69,
+    features: [
+      "20 Base Users & Custom Roles",
+      "10 Branches Included",
+      "Priority AI Assistant & Custom Dashboards",
+      "Unlimited Additional Users (+49/mo) & Branches (+69/mo)",
+    ],
+    featuresAr: [
+      "20 مستخدماً أساسياً وأدواراً مخصصة",
+      "10 فروع مشمولة",
+      "المساعد الذكي ولوحات التحكم المخصصة",
+      "توسع مرن للمستخدمين (+49/شهر) والفروع (+69/شهر)",
+    ],
+  },
+];
+
+export const DEFAULT_SUBSCRIPTION: SubscriptionPlanConfig = {
+  planCode: "SINGLE_PREMIUM",
+  planName: "Single User Complete Premium",
+  planNameAr: "باقة المستخدم الواحد الشاملة (بريميوم)",
+  billingCycle: "MONTHLY",
+  basePrice: 239,
+  baseUsers: 1,
+  additionalUsers: 0,
+  additionalUserPrice: 59,
+  baseBranches: 1,
+  additionalBranches: 0,
+  additionalBranchPrice: 99,
+  status: "ACTIVE",
+  expiresAt: "",
+  notes: "",
+  lockedByProvider: false,
+};
+
 export interface SystemSettingsRoot {
   businessDetails: BusinessDetailsConfig;
   systemConfig: SystemConfigPayload;
@@ -104,6 +236,7 @@ export interface SystemSettingsRoot {
   paymentMethods: PaymentMethodItem[];
   branding: BrandingConfig;
   api: ApiConfigPayload;
+  subscription: SubscriptionPlanConfig;
 }
 
 export const DEFAULT_PAYMENT_METHODS: PaymentMethodItem[] = [
@@ -205,6 +338,10 @@ export function readSystemSettings(
     obj.api && typeof obj.api === "object"
       ? (obj.api as Partial<ApiConfigPayload>)
       : {};
+  const sub =
+    obj.subscription && typeof obj.subscription === "object"
+      ? (obj.subscription as Partial<SubscriptionPlanConfig>)
+      : {};
 
   const logo = bd.logoDataUrl || br.logoDataUrl || "";
 
@@ -276,5 +413,68 @@ export function readSystemSettings(
         : ["invoice.created", "payment.received"],
       keys: Array.isArray(api.keys) ? api.keys : [],
     },
+    subscription: readSubscriptionConfig(sub),
+  };
+}
+
+export function readSubscriptionConfig(rawSub: unknown): SubscriptionPlanConfig {
+  const s =
+    rawSub && typeof rawSub === "object" && !Array.isArray(rawSub)
+      ? (rawSub as Partial<SubscriptionPlanConfig>)
+      : {};
+  return {
+    planCode: s.planCode ?? DEFAULT_SUBSCRIPTION.planCode,
+    planName: s.planName ?? DEFAULT_SUBSCRIPTION.planName,
+    planNameAr: s.planNameAr ?? DEFAULT_SUBSCRIPTION.planNameAr,
+    billingCycle: s.billingCycle === "YEARLY" ? "YEARLY" : "MONTHLY",
+    basePrice:
+      typeof s.basePrice === "number" && s.basePrice >= 0
+        ? s.basePrice
+        : DEFAULT_SUBSCRIPTION.basePrice,
+    baseUsers:
+      typeof s.baseUsers === "number" && s.baseUsers >= 1
+        ? Math.floor(s.baseUsers)
+        : DEFAULT_SUBSCRIPTION.baseUsers,
+    additionalUsers:
+      typeof s.additionalUsers === "number" && s.additionalUsers >= 0
+        ? Math.floor(s.additionalUsers)
+        : DEFAULT_SUBSCRIPTION.additionalUsers,
+    additionalUserPrice:
+      typeof s.additionalUserPrice === "number" && s.additionalUserPrice >= 0
+        ? s.additionalUserPrice
+        : DEFAULT_SUBSCRIPTION.additionalUserPrice,
+    baseBranches:
+      typeof s.baseBranches === "number" && s.baseBranches >= 1
+        ? Math.floor(s.baseBranches)
+        : DEFAULT_SUBSCRIPTION.baseBranches,
+    additionalBranches:
+      typeof s.additionalBranches === "number" && s.additionalBranches >= 0
+        ? Math.floor(s.additionalBranches)
+        : DEFAULT_SUBSCRIPTION.additionalBranches,
+    additionalBranchPrice:
+      typeof s.additionalBranchPrice === "number" && s.additionalBranchPrice >= 0
+        ? s.additionalBranchPrice
+        : DEFAULT_SUBSCRIPTION.additionalBranchPrice,
+    status:
+      s.status === "TRIAL" || s.status === "SUSPENDED" ? s.status : "ACTIVE",
+    expiresAt: typeof s.expiresAt === "string" ? s.expiresAt : "",
+    notes: typeof s.notes === "string" ? s.notes : "",
+    lockedByProvider: Boolean(s.lockedByProvider),
+  };
+}
+
+export function getSubscriptionQuotas(rawSystem: unknown) {
+  const obj =
+    rawSystem && typeof rawSystem === "object" && !Array.isArray(rawSystem)
+      ? (rawSystem as Record<string, unknown>)
+      : {};
+  const subscription = readSubscriptionConfig(obj.subscription);
+  return {
+    subscription,
+    maxUsers: Math.max(1, subscription.baseUsers + subscription.additionalUsers),
+    maxBranches: Math.max(
+      1,
+      subscription.baseBranches + subscription.additionalBranches
+    ),
   };
 }

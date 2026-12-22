@@ -10,6 +10,7 @@ import {
   normalizePermissions,
 } from "@/lib/employees";
 import { hashPassword, requireAuthorizedUser } from "@/lib/auth";
+import { getSubscriptionQuotas } from "@/lib/system-settings";
 
 function formatSafeUser(u: {
   id: string;
@@ -92,6 +93,7 @@ export async function GET() {
       }),
     ]);
 
+    const { subscription, maxUsers } = getSubscriptionQuotas(ws.systemSettings);
     return NextResponse.json({
       users: users.map(formatSafeUser),
       roles: roles.map((r) => ({
@@ -102,6 +104,13 @@ export async function GET() {
             : normalizePermissions(r.permissions),
       })),
       employees,
+      subscriptionQuota: {
+        usersCount: users.length,
+        maxUsers,
+        planName: subscription.planName,
+        planNameAr: subscription.planNameAr,
+        additionalUsers: subscription.additionalUsers,
+      },
     });
   } catch (error) {
     return handleApiError(error, "Failed to load users");
@@ -114,6 +123,20 @@ export async function POST(request: NextRequest) {
     if (auth.errorResponse) return auth.errorResponse;
 
     const ws = await getOrCreateDefaultWorkspace();
+    const { maxUsers, subscription } = getSubscriptionQuotas(ws.systemSettings);
+    const currentUsersCount = await prisma.user.count({
+      where: { workspaceId: ws.id },
+    });
+    if (currentUsersCount >= maxUsers) {
+      return NextResponse.json(
+        {
+          error: `User seat limit reached (${currentUsersCount}/${maxUsers} on ${subscription.planName}). Add Additional Users in Settings → Subscription & Plan.`,
+          code: "USER_LIMIT_REACHED",
+        },
+        { status: 403 }
+      );
+    }
+
     const body = await request.json();
 
     const fullName = cleanOptionalString(body.fullName);
