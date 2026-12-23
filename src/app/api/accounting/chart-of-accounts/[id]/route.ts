@@ -28,10 +28,48 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
           : existing.isGroup;
 
     const nextCode = cleanOptionalString(body.code) ?? existing.code;
+    const nextName = cleanOptionalString(body.name) ?? existing.name;
     const nextParentCode =
       body.parentCode !== undefined
         ? cleanOptionalString(body.parentCode)
         : existing.parentCode;
+
+    const [duplicateName, duplicateCode] = await Promise.all([
+      prisma.chartAccount.findFirst({
+        where: {
+          workspaceId: workspace.id,
+          id: { not: id },
+          name: { equals: nextName, mode: "insensitive" },
+        },
+        select: { id: true, code: true, name: true },
+      }),
+      prisma.chartAccount.findFirst({
+        where: {
+          workspaceId: workspace.id,
+          id: { not: id },
+          code: { equals: nextCode, mode: "insensitive" },
+        },
+        select: { id: true, code: true },
+      }),
+    ]);
+
+    if (duplicateName) {
+      return NextResponse.json(
+        {
+          error: `A ledger named "${duplicateName.name}" (${duplicateName.code}) already exists. Ledger names must be unique.`,
+        },
+        { status: 409 }
+      );
+    }
+
+    if (duplicateCode) {
+      return NextResponse.json(
+        {
+          error: `Account code "${duplicateCode.code}" already exists. Codes must be unique.`,
+        },
+        { status: 409 }
+      );
+    }
 
     if (nextParentCode && nextParentCode === nextCode) {
       return NextResponse.json(

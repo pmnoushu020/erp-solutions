@@ -11,8 +11,10 @@ import {
   ChevronDown,
   FolderTree,
   FolderPlus,
+  RefreshCw,
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
+import { suggestNextChartAccountCode } from "@/lib/chart-account-utils";
 
 interface ChartAccountRecord {
   id: string;
@@ -56,31 +58,6 @@ function getCategoryLabel(accountType: string, isAr: boolean): string {
   const match = ACCOUNT_CATEGORIES.find((c) => c.value === normalized);
   if (!match) return accountType;
   return isAr ? match.labelAr : match.label;
-}
-
-function suggestNextChildCode(
-  parentCode: string,
-  accounts: ChartAccountRecord[]
-): string {
-  const siblings = accounts.filter((a) => a.parentCode === parentCode);
-  const numericSiblingCodes = siblings
-    .map((s) => Number.parseInt(s.code, 10))
-    .filter((n) => Number.isFinite(n));
-  if (numericSiblingCodes.length > 0) {
-    const candidate = Math.max(...numericSiblingCodes) + 1;
-    const existingCodes = new Set(accounts.map((a) => a.code));
-    let next = candidate;
-    while (existingCodes.has(String(next))) next += 1;
-    return String(next);
-  }
-  const baseNum = Number.parseInt(parentCode, 10);
-  if (Number.isFinite(baseNum)) {
-    const existingCodes = new Set(accounts.map((a) => a.code));
-    let next = baseNum * 10 + 1;
-    while (existingCodes.has(String(next))) next += 1;
-    return String(next);
-  }
-  return "";
 }
 
 export default function ChartOfAccountsPage() {
@@ -344,7 +321,7 @@ export default function ChartOfAccountsPage() {
       null
     );
     const targetParent = subFld || parentGrp;
-    setCode(targetParent ? suggestNextChildCode(targetParent, accounts) : "");
+    setCode(suggestNextChartAccountCode(targetParent, cat, accounts));
     setName("");
     setNameAr("");
     setAccountType(cat);
@@ -406,19 +383,67 @@ export default function ChartOfAccountsPage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
     setModalError(null);
+
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      setModalError(isAr ? "اسم الحساب مطلوب." : "Ledger name is required.");
+      return;
+    }
+
+    const dupName = accounts.find(
+      (a) =>
+        a.id !== editingId &&
+        a.name.trim().toLowerCase() === trimmedName.toLowerCase()
+    );
+    if (dupName) {
+      setModalError(
+        isAr
+          ? `يوجد حساب مسجل باسم "${dupName.name}" (${dupName.code}). يجب أن يكون اسم الحساب فريداً.`
+          : `A ledger named "${dupName.name}" (${dupName.code}) already exists. Ledger names must be unique.`
+      );
+      return;
+    }
+
+    const finalParentCode = isEditingRoot ? null : effectiveParentCode || null;
+    const trimmedCode = code.trim();
+    const resolvedCode =
+      trimmedCode ||
+      (!editingId
+        ? suggestNextChartAccountCode(finalParentCode, accountType, accounts)
+        : "");
+
+    if (!resolvedCode) {
+      setModalError(isAr ? "رمز الحساب مطلوب." : "Account code is required.");
+      return;
+    }
+
+    const dupCode = accounts.find(
+      (a) =>
+        a.id !== editingId &&
+        a.code.trim().toLowerCase() === resolvedCode.toLowerCase()
+    );
+    if (dupCode) {
+      setModalError(
+        isAr
+          ? `الرمز "${dupCode.code}" مستخدم بالفعل. يجب أن يكون الرمز فريداً.`
+          : `Account code "${dupCode.code}" already exists. Codes must be unique.`
+      );
+      return;
+    }
+
+    setSaving(true);
     try {
       const url = editingId
         ? `/api/accounting/chart-of-accounts/${editingId}`
         : "/api/accounting/chart-of-accounts";
-      const finalParentCode = isEditingRoot ? null : effectiveParentCode || null;
       const res = await fetch(url, {
         method: editingId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          code,
-          name,
+          code: resolvedCode,
+          autoGenerateCode: !editingId && !trimmedCode,
+          name: trimmedName,
           nameAr,
           accountType,
           accountLevel,
@@ -796,18 +821,42 @@ export default function ChartOfAccountsPage() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-700">
-                  {isAr ? "رمز الحساب" : "Code"} *
+                  {isAr ? "رمز الحساب (تلقائي)" : "Code (Auto-Generated)"} *
                 </label>
-                <input
-                  type="text"
-                  required
-                  value={code}
-                  onChange={(e) => {
-                    setCode(e.target.value);
-                    setCodeManuallyEdited(e.target.value.trim().length > 0);
-                  }}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
-                />
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    required={Boolean(editingId)}
+                    value={code}
+                    placeholder={isAr ? "توليد تلقائي" : "Auto"}
+                    onChange={(e) => {
+                      setCode(e.target.value);
+                      setCodeManuallyEdited(e.target.value.trim().length > 0);
+                    }}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                  />
+                  {!editingId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCodeManuallyEdited(false);
+                        setCode(
+                          suggestNextChartAccountCode(
+                            effectiveParentCode,
+                            accountType,
+                            accounts
+                          )
+                        );
+                      }}
+                      title={
+                        isAr ? "توليد رمز فريد تلقائياً" : "Auto-generate unique code"
+                      }
+                      className="shrink-0 rounded-lg border border-slate-300 bg-slate-50 p-2 text-slate-600 hover:bg-slate-100 hover:text-emerald-700"
+                    >
+                      <RefreshCw className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-700">
@@ -828,7 +877,7 @@ export default function ChartOfAccountsPage() {
                     setSubFolderCode("");
                     if (!editingId && !codeManuallyEdited) {
                       setCode(
-                        nextParentGrp ? suggestNextChildCode(nextParentGrp, accounts) : ""
+                        suggestNextChartAccountCode(nextParentGrp, nextCat, accounts)
                       );
                     }
                   }}
@@ -863,7 +912,9 @@ export default function ChartOfAccountsPage() {
                       setParentGroupCode(nextGrp);
                       setSubFolderCode("");
                       if (!editingId && !codeManuallyEdited) {
-                        setCode(nextGrp ? suggestNextChildCode(nextGrp, accounts) : "");
+                        setCode(
+                          suggestNextChartAccountCode(nextGrp, accountType, accounts)
+                        );
                       }
                     }}
                     className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
@@ -895,7 +946,9 @@ export default function ChartOfAccountsPage() {
                       setSubFolderCode(nextSub);
                       const target = nextSub || parentGroupCode;
                       if (!editingId && !codeManuallyEdited) {
-                        setCode(target ? suggestNextChildCode(target, accounts) : "");
+                        setCode(
+                          suggestNextChartAccountCode(target, accountType, accounts)
+                        );
                       }
                     }}
                     className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
