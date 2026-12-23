@@ -1563,6 +1563,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </>
         )}
       </nav>
+      <div className="border-t border-slate-800/80 px-4 py-2.5 text-center text-[11px] text-slate-400">
+        Powered by{" "}
+        <span className="font-semibold text-emerald-400">Aamys &amp; PM Group</span>
+      </div>
     </div>
   );
 
@@ -2166,6 +2170,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             children
           )}
         </main>
+        <footer className="no-print border-t border-slate-200/80 bg-white/70 px-6 py-2.5 text-center text-xs text-slate-500">
+          Powered by{" "}
+          <span className="font-semibold text-slate-700">Aamys &amp; PM Group</span>
+        </footer>
       </div>
     </div>
   );

@@ -334,6 +334,11 @@ export default function LoginPage() {
             </form>
           )}
         </div>
+
+        <p className="text-center text-xs text-slate-400">
+          Powered by{" "}
+          <span className="font-semibold text-emerald-400">Aamys &amp; PM Group</span>
+        </p>
       </div>
     </div>
   );
