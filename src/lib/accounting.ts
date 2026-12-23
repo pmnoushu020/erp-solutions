@@ -329,7 +329,7 @@ const STARTER_ACCOUNTS: Array<{
   ];
 
 export async function ensureStarterChartOfAccounts(workspaceId: string) {
-  const [existingRevisionMarkers, incomeRoot, legacySalesRev] = await Promise.all([
+  const [existingRevisionMarkers, incomeRoot, legacySalesRev, legacyAssetsRoot] = await Promise.all([
     prisma.chartAccount.findMany({
       where: {
         workspaceId,
@@ -359,8 +359,12 @@ export async function ensureStarterChartOfAccounts(workspaceId: string) {
       where: { workspaceId, code: "4100", name: "Sales Revenue" },
       select: { id: true },
     }),
+    prisma.chartAccount.findFirst({
+      where: { workspaceId, code: "1000", name: "Current Assets" },
+      select: { id: true },
+    }),
   ]);
-  if (existingRevisionMarkers.length === 11 && incomeRoot && !legacySalesRev) return;
+  if (existingRevisionMarkers.length === 11 && incomeRoot && !legacySalesRev && !legacyAssetsRoot) return;
 
   await prisma.chartAccount.createMany({
     data: STARTER_ACCOUNTS.map((a) => ({
@@ -378,6 +382,10 @@ export async function ensureStarterChartOfAccounts(workspaceId: string) {
 
   // Migrate legacy flat starter accounts into revised main heads & Current/Non-Current Asset groups
   await Promise.all([
+    prisma.chartAccount.updateMany({
+      where: { workspaceId, code: "1000", name: "Current Assets" },
+      data: { name: "Assets", nameAr: "الأصول" },
+    }),
     prisma.chartAccount.updateMany({
       where: { workspaceId, code: "1500", name: "Fixed Assets" },
       data: {

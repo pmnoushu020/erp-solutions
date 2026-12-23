@@ -102,7 +102,9 @@ export default function ChartOfAccountsPage() {
   const [nameAr, setNameAr] = useState("");
   const [accountType, setAccountType] = useState("ASSET");
   const [accountLevel, setAccountLevel] = useState<"MAIN" | "SUB">("SUB");
-  const [parentCode, setParentCode] = useState("");
+  const [parentGroupCode, setParentGroupCode] = useState("");
+  const [subFolderCode, setSubFolderCode] = useState("");
+  const [codeManuallyEdited, setCodeManuallyEdited] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -169,13 +171,81 @@ export default function ChartOfAccountsPage() {
     return blocked;
   }, [editingId, accounts, childrenByParent]);
 
-  const mainAccountOptions = useMemo(
-    () =>
-      accounts.filter(
-        (a) => a.isGroup && a.id !== editingId && !editingDescendantCodes.has(a.code)
-      ),
-    [accounts, editingId, editingDescendantCodes]
+  const editingAccount = useMemo(
+    () => (editingId ? accounts.find((a) => a.id === editingId) ?? null : null),
+    [accounts, editingId]
   );
+
+  const isEditingRoot = Boolean(
+    editingAccount && (!editingAccount.parentCode || !accountByCode.has(editingAccount.parentCode))
+  );
+
+  const getParentGroupOptionsForCategory = useCallback(
+    (category: string, excludeId?: string | null, blockedCodes?: Set<string>) => {
+      const normCat = category === "REVENUE" ? "INCOME" : category;
+      const catGroups = accounts
+        .filter((a) => {
+          const normType = a.accountType === "REVENUE" ? "INCOME" : a.accountType;
+          return (
+            a.isGroup &&
+            normType === normCat &&
+            a.id !== excludeId &&
+            !(blockedCodes?.has(a.code) ?? false)
+          );
+        })
+        .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+
+      const roots = catGroups.filter(
+        (g) => !g.parentCode || !accountByCode.has(g.parentCode)
+      );
+
+      // If editing a direct child of a main head root (like 1100 or 1500), allow the root itself
+      const editingParent =
+        excludeId && editingAccount?.parentCode
+          ? accountByCode.get(editingAccount.parentCode)
+          : null;
+      if (editingParent && (!editingParent.parentCode || !accountByCode.has(editingParent.parentCode))) {
+        return roots.length > 0 ? roots : catGroups;
+      }
+
+      if ((normCat === "ASSET" || normCat === "EXPENSE") && roots.length > 0) {
+        const rootCodeSet = new Set(roots.map((r) => r.code));
+        const primaryTypes = catGroups.filter(
+          (g) => g.parentCode && rootCodeSet.has(g.parentCode)
+        );
+        if (primaryTypes.length > 0) {
+          return primaryTypes;
+        }
+      }
+
+      return roots.length > 0 ? roots : catGroups;
+    },
+    [accounts, accountByCode, editingAccount]
+  );
+
+  const parentGroupOptions = useMemo(
+    () => getParentGroupOptionsForCategory(accountType, editingId, editingDescendantCodes),
+    [getParentGroupOptionsForCategory, accountType, editingId, editingDescendantCodes]
+  );
+
+  const subFolderOptions = useMemo(() => {
+    if (!parentGroupCode) return [] as Array<{ account: ChartAccountRecord; depth: number }>;
+    const list: Array<{ account: ChartAccountRecord; depth: number }> = [];
+    const visited = new Set<string>([parentGroupCode]);
+    const walkGroups = (pCode: string, depth: number) => {
+      for (const child of childrenByParent.get(pCode) ?? []) {
+        if (!child.isGroup || visited.has(child.code)) continue;
+        if (child.id === editingId || editingDescendantCodes.has(child.code)) continue;
+        visited.add(child.code);
+        list.push({ account: child, depth });
+        walkGroups(child.code, depth + 1);
+      }
+    };
+    walkGroups(parentGroupCode, 0);
+    return list;
+  }, [parentGroupCode, childrenByParent, editingId, editingDescendantCodes]);
+
+  const effectiveParentCode = subFolderCode || parentGroupCode;
 
   const isFilteredView =
     categoryFilter !== "ALL" || levelFilter !== "ALL" || keyword.trim().length > 0;
@@ -229,6 +299,35 @@ export default function ChartOfAccountsPage() {
     });
   };
 
+  const resolveParentAndSubFolder = useCallback(
+    (targetCode: string, category: string, excludeId?: string | null, blockedCodes?: Set<string>) => {
+      const options = getParentGroupOptionsForCategory(category, excludeId, blockedCodes);
+      const optionCodeSet = new Set(options.map((o) => o.code));
+
+      if (!targetCode) {
+        return { parentGrp: options[0]?.code ?? "", subFld: "" };
+      }
+      if (optionCodeSet.has(targetCode)) {
+        return { parentGrp: targetCode, subFld: "" };
+      }
+
+      // Walk up ancestors of targetCode to see if one is in options
+      const visited = new Set<string>();
+      let cursor: string | null | undefined = targetCode;
+      while (cursor && !visited.has(cursor)) {
+        visited.add(cursor);
+        const node = accountByCode.get(cursor);
+        if (node?.parentCode && optionCodeSet.has(node.parentCode)) {
+          return { parentGrp: node.parentCode, subFld: targetCode };
+        }
+        cursor = node?.parentCode;
+      }
+
+      return { parentGrp: options[0]?.code ?? "", subFld: "" };
+    },
+    [getParentGroupOptionsForCategory, accountByCode]
+  );
+
   const openAdd = (preset?: {
     parentCode?: string;
     accountType?: string;
@@ -236,25 +335,71 @@ export default function ChartOfAccountsPage() {
   }) => {
     setEditingId(null);
     setModalError(null);
-    const pCode = preset?.parentCode ?? "";
-    setCode(pCode ? suggestNextChildCode(pCode, accounts) : "");
+    setCodeManuallyEdited(false);
+    const cat = preset?.accountType === "REVENUE" ? "INCOME" : (preset?.accountType ?? "ASSET");
+    const { parentGrp, subFld } = resolveParentAndSubFolder(
+      preset?.parentCode ?? "",
+      cat,
+      null
+    );
+    const targetParent = subFld || parentGrp;
+    setCode(targetParent ? suggestNextChildCode(targetParent, accounts) : "");
     setName("");
     setNameAr("");
-    setAccountType(preset?.accountType ?? "ASSET");
+    setAccountType(cat);
     setAccountLevel(preset?.accountLevel ?? "SUB");
-    setParentCode(pCode);
+    setParentGroupCode(parentGrp);
+    setSubFolderCode(subFld);
     setShowModal(true);
   };
 
   const openEdit = (a: ChartAccountRecord) => {
     setEditingId(a.id);
     setModalError(null);
+    setCodeManuallyEdited(true);
+    const cat = a.accountType === "REVENUE" ? "INCOME" : a.accountType;
     setCode(a.code);
     setName(a.name);
     setNameAr(a.nameAr || "");
-    setAccountType(a.accountType === "REVENUE" ? "INCOME" : a.accountType);
+    setAccountType(cat);
     setAccountLevel(a.isGroup ? "MAIN" : "SUB");
-    setParentCode(a.parentCode || "");
+    if (!a.parentCode || !accountByCode.has(a.parentCode)) {
+      setParentGroupCode("");
+      setSubFolderCode("");
+    } else {
+      // Compute blocked codes directly for `a` since state hasn't flushed yet
+      const blocked = new Set<string>([a.code]);
+      const queue = [a.code];
+      while (queue.length > 0) {
+        const cur = queue.shift()!;
+        for (const child of childrenByParent.get(cur) ?? []) {
+          if (!blocked.has(child.code)) {
+            blocked.add(child.code);
+            queue.push(child.code);
+          }
+        }
+      }
+      const options = getParentGroupOptionsForCategory(cat, a.id, blocked);
+      const optionCodeSet = new Set(options.map((o) => o.code));
+      if (optionCodeSet.has(a.parentCode)) {
+        setParentGroupCode(a.parentCode);
+        setSubFolderCode("");
+      } else {
+        let matchedParentGrp = "";
+        let cursor: string | null | undefined = a.parentCode;
+        const visited = new Set<string>();
+        while (cursor && !visited.has(cursor)) {
+          visited.add(cursor);
+          if (optionCodeSet.has(cursor)) {
+            matchedParentGrp = cursor;
+            break;
+          }
+          cursor = accountByCode.get(cursor)?.parentCode;
+        }
+        setParentGroupCode(matchedParentGrp || (options[0]?.code ?? ""));
+        setSubFolderCode(matchedParentGrp ? a.parentCode : "");
+      }
+    }
     setShowModal(true);
   };
 
@@ -266,6 +411,7 @@ export default function ChartOfAccountsPage() {
       const url = editingId
         ? `/api/accounting/chart-of-accounts/${editingId}`
         : "/api/accounting/chart-of-accounts";
+      const finalParentCode = isEditingRoot ? null : effectiveParentCode || null;
       const res = await fetch(url, {
         method: editingId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
@@ -276,7 +422,7 @@ export default function ChartOfAccountsPage() {
           accountType,
           accountLevel,
           isGroup: accountLevel === "MAIN",
-          parentCode: parentCode || null,
+          parentCode: finalParentCode,
         }),
       });
       const json = await res.json();
@@ -580,7 +726,7 @@ export default function ChartOfAccountsPage() {
                     ? isAr
                       ? "تعديل الحساب"
                       : "Edit Account"
-                    : accountLevel === "MAIN" && parentCode
+                    : accountLevel === "MAIN" && effectiveParentCode
                       ? isAr
                         ? "إضافة مجموعة فرعية"
                         : "Add Sub-Group"
@@ -613,7 +759,7 @@ export default function ChartOfAccountsPage() {
                   [
                     [
                       "MAIN",
-                      parentCode
+                      effectiveParentCode
                         ? isAr
                           ? "مجموعة فرعية (قابلة للتفرع)"
                           : "Sub-Group (Can hold sub-items)"
@@ -655,7 +801,10 @@ export default function ChartOfAccountsPage() {
                   type="text"
                   required
                   value={code}
-                  onChange={(e) => setCode(e.target.value)}
+                  onChange={(e) => {
+                    setCode(e.target.value);
+                    setCodeManuallyEdited(e.target.value.trim().length > 0);
+                  }}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
                 />
               </div>
@@ -665,7 +814,23 @@ export default function ChartOfAccountsPage() {
                 </label>
                 <select
                   value={accountType}
-                  onChange={(e) => setAccountType(e.target.value)}
+                  onChange={(e) => {
+                    const nextCat = e.target.value;
+                    setAccountType(nextCat);
+                    const nextOptions = getParentGroupOptionsForCategory(
+                      nextCat,
+                      editingId,
+                      editingDescendantCodes
+                    );
+                    const nextParentGrp = nextOptions[0]?.code ?? "";
+                    setParentGroupCode(nextParentGrp);
+                    setSubFolderCode("");
+                    if (!editingId && !codeManuallyEdited) {
+                      setCode(
+                        nextParentGrp ? suggestNextChildCode(nextParentGrp, accounts) : ""
+                      );
+                    }
+                  }}
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                 >
                   {ACCOUNT_CATEGORIES.map((tp) => (
@@ -677,31 +842,78 @@ export default function ChartOfAccountsPage() {
               </div>
             </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">
-                {isAr ? "المجموعة الأب (الرئيسية أو الفرعية)" : "Parent Group"}
-              </label>
-              <select
-                value={parentCode}
-                onChange={(e) => {
-                  const nextParent = e.target.value;
-                  setParentCode(nextParent);
-                  if (!editingId && nextParent && !code.trim()) {
-                    setCode(suggestNextChildCode(nextParent, accounts));
-                  }
-                }}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-              >
-                <option value="">
-                  {isAr ? "بدون (مستوى أعلى)" : "None (Top Level)"}
-                </option>
-                {mainAccountOptions.map((m) => (
-                  <option key={m.id} value={m.code}>
-                    {m.code} — {isAr && m.nameAr ? m.nameAr : m.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {isEditingRoot ? (
+              <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                {isAr
+                  ? "هذا حساب رئيسي أعلى (Main Head)."
+                  : "Top-level Main Head (Root)."}
+              </div>
+            ) : (
+              <>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    {isAr ? "المجموعة الأب" : "Parent Group"} *
+                  </label>
+                  <select
+                    required
+                    value={parentGroupCode}
+                    onChange={(e) => {
+                      const nextGrp = e.target.value;
+                      setParentGroupCode(nextGrp);
+                      setSubFolderCode("");
+                      if (!editingId && !codeManuallyEdited) {
+                        setCode(nextGrp ? suggestNextChildCode(nextGrp, accounts) : "");
+                      }
+                    }}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                  >
+                    {parentGroupOptions.length === 0 ? (
+                      <option value="">
+                        {isAr ? "لا توجد مجموعة أب" : "No parent group available"}
+                      </option>
+                    ) : (
+                      parentGroupOptions.map((m) => (
+                        <option key={m.id} value={m.code}>
+                          {m.code} — {isAr && m.nameAr ? m.nameAr : m.name}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    {isAr
+                      ? "المجلد / المجموعة الفرعية (اختياري)"
+                      : "Sub-Folder (Optional)"}
+                  </label>
+                  <select
+                    value={subFolderCode}
+                    onChange={(e) => {
+                      const nextSub = e.target.value;
+                      setSubFolderCode(nextSub);
+                      const target = nextSub || parentGroupCode;
+                      if (!editingId && !codeManuallyEdited) {
+                        setCode(target ? suggestNextChildCode(target, accounts) : "");
+                      }
+                    }}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="">
+                      {isAr
+                        ? "بدون — مباشرة داخل المجموعة الأب"
+                        : "None — Directly under Parent Group"}
+                    </option>
+                    {subFolderOptions.map(({ account: sf, depth }) => (
+                      <option key={sf.id} value={sf.code}>
+                        {depth > 0 ? `${"— ".repeat(depth)}` : ""}
+                        {sf.code} — {isAr && sf.nameAr ? sf.nameAr : sf.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </>
+            )}
 
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-700">
