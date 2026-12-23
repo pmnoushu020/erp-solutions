@@ -82,6 +82,13 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       });
     }
 
+    if (nextParentCode) {
+      await prisma.chartAccount.updateMany({
+        where: { workspaceId: workspace.id, code: nextParentCode, isGroup: false },
+        data: { isGroup: true },
+      });
+    }
+
     return NextResponse.json({ account });
   } catch (error) {
     return handleApiError(error, "Failed to update chart account");

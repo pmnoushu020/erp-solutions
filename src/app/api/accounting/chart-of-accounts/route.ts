@@ -39,6 +39,8 @@ export async function POST(request: NextRequest) {
         ? body.accountLevel.toUpperCase() === "MAIN"
         : Boolean(body.isGroup);
 
+    const parentCode = cleanOptionalString(body.parentCode);
+
     const account = await prisma.chartAccount.create({
       data: {
         workspaceId: workspace.id,
@@ -46,12 +48,19 @@ export async function POST(request: NextRequest) {
         name,
         nameAr: cleanOptionalString(body.nameAr),
         accountType: cleanOptionalString(body.accountType) ?? "ASSET",
-        parentCode: cleanOptionalString(body.parentCode),
+        parentCode,
         isGroup,
         isActive: body.isActive !== false,
         description: cleanOptionalString(body.description),
       },
     });
+
+    if (parentCode) {
+      await prisma.chartAccount.updateMany({
+        where: { workspaceId: workspace.id, code: parentCode, isGroup: false },
+        data: { isGroup: true },
+      });
+    }
 
     return NextResponse.json({ account }, { status: 201 });
   } catch (error) {

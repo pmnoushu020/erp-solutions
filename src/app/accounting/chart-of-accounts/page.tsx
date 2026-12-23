@@ -234,7 +234,8 @@ export default function ChartOfAccountsPage() {
     const visited = new Set<string>([parentGroupCode]);
     const walkGroups = (pCode: string, depth: number) => {
       for (const child of childrenByParent.get(pCode) ?? []) {
-        if (!child.isGroup || visited.has(child.code)) continue;
+        if (visited.has(child.code)) continue;
+        if (depth > 0 && !child.isGroup) continue;
         if (child.id === editingId || editingDescendantCodes.has(child.code)) continue;
         visited.add(child.code);
         list.push({ account: child, depth });
