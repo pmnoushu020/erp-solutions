@@ -130,38 +130,42 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center bg-linear-to-br from-slate-950 via-slate-900 to-slate-950 px-4 py-10">
-      <div className="absolute end-5 top-5">
+    <div className="flex min-h-screen flex-col bg-[#eef2f6]">
+      <header className="flex h-13 items-center justify-between border-b border-black/20 bg-[#0D212A] px-5 text-white">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-7 w-7 items-center justify-center rounded-xs bg-emerald-600 text-white">
+            <Receipt className="h-4 w-4" />
+          </div>
+          <span className="text-sm font-semibold tracking-tight">{orgName}</span>
+        </div>
         <button
           type="button"
           onClick={() => setLocale(isAr ? "en" : "ar")}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900/90 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800"
+          className="inline-flex items-center gap-1.5 rounded-xs border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-slate-100 hover:bg-white/15"
         >
           <Languages className="h-3.5 w-3.5 text-emerald-400" />
           <span>{isAr ? "English" : "العربية"}</span>
         </button>
-      </div>
+      </header>
 
-      <div className="w-full max-w-md space-y-6">
-        <div className="flex flex-col items-center text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-lg shadow-emerald-950/60">
-            <Receipt className="h-6 w-6" />
+      <div className="flex flex-1 flex-col items-center justify-center px-4 py-10">
+        <div className="w-full max-w-md space-y-5">
+          <div className="text-center">
+            <h1 className="text-xl font-bold tracking-tight text-slate-900">
+              {orgName}
+            </h1>
+            <p className="mt-1 text-xs text-slate-600">
+              {setupRequired
+                ? isAr
+                  ? "إعداد حساب المدير الرئيسي لتفعيل حماية النظام"
+                  : "Create your Primary Administrator account to initialize the ERP workspace"
+                : isAr
+                  ? "تسجيل الدخول للوصول إلى نظام إدارة الموارد"
+                  : "Sign in to access your ERP workspace"}
+            </p>
           </div>
-          <h1 className="mt-3 text-2xl font-bold tracking-tight text-white">
-            {orgName}
-          </h1>
-          <p className="mt-1 text-xs text-slate-400">
-            {setupRequired
-              ? isAr
-                ? "إعداد حساب المدير الرئيسي لتفعيل حماية النظام"
-                : "Create your Primary Administrator account to lock and manage full ERP access"
-              : isAr
-                ? "تسجيل الدخول للوصول إلى نظام إدارة الموارد"
-                : "Sign in to access your ERP workspace"}
-          </p>
-        </div>
 
-        <div className="overflow-hidden rounded-xl border border-slate-800 bg-white p-6 shadow-2xl">
+          <div className="overflow-hidden rounded-sm border border-slate-300 bg-white p-6 shadow-sm">
           {error && (
             <div className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
               {error}
@@ -335,10 +339,11 @@ export default function LoginPage() {
           )}
         </div>
 
-        <p className="text-center text-xs text-slate-400">
+        <p className="text-center text-xs text-slate-500">
           Powered by{" "}
-          <span className="font-semibold text-emerald-400">Aamys &amp; PM Group</span>
+          <span className="font-semibold text-slate-700">Aamys &amp; PM Group</span>
         </p>
+        </div>
       </div>
     </div>
   );
