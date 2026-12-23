@@ -80,6 +80,7 @@ export async function POST(request: NextRequest) {
 
     let reply = "";
     let mode: "live_api" | "erp_engine" = "erp_engine";
+    let providerError: string | null = null;
 
     if (apiKey) {
       const systemPrompt = [
@@ -91,22 +92,40 @@ export async function POST(request: NextRequest) {
         `LIVE_ERP_SNAPSHOT:\n${JSON.stringify(snapshot)}`,
       ].join("\n");
 
+      const trimmedHistory = [...history];
+      const lastHist = trimmedHistory[trimmedHistory.length - 1];
+      if (
+        lastHist &&
+        lastHist.role === "user" &&
+        lastHist.content.trim() === question
+      ) {
+        trimmedHistory.pop();
+      }
+
       const messages = [
-        ...history.map((m: { role: "user" | "assistant"; content: string }) => ({
+        ...trimmedHistory.map((m: { role: "user" | "assistant"; content: string }) => ({
           role: m.role,
           content: m.content,
         })),
         { role: "user" as const, content: question },
       ];
 
-      reply = await callExternalProvider({
-        provider: model.provider,
-        apiModel: model.apiModel,
-        apiKey,
-        systemPrompt,
-        messages,
-      });
-      mode = "live_api";
+      try {
+        reply = await callExternalProvider({
+          provider: model.provider,
+          apiModel: model.apiModel,
+          apiKey,
+          systemPrompt,
+          messages,
+        });
+        mode = "live_api";
+      } catch (err) {
+        providerError =
+          err instanceof Error ? err.message : "External AI provider failed.";
+        console.warn(`[AI Assistant] ${model.provider} fallback:`, providerError);
+        reply = generateBuiltInErpAnswer(question, model, snapshot, isAr);
+        mode = "erp_engine";
+      }
     } else {
       reply = generateBuiltInErpAnswer(question, model, snapshot, isAr);
       mode = "erp_engine";
@@ -159,6 +178,7 @@ export async function POST(request: NextRequest) {
       reply,
       model,
       mode,
+      providerError,
       creditsCharged: model.creditCost,
       creditsRemaining: nextState.creditsBalance,
       totalUsed: nextState.totalUsed,

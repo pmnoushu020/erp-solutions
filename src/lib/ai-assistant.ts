@@ -251,6 +251,10 @@ export interface LiveErpSnapshot {
     zatcaEnv?: string;
     zatcaBranchesCount?: number;
   };
+  application: {
+    enabledModules: string[];
+    availableModules: string[];
+  };
   sales?: {
     invoicesCount: number;
     totalInvoiced: number;
@@ -285,6 +289,7 @@ export interface LiveErpSnapshot {
     costCentersCount: number;
     assetsCount: number;
     assetsValue: number;
+    accounts: Array<{ code: string; name: string; accountType: string; isGroup: boolean }>;
   };
   purchases?: {
     suppliersCount: number;
@@ -346,6 +351,21 @@ export async function buildLiveErpSnapshot(
       zatcaEnv: zatca?.environment ?? "SANDBOX",
       zatcaBranchesCount,
     },
+    application: {
+      enabledModules: ws?.enabledModules ?? [],
+      availableModules: [
+        "Dashboard (Sales, Dashboards, ZATCA Setup)",
+        "Sales (Invoices, Estimates, Credit Notes, Refund Receipts, Recurring Invoices, Client Payments)",
+        "Clients (Clients, Contacts, Client Settings & Portal)",
+        "Inventory (Products & Services, Warehouses, Requisitions, Stocktakings, Price Lists)",
+        "Purchases (Suppliers, Purchase Invoices, Debit Notes, Refunds, Supplier Payments)",
+        "Finance (Treasuries & Bank Accounts, Transfers, Expenses, Incomes, Printable Templates)",
+        "Accounting (Chart of Accounts, Journal Entries, Cost Centers, Assets, Settings)",
+        "Employees (Manage Employees, Roles, Users & Access)",
+        "Reports (Sales, Purchases, Accounting, Clients, Store, Activity Log, AI Consumption)",
+        "Templates & Settings (Account Info, Account Settings, Tax, Payment Methods, Branding, API)",
+      ],
+    },
   };
 
   if (userCan(user, "sales", "view")) {
@@ -362,7 +382,7 @@ export async function buildLiveErpSnapshot(
       totalCollected,
       openReceivables: Math.max(0, totalInvoiced - totalCollected),
       overdueCount: invoices.filter((i) => i.status === "OVERDUE").length,
-      recentInvoices: invoices.slice(0, 6).map((i) => ({
+      recentInvoices: invoices.slice(0, 50).map((i) => ({
         number: i.invoiceNumber,
         client: i.client.name,
         total: Number(i.total),
@@ -376,12 +396,12 @@ export async function buildLiveErpSnapshot(
     const clients = await prisma.client.findMany({
       where: { workspaceId },
       orderBy: { createdAt: "desc" },
-      take: 25,
+      take: 50,
     });
     snap.clients = {
       totalClients: await prisma.client.count({ where: { workspaceId } }),
       activeClients: clients.length,
-      topClients: clients.slice(0, 6).map((c) => ({
+      topClients: clients.map((c) => ({
         name: c.name,
         code: c.clientCode,
         email: c.email,
@@ -416,11 +436,17 @@ export async function buildLiveErpSnapshot(
   }
 
   if (userCan(user, "accounting", "view")) {
-    const [coaCount, jrnCount, ccCount, assets] = await Promise.all([
+    const [coaCount, jrnCount, ccCount, assets, accounts] = await Promise.all([
       prisma.chartAccount.count({ where: { workspaceId } }),
       prisma.journalEntry.count({ where: { workspaceId } }),
       prisma.costCenter.count({ where: { workspaceId } }),
       prisma.fixedAsset.findMany({ where: { workspaceId }, select: { purchaseCost: true } }),
+      prisma.chartAccount.findMany({
+        where: { workspaceId },
+        orderBy: { code: "asc" },
+        take: 100,
+        select: { code: true, name: true, accountType: true, isGroup: true },
+      }),
     ]);
     snap.accounting = {
       chartAccountsCount: coaCount,
@@ -428,6 +454,7 @@ export async function buildLiveErpSnapshot(
       costCentersCount: ccCount,
       assetsCount: assets.length,
       assetsValue: assets.reduce((s, a) => s + Number(a.purchaseCost), 0),
+      accounts,
     };
   }
 
@@ -521,16 +548,33 @@ export async function callExternalProvider(params: {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
       apiModel
     )}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const contents = messages.map((m) => ({
-      role: m.role === "assistant" ? "model" : "user",
-      parts: [{ text: m.content }],
-    }));
+
+    // Normalize role sequence for Gemini: must start with "user" and merge consecutive same-role turns
+    const rawContents = messages
+      .filter((m) => m.content.trim().length > 0)
+      .map((m) => ({
+        role: m.role === "assistant" ? ("model" as const) : ("user" as const),
+        text: m.content.trim(),
+      }));
+    while (rawContents.length > 0 && rawContents[0].role !== "user") {
+      rawContents.shift();
+    }
+    const mergedContents: Array<{ role: "user" | "model"; parts: Array<{ text: string }> }> = [];
+    for (const item of rawContents) {
+      const last = mergedContents[mergedContents.length - 1];
+      if (last && last.role === item.role) {
+        last.parts[0].text = `${last.parts[0].text}\n\n${item.text}`;
+      } else {
+        mergedContents.push({ role: item.role, parts: [{ text: item.text }] });
+      }
+    }
+
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents,
+        contents: mergedContents,
       }),
     });
     const data = await res.json();
@@ -538,8 +582,13 @@ export async function callExternalProvider(params: {
       throw new Error(data.error?.message || `Gemini API error (${res.status})`);
     }
     const text =
-      data.candidates?.[0]?.content?.parts?.[0]?.text ||
-      "No response from Gemini.";
+      data.candidates?.[0]?.content?.parts
+        ?.map((p: { text?: string }) => p.text || "")
+        .join("")
+        .trim() ||
+      (data.promptFeedback?.blockReason
+        ? `Gemini blocked the prompt (${data.promptFeedback.blockReason}).`
+        : "No response from Gemini.");
     return text;
   }
 
@@ -624,16 +673,28 @@ export function generateBuiltInErpAnswer(
   }
 
   if ((wantsSales || generalSummary) && snap.sales) {
+    const invNums =
+      snap.sales.recentInvoices.length > 0
+        ? snap.sales.recentInvoices.map((i) => `${i.number} (${i.client} · ${i.status})`).join(", ")
+        : isAr
+          ? "لا توجد فواتير"
+          : "None";
     sections.push(
       isAr
-        ? `**المبيعات والعملاء:**\n- إجمالي الفواتير: **${snap.sales.invoicesCount}** بقيمة **${snap.sales.totalInvoiced.toFixed(2)} ${c}**\n- المحصّل: **${snap.sales.totalCollected.toFixed(2)} ${c}** · المستحق المفتوح: **${snap.sales.openReceivables.toFixed(2)} ${c}** (متأخرة: **${snap.sales.overdueCount}**)`
-        : `**Sales & Receivables:**\n- Total Invoices: **${snap.sales.invoicesCount}** amounting to **${snap.sales.totalInvoiced.toFixed(2)} ${c}**\n- Collected: **${snap.sales.totalCollected.toFixed(2)} ${c}** · Open Receivables: **${snap.sales.openReceivables.toFixed(2)} ${c}** (Overdue: **${snap.sales.overdueCount}**)`
+        ? `**المبيعات والعملاء:**\n- إجمالي الفواتير: **${snap.sales.invoicesCount}** بقيمة **${snap.sales.totalInvoiced.toFixed(2)} ${c}**\n- المحصّل: **${snap.sales.totalCollected.toFixed(2)} ${c}** · المستحق المفتوح: **${snap.sales.openReceivables.toFixed(2)} ${c}** (متأخرة: **${snap.sales.overdueCount}**)\n- أرقام الفواتير: ${invNums}`
+        : `**Sales & Receivables:**\n- Total Invoices: **${snap.sales.invoicesCount}** amounting to **${snap.sales.totalInvoiced.toFixed(2)} ${c}**\n- Collected: **${snap.sales.totalCollected.toFixed(2)} ${c}** · Open Receivables: **${snap.sales.openReceivables.toFixed(2)} ${c}** (Overdue: **${snap.sales.overdueCount}**)\n- Invoice Numbers: ${invNums}`
     );
     if (snap.clients) {
+      const clientList =
+        snap.clients.topClients.length > 0
+          ? snap.clients.topClients.map((cl) => `${cl.name} (${cl.code})`).join(", ")
+          : isAr
+            ? "لا يوجد عملاء"
+            : "None";
       sections.push(
         isAr
-          ? `- إجمالي العملاء المسجلين: **${snap.clients.totalClients}**`
-          : `- Registered Clients: **${snap.clients.totalClients}**`
+          ? `- إجمالي العملاء المسجلين: **${snap.clients.totalClients}**\n- أسماء العملاء: ${clientList}`
+          : `- Registered Clients: **${snap.clients.totalClients}**\n- Client Names: ${clientList}`
       );
     }
   }

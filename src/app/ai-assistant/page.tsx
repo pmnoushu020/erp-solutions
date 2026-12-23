@@ -141,8 +141,10 @@ export default function AiAssistantPage() {
       role: "user",
       content: q,
     };
-    const nextHistory = [...messages, userMsg];
-    setMessages(nextHistory);
+    const priorHistory = messages
+      .slice(-6)
+      .map((m) => ({ role: m.role, content: m.content }));
+    setMessages((prev) => [...prev, userMsg]);
     setSending(true);
 
     try {
@@ -153,15 +155,21 @@ export default function AiAssistantPage() {
           question: q,
           modelId: selectedModelId,
           locale,
-          history: nextHistory
-            .slice(-6)
-            .map((m) => ({ role: m.role, content: m.content })),
+          history: priorHistory,
         }),
       });
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || "Failed to get AI response.");
         return;
+      }
+
+      if (data.providerError) {
+        setError(
+          isAr
+            ? `تعذر الاتصال بمزود ${data.model?.providerLabel || "AI"} (${data.providerError}) — تم الرد عبر محرك بيانات النظام.`
+            : `${data.model?.providerLabel || "AI"} Live API error (${data.providerError}) — answered using Built-in ERP Engine.`
+        );
       }
 
       setCreditsBalance(data.creditsRemaining);
@@ -198,16 +206,18 @@ export default function AiAssistantPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.hasKeys) setHasKeys(data.hasKeys);
-        setClaudeKey("");
-        setGeminiKey("");
-        setOpenaiKey("");
-        setShowKeysModal(false);
-        setNotice(isAr ? "تم تحديث مفاتيح نماذج الذكاء الاصطناعي." : "AI provider keys updated.");
-        setTimeout(() => setNotice(null), 3000);
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to update AI provider keys.");
+        return;
       }
+      if (data.hasKeys) setHasKeys(data.hasKeys);
+      setClaudeKey("");
+      setGeminiKey("");
+      setOpenaiKey("");
+      setShowKeysModal(false);
+      setNotice(isAr ? "تم تحديث مفاتيح نماذج الذكاء الاصطناعي." : "AI provider keys updated.");
+      setTimeout(() => setNotice(null), 3000);
     } finally {
       setSavingKeys(false);
     }
