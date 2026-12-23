@@ -3,7 +3,6 @@ import { prisma } from "@/lib/prisma";
 import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
 import { ensureStarterChartOfAccounts } from "@/lib/accounting";
-import { suggestNextChartAccountCode } from "@/lib/chart-account-utils";
 
 export async function GET() {
   try {
@@ -26,56 +25,13 @@ export async function POST(request: NextRequest) {
     const workspace = await getOrCreateDefaultWorkspace();
     const body = await request.json();
 
+    const code = cleanOptionalString(body.code);
     const name = cleanOptionalString(body.name);
-    if (!name) {
+    if (!code || !name) {
       return NextResponse.json(
-        { error: "Ledger name is required." },
+        { error: "Account code and name are required." },
         { status: 400 }
       );
-    }
-
-    const accountType = cleanOptionalString(body.accountType) ?? "ASSET";
-    const parentCode = cleanOptionalString(body.parentCode);
-
-    const duplicateName = await prisma.chartAccount.findFirst({
-      where: {
-        workspaceId: workspace.id,
-        name: { equals: name, mode: "insensitive" },
-      },
-      select: { id: true, code: true, name: true },
-    });
-    if (duplicateName) {
-      return NextResponse.json(
-        {
-          error: `A ledger named "${duplicateName.name}" (${duplicateName.code}) already exists. Ledger names must be unique.`,
-        },
-        { status: 409 }
-      );
-    }
-
-    let code = cleanOptionalString(body.code);
-    if (!code || body.autoGenerateCode === true) {
-      const existingAccounts = await prisma.chartAccount.findMany({
-        where: { workspaceId: workspace.id },
-        select: { code: true, parentCode: true, accountType: true },
-      });
-      code = suggestNextChartAccountCode(parentCode, accountType, existingAccounts);
-    } else {
-      const duplicateCode = await prisma.chartAccount.findFirst({
-        where: {
-          workspaceId: workspace.id,
-          code: { equals: code, mode: "insensitive" },
-        },
-        select: { id: true, code: true },
-      });
-      if (duplicateCode) {
-        return NextResponse.json(
-          {
-            error: `Account code "${duplicateCode.code}" already exists. Codes must be unique.`,
-          },
-          { status: 409 }
-        );
-      }
     }
 
     const isGroup =
@@ -83,13 +39,15 @@ export async function POST(request: NextRequest) {
         ? body.accountLevel.toUpperCase() === "MAIN"
         : Boolean(body.isGroup);
 
+    const parentCode = cleanOptionalString(body.parentCode);
+
     const account = await prisma.chartAccount.create({
       data: {
         workspaceId: workspace.id,
         code,
         name,
         nameAr: cleanOptionalString(body.nameAr),
-        accountType,
+        accountType: cleanOptionalString(body.accountType) ?? "ASSET",
         parentCode,
         isGroup,
         isActive: body.isActive !== false,
