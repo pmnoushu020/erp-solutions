@@ -10,6 +10,7 @@ import {
   callExternalProvider,
   generateBuiltInErpAnswer,
   readAiWorkspaceState,
+  resolveAiModelId,
   type AiUsageRecord,
 } from "@/lib/ai-assistant";
 
@@ -30,7 +31,7 @@ export async function POST(request: NextRequest) {
     }
     const body = await request.json();
     const question = typeof body.question === "string" ? body.question.trim() : "";
-    const modelId = typeof body.modelId === "string" ? body.modelId : "gemini-2.5-flash";
+    const modelId = resolveAiModelId(body.modelId);
     const isAr = body.locale === "ar";
     const history = Array.isArray(body.history)
       ? body.history

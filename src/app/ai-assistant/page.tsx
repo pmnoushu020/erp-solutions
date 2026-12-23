@@ -70,7 +70,7 @@ export default function AiAssistantPage() {
   const [creditsBalance, setCreditsBalance] = useState(0);
   const [unlockedTier, setUnlockedTier] = useState<"standard" | "pro">("standard");
   const [models, setModels] = useState<AiModelDef[]>([]);
-  const [selectedModelId, setSelectedModelId] = useState("gemini-2.5-flash");
+  const [selectedModelId, setSelectedModelId] = useState("gemini-hydrogen");
   const [hasKeys, setHasKeys] = useState<Record<AiProvider, boolean>>({
     claude: false,
     gemini: false,
@@ -128,7 +128,7 @@ export default function AiAssistantPage() {
       setError(
         isAr
           ? `النموذج ${model.nameAr} يتطلب باقة Business Pro أو Enterprise. يرجى الترقية من صفحة الباقات.`
-          : `${model.name} is a Pro model. Please purchase Business Pro or Enterprise to unlock Claude Sonnet 4, Gemini 2.5 Pro, and GPT-4o.`
+          : `${model.name} is a Pro model. Please purchase Business Pro or Enterprise to unlock Claude Sonnet 4, Gemini Pro (Latest), and GPT-4o.`
       );
       return;
     }

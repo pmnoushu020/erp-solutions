@@ -18,28 +18,28 @@ export interface AiModelDef {
 
 export const AI_MODELS: AiModelDef[] = [
   {
-    id: "gemini-2.5-flash",
+    id: "gemini-hydrogen",
     provider: "gemini",
     providerLabel: "Gemini",
-    name: "Gemini 2.5 Flash",
-    nameAr: "جيميني 2.5 فلاش",
-    apiModel: "gemini-2.5-flash",
+    name: "Gemini Hydrogen / Latest",
+    nameAr: "جيميني هيدروجين / الأحدث",
+    apiModel: "gemini-3.5-flash-lite",
     creditCost: 1,
     tier: "standard",
-    description: "Fast everyday ERP lookup, invoice Q&A, and navigation help.",
-    descriptionAr: "استجابات سريعة لاستعلامات الفواتير والنظام اليومية.",
+    description: "Always uses Gemini Hydrogen or the latest Flash-Lite model available on your key.",
+    descriptionAr: "يستخدم دائماً أحدث إصدار من Gemini Hydrogen أو Flash-Lite المتاح لمفتاحك.",
   },
   {
-    id: "gemini-2.5-pro",
+    id: "gemini-pro-latest",
     provider: "gemini",
     providerLabel: "Gemini",
-    name: "Gemini 2.5 Pro",
-    nameAr: "جيميني 2.5 برو",
-    apiModel: "gemini-2.5-pro",
+    name: "Gemini Pro (Latest)",
+    nameAr: "جيميني برو (الأحدث)",
+    apiModel: "gemini-pro-latest",
     creditCost: 3,
     tier: "pro",
-    description: "Deep financial reasoning, tax checks, and multi-module insights.",
-    descriptionAr: "تحليل مالي متقدم ومراجعة الضرائب والتقارير.",
+    description: "Deep financial reasoning using the latest Gemini Pro model available.",
+    descriptionAr: "تحليل مالي متقدم باستخدام أحدث نموذج Gemini Pro متاح.",
   },
   {
     id: "claude-3-5-haiku",
@@ -199,6 +199,21 @@ export interface AiWorkspaceState {
   usageLogs: AiUsageRecord[];
 }
 
+const LEGACY_MODEL_MAP: Record<string, string> = {
+  "gemini-2.5-flash": "gemini-hydrogen",
+  "gemini-2.5-pro": "gemini-pro-latest",
+};
+
+export function resolveAiModelId(rawId: unknown): string {
+  if (typeof rawId === "string") {
+    const mapped = LEGACY_MODEL_MAP[rawId] ?? rawId;
+    if (AI_MODELS.some((m) => m.id === mapped)) {
+      return mapped;
+    }
+  }
+  return "gemini-hydrogen";
+}
+
 export function readAiWorkspaceState(rawSystem: unknown): AiWorkspaceState {
   const root =
     rawSystem && typeof rawSystem === "object" && !Array.isArray(rawSystem)
@@ -216,11 +231,7 @@ export function readAiWorkspaceState(rawSystem: unknown): AiWorkspaceState {
       typeof ai.totalPurchased === "number" ? ai.totalPurchased : 0,
     totalUsed: typeof ai.totalUsed === "number" ? ai.totalUsed : 0,
     unlockedTier: ai.unlockedTier === "pro" ? "pro" : "standard",
-    defaultModel:
-      typeof ai.defaultModel === "string" &&
-      AI_MODELS.some((m) => m.id === ai.defaultModel)
-        ? ai.defaultModel
-        : "gemini-2.5-flash",
+    defaultModel: resolveAiModelId(ai.defaultModel),
     anthropicApiKey:
       typeof ai.anthropicApiKey === "string" ? ai.anthropicApiKey : "",
     geminiApiKey: typeof ai.geminiApiKey === "string" ? ai.geminiApiKey : "",
@@ -545,10 +556,6 @@ export async function callExternalProvider(params: {
   }
 
   if (provider === "gemini") {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      apiModel
-    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
     // Normalize role sequence for Gemini: must start with "user" and merge consecutive same-role turns
     const rawContents = messages
       .filter((m) => m.content.trim().length > 0)
@@ -569,27 +576,99 @@ export async function callExternalProvider(params: {
       }
     }
 
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents: mergedContents,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.error?.message || `Gemini API error (${res.status})`);
+    const invokeGemini = async (candidateModel: string) => {
+      const cleanModel = candidateModel.replace(/^models\//, "");
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        cleanModel
+      )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: mergedContents,
+        }),
+      });
+      const data = await res.json();
+      return { ok: res.ok, status: res.status, data };
+    };
+
+    const isModelUnavailableErr = (status: number, msg: string) =>
+      status === 404 ||
+      /no longer available|not found|not supported|deprecated/i.test(msg);
+
+    const baseCandidates =
+      apiModel === "gemini-pro-latest"
+        ? ["gemini-4-carbon", "gemini-pro-latest", "gemini-3.5-flash-lite", "gemini-flash-latest"]
+        : ["gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-flash-latest"];
+
+    let lastErrMsg = "";
+    for (const candidate of baseCandidates) {
+      const attempt = await invokeGemini(candidate);
+      if (attempt.ok) {
+        const text =
+          attempt.data.candidates?.[0]?.content?.parts
+            ?.map((p: { text?: string }) => p.text || "")
+            .join("")
+            .trim() ||
+          (attempt.data.promptFeedback?.blockReason
+            ? `Gemini blocked the prompt (${attempt.data.promptFeedback.blockReason}).`
+            : "No response from Gemini.");
+        return text;
+      }
+      lastErrMsg = attempt.data.error?.message || `Gemini API error (${attempt.status})`;
+      if (!isModelUnavailableErr(attempt.status, lastErrMsg)) {
+        throw new Error(lastErrMsg);
+      }
     }
-    const text =
-      data.candidates?.[0]?.content?.parts
-        ?.map((p: { text?: string }) => p.text || "")
-        .join("")
-        .trim() ||
-      (data.promptFeedback?.blockReason
-        ? `Gemini blocked the prompt (${data.promptFeedback.blockReason}).`
-        : "No response from Gemini.");
-    return text;
+
+    // Auto-discover the latest generateContent model available for this API key
+    const listRes = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`
+    );
+    if (listRes.ok) {
+      const listData = await listRes.json();
+      const available: string[] = Array.isArray(listData.models)
+        ? listData.models
+            .filter(
+              (m: { name?: string; supportedGenerationMethods?: string[] }) =>
+                typeof m.name === "string" &&
+                Array.isArray(m.supportedGenerationMethods) &&
+                m.supportedGenerationMethods.includes("generateContent") &&
+                !/embedding|imagen|veo|lyria|tts/i.test(m.name)
+            )
+            .map((m: { name: string }) => m.name.replace(/^models\//, ""))
+        : [];
+      const preferredOrder = (name: string) => {
+        if (/hydrogen/i.test(name)) return 0;
+        if (/3\.5.*flash-lite/i.test(name)) return 1;
+        if (/flash-latest/i.test(name)) return 2;
+        if (/flash/i.test(name)) return 3;
+        if (/pro/i.test(name)) return 4;
+        return 5;
+      };
+      const discovered = available
+        .filter((n) => !baseCandidates.includes(n))
+        .sort((a, b) => preferredOrder(a) - preferredOrder(b) || b.localeCompare(a, undefined, { numeric: true }));
+
+      for (const fallbackModel of discovered.slice(0, 3)) {
+        const attempt = await invokeGemini(fallbackModel);
+        if (attempt.ok) {
+          const text =
+            attempt.data.candidates?.[0]?.content?.parts
+              ?.map((p: { text?: string }) => p.text || "")
+              .join("")
+              .trim() || "No response from Gemini.";
+          return text;
+        }
+        lastErrMsg = attempt.data.error?.message || `Gemini API error (${attempt.status})`;
+        if (!isModelUnavailableErr(attempt.status, lastErrMsg)) {
+          throw new Error(lastErrMsg);
+        }
+      }
+    }
+
+    throw new Error(lastErrMsg || "No compatible Gemini model available for this API key.");
   }
 
   // OpenAI GPT
