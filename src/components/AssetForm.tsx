@@ -27,6 +27,7 @@ interface ChartAccountOption {
   name: string;
   nameAr: string | null;
   accountType: string;
+  parentCode?: string | null;
 }
 
 interface CostCenterOption {
@@ -210,6 +211,7 @@ export function AssetForm({ assetId }: { assetId?: string }) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [accounts, setAccounts] = useState<ChartAccountOption[]>([]);
+  const [accountGroups, setAccountGroups] = useState<ChartAccountOption[]>([]);
   const [costCenters, setCostCenters] = useState<CostCenterOption[]>([]);
   const [locations, setLocations] = useState<LocationOption[]>([]);
   const [storages, setStorages] = useState<StorageOption[]>([]);
@@ -267,6 +269,7 @@ export function AssetForm({ assetId }: { assetId?: string }) {
       const meta = await metaRes.json();
 
       setAccounts(Array.isArray(meta.accounts) ? meta.accounts : []);
+      setAccountGroups(Array.isArray(meta.accountGroups) ? meta.accountGroups : []);
       setCostCenters(Array.isArray(meta.costCenters) ? meta.costCenters : []);
       setLocations(Array.isArray(meta.locations) ? meta.locations : []);
       setStorages(Array.isArray(meta.storages) ? meta.storages : []);
@@ -388,22 +391,50 @@ export function AssetForm({ assetId }: { assetId?: string }) {
     });
   };
 
+  const groupByCode = useMemo(
+    () => new Map(accountGroups.map((g) => [g.code, g])),
+    [accountGroups]
+  );
+
+  const hasAncestorCode = useCallback(
+    (acc: ChartAccountOption, targetCode: string) => {
+      const visited = new Set<string>();
+      let cursor = acc.parentCode ?? null;
+      while (cursor && !visited.has(cursor)) {
+        if (cursor === targetCode) return true;
+        visited.add(cursor);
+        cursor = groupByCode.get(cursor)?.parentCode ?? null;
+      }
+      return false;
+    },
+    [groupByCode]
+  );
+
   const sortedCategoryAccounts = useMemo(() => {
-    const fixed = accounts.filter(
-      (a) => a.code.startsWith("111") || a.code.startsWith("15")
+    const isPpe = (a: ChartAccountOption) =>
+      hasAncestorCode(a, "1510") || a.code.startsWith("111");
+    const isNonCurrent = (a: ChartAccountOption) =>
+      hasAncestorCode(a, "1500") || a.code.startsWith("15");
+    const ppe = accounts.filter(isPpe);
+    const nonCurrentOther = accounts.filter((a) => !isPpe(a) && isNonCurrent(a));
+    const currentAssets = accounts.filter(
+      (a) => !isPpe(a) && !isNonCurrent(a) && (hasAncestorCode(a, "1100") || a.accountType === "ASSET")
     );
     const others = accounts.filter(
-      (a) => !a.code.startsWith("111") && !a.code.startsWith("15")
+      (a) => !isPpe(a) && !isNonCurrent(a) && !(hasAncestorCode(a, "1100") || a.accountType === "ASSET")
     );
-    return [...fixed, ...others];
-  }, [accounts]);
+    return [...ppe, ...nonCurrentOther, ...currentAssets, ...others];
+  }, [accounts, hasAncestorCode]);
 
   const cashAccounts = useMemo(() => {
     const cash = accounts.filter(
-      (a) => a.code.startsWith("110") || a.accountType === "ASSET"
+      (a) =>
+        hasAncestorCode(a, "1100") ||
+        a.code.startsWith("110") ||
+        a.accountType === "ASSET"
     );
     return cash.length > 0 ? cash : accounts;
-  }, [accounts]);
+  }, [accounts, hasAncestorCode]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

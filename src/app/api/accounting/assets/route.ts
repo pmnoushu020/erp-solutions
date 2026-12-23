@@ -20,7 +20,7 @@ export async function GET() {
     const workspace = await getOrCreateDefaultWorkspace();
     await ensureStarterChartOfAccounts(workspace.id);
 
-    const [assets, costCenters, accounts, taxCodes] = await Promise.all([
+    const [assets, costCenters, accounts, accountGroups, taxCodes] = await Promise.all([
       prisma.fixedAsset.findMany({
         where: { workspaceId: workspace.id },
         orderBy: [{ assetCode: "asc" }],
@@ -36,7 +36,12 @@ export async function GET() {
       prisma.chartAccount.findMany({
         where: { workspaceId: workspace.id, isActive: true, isGroup: false },
         orderBy: [{ code: "asc" }],
-        select: { id: true, code: true, name: true, nameAr: true, accountType: true },
+        select: { id: true, code: true, name: true, nameAr: true, accountType: true, parentCode: true },
+      }),
+      prisma.chartAccount.findMany({
+        where: { workspaceId: workspace.id, isActive: true, isGroup: true },
+        orderBy: [{ code: "asc" }],
+        select: { id: true, code: true, name: true, nameAr: true, accountType: true, parentCode: true },
       }),
       prisma.zatcaTaxCode.findMany({
         where: { workspaceId: workspace.id, isActive: true },
@@ -91,6 +96,7 @@ export async function GET() {
       assets,
       costCenters,
       accounts,
+      accountGroups,
       taxCodes,
       locations,
       storages,

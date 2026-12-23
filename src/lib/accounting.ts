@@ -286,37 +286,81 @@ const STARTER_ACCOUNTS: Array<{
   isGroup?: boolean;
 }> = [
     { code: "1000", name: "Assets", nameAr: "الأصول", accountType: "ASSET", isGroup: true },
-    { code: "1101", name: "Cash & Main Treasury", nameAr: "النقدية والخزينة الرئيسية", accountType: "ASSET", parentCode: "1000" },
-    { code: "1102", name: "Bank Accounts", nameAr: "الحسابات البنكية", accountType: "ASSET", parentCode: "1000" },
-    { code: "1200", name: "Accounts Receivable", nameAr: "الذمم المدينة (العملاء)", accountType: "ASSET", parentCode: "1000" },
-    { code: "1300", name: "Inventory Asset", nameAr: "المخزون", accountType: "ASSET", parentCode: "1000" },
-    { code: "1500", name: "Fixed Assets", nameAr: "الأصول الثابتة", accountType: "ASSET", parentCode: "1000", isGroup: true },
-    { code: "111001", name: "Furniture and Fixtures", nameAr: "الأثاث والتجهيزات", accountType: "ASSET", parentCode: "1500" },
-    { code: "111002", name: "Equipment", nameAr: "المعدات والأجهزة", accountType: "ASSET", parentCode: "1500" },
-    { code: "111003", name: "Vehicles", nameAr: "السيارات والمركبات", accountType: "ASSET", parentCode: "1500" },
-    { code: "111004", name: "Buildings", nameAr: "المباني والمنشآت", accountType: "ASSET", parentCode: "1500" },
-    { code: "1590", name: "Accumulated Depreciation", nameAr: "مجمع الإهلاك", accountType: "ASSET", parentCode: "1500" },
+    // Current Assets
+    { code: "1100", name: "Current Asset", nameAr: "الأصول المتداولة", accountType: "ASSET", parentCode: "1000", isGroup: true },
+    { code: "1101", name: "Cash", nameAr: "النقدية", accountType: "ASSET", parentCode: "1100" },
+    { code: "1102", name: "Bank", nameAr: "البنك", accountType: "ASSET", parentCode: "1100" },
+    { code: "1200", name: "Account Receivables / Customer", nameAr: "الذمم المدينة / العملاء", accountType: "ASSET", parentCode: "1100" },
+    { code: "1300", name: "Inventory", nameAr: "المخزون", accountType: "ASSET", parentCode: "1100" },
+    { code: "1400", name: "Other Current Assets", nameAr: "أصول متداولة أخرى", accountType: "ASSET", parentCode: "1100" },
+    // Non-Current Assets
+    { code: "1500", name: "Non Current Asset", nameAr: "الأصول غير المتداولة", accountType: "ASSET", parentCode: "1000", isGroup: true },
+    { code: "1510", name: "Property, Plant & Equipment", nameAr: "الممتلكات والآلات والمعدات", accountType: "ASSET", parentCode: "1500", isGroup: true },
+    { code: "111001", name: "Furniture and Fixtures", nameAr: "الأثاث والتجهيزات", accountType: "ASSET", parentCode: "1510" },
+    { code: "111002", name: "Equipment", nameAr: "المعدات والأجهزة", accountType: "ASSET", parentCode: "1510" },
+    { code: "111003", name: "Vehicles", nameAr: "السيارات والمركبات", accountType: "ASSET", parentCode: "1510" },
+    { code: "111004", name: "Buildings", nameAr: "المباني والمنشآت", accountType: "ASSET", parentCode: "1510" },
+    { code: "1590", name: "Accumulated Depreciation", nameAr: "مجمع الإهلاك", accountType: "ASSET", parentCode: "1510" },
+    { code: "1520", name: "Investments", nameAr: "الاستثمارات", accountType: "ASSET", parentCode: "1500" },
+    { code: "1530", name: "Intangible Assets", nameAr: "الأصول غير الملموسة", accountType: "ASSET", parentCode: "1500" },
+    { code: "1540", name: "Other Non-Current Assets", nameAr: "أصول غير متداولة أخرى", accountType: "ASSET", parentCode: "1500" },
+    // Liabilities, Equity, Income, Expense, Branch
     { code: "2000", name: "Liabilities", nameAr: "الالتزامات", accountType: "LIABILITY", isGroup: true },
-    { code: "2100", name: "Accounts Payable", nameAr: "الذمم الدائنة (الموردون)", accountType: "LIABILITY", parentCode: "2000" },
+    { code: "2100", name: "Accounts payable / Supplier", nameAr: "الذمم الدائنة / الموردون", accountType: "LIABILITY", parentCode: "2000" },
+    { code: "2110", name: "Employee payable", nameAr: "مستحقات الموظفين", accountType: "LIABILITY", parentCode: "2000" },
+    { code: "2120", name: "Loan", nameAr: "القروض", accountType: "LIABILITY", parentCode: "2000" },
+    { code: "2130", name: "Other payables", nameAr: "ذمم دائنة أخرى", accountType: "LIABILITY", parentCode: "2000" },
     { code: "2200", name: "VAT Payable", nameAr: "ضريبة القيمة المضافة المستحقة", accountType: "LIABILITY", parentCode: "2000" },
-    { code: "3000", name: "Owner's Equity", nameAr: "حقوق الملكية", accountType: "EQUITY", isGroup: true },
-    { code: "3100", name: "Capital", nameAr: "رأس المال", accountType: "EQUITY", parentCode: "3000" },
-    { code: "4000", name: "Revenues", nameAr: "الإيرادات", accountType: "REVENUE", isGroup: true },
-    { code: "4100", name: "Sales Revenue", nameAr: "إيرادات المبيعات", accountType: "REVENUE", parentCode: "4000" },
-    { code: "4200", name: "Other Income", nameAr: "إيرادات أخرى", accountType: "REVENUE", parentCode: "4000" },
-    { code: "5000", name: "Expenses", nameAr: "المصروفات", accountType: "EXPENSE", isGroup: true },
-    { code: "5100", name: "Cost of Goods Sold", nameAr: "تكلفة البضاعة المباعة", accountType: "EXPENSE", parentCode: "5000" },
-    { code: "5200", name: "Operating Expenses", nameAr: "المصروفات التشغيلية", accountType: "EXPENSE", parentCode: "5000" },
-    { code: "5300", name: "Salaries & Wages", nameAr: "الرواتب والأجور", accountType: "EXPENSE", parentCode: "5000" },
-    { code: "5400", name: "Depreciation Expense", nameAr: "مصروف الإهلاك", accountType: "EXPENSE", parentCode: "5000" },
+    { code: "3000", name: "Equity", nameAr: "حقوق الملكية", accountType: "EQUITY", isGroup: true },
+    { code: "3100", name: "Share Capital", nameAr: "رأس المال", accountType: "EQUITY", parentCode: "3000" },
+    { code: "3200", name: "Current Account", nameAr: "الحساب الجاري", accountType: "EQUITY", parentCode: "3000" },
+    { code: "3300", name: "Other", nameAr: "أخرى", accountType: "EQUITY", parentCode: "3000" },
+    { code: "4000", name: "Income", nameAr: "الإيرادات", accountType: "INCOME", isGroup: true },
+    { code: "4100", name: "Operating Income", nameAr: "الدخل التشغيلي", accountType: "INCOME", parentCode: "4000" },
+    { code: "4200", name: "Other Income", nameAr: "إيرادات أخرى", accountType: "INCOME", parentCode: "4000" },
+    { code: "5000", name: "Expense", nameAr: "المصروفات", accountType: "EXPENSE", isGroup: true },
+    { code: "5010", name: "Direct Expense", nameAr: "المصروفات المباشرة", accountType: "EXPENSE", parentCode: "5000", isGroup: true },
+    { code: "5100", name: "Cost of Goods Sold", nameAr: "تكلفة البضاعة المباعة", accountType: "EXPENSE", parentCode: "5010" },
+    { code: "5020", name: "Indirect Expense", nameAr: "المصروفات غير المباشرة", accountType: "EXPENSE", parentCode: "5000", isGroup: true },
+    { code: "5200", name: "Operating Expenses", nameAr: "المصروفات التشغيلية", accountType: "EXPENSE", parentCode: "5020" },
+    { code: "5300", name: "Salaries & Wages", nameAr: "الرواتب والأجور", accountType: "EXPENSE", parentCode: "5020" },
+    { code: "5400", name: "Depreciation Expense", nameAr: "مصروف الإهلاك", accountType: "EXPENSE", parentCode: "5020" },
+    { code: "6000", name: "Branch", nameAr: "الفروع", accountType: "BRANCH", isGroup: true },
   ];
 
 export async function ensureStarterChartOfAccounts(workspaceId: string) {
-  const existing = await prisma.chartAccount.findFirst({
-    where: { workspaceId, code: "111001" },
-    select: { id: true },
-  });
-  if (existing) return;
+  const [existingRevisionMarkers, incomeRoot, legacySalesRev] = await Promise.all([
+    prisma.chartAccount.findMany({
+      where: {
+        workspaceId,
+        code: {
+          in: [
+            "1100",
+            "1510",
+            "1540",
+            "2110",
+            "2120",
+            "2130",
+            "3200",
+            "3300",
+            "5010",
+            "5020",
+            "6000",
+          ],
+        },
+      },
+      select: { code: true },
+    }),
+    prisma.chartAccount.findFirst({
+      where: { workspaceId, code: "4000", accountType: "INCOME" },
+      select: { id: true },
+    }),
+    prisma.chartAccount.findFirst({
+      where: { workspaceId, code: "4100", name: "Sales Revenue" },
+      select: { id: true },
+    }),
+  ]);
+  if (existingRevisionMarkers.length === 11 && incomeRoot && !legacySalesRev) return;
 
   await prisma.chartAccount.createMany({
     data: STARTER_ACCOUNTS.map((a) => ({
@@ -331,6 +375,90 @@ export async function ensureStarterChartOfAccounts(workspaceId: string) {
     })),
     skipDuplicates: true,
   });
+
+  // Migrate legacy flat starter accounts into revised main heads & Current/Non-Current Asset groups
+  await Promise.all([
+    prisma.chartAccount.updateMany({
+      where: { workspaceId, code: "1500", name: "Fixed Assets" },
+      data: {
+        name: "Non Current Asset",
+        nameAr: "الأصول غير المتداولة",
+        isGroup: true,
+        parentCode: "1000",
+      },
+    }),
+    prisma.chartAccount.updateMany({
+      where: { workspaceId, code: "1101", parentCode: "1000" },
+      data: { name: "Cash", nameAr: "النقدية", parentCode: "1100" },
+    }),
+    prisma.chartAccount.updateMany({
+      where: { workspaceId, code: "1102", parentCode: "1000" },
+      data: { name: "Bank", nameAr: "البنك", parentCode: "1100" },
+    }),
+    prisma.chartAccount.updateMany({
+      where: { workspaceId, code: "1200", parentCode: "1000" },
+      data: {
+        name: "Account Receivables / Customer",
+        nameAr: "الذمم المدينة / العملاء",
+        parentCode: "1100",
+      },
+    }),
+    prisma.chartAccount.updateMany({
+      where: { workspaceId, code: "1300", parentCode: "1000" },
+      data: { name: "Inventory", nameAr: "المخزون", parentCode: "1100" },
+    }),
+    prisma.chartAccount.updateMany({
+      where: {
+        workspaceId,
+        code: { in: ["111001", "111002", "111003", "111004", "1590"] },
+        parentCode: "1500",
+      },
+      data: { parentCode: "1510" },
+    }),
+    prisma.chartAccount.updateMany({
+      where: { workspaceId, code: "2100", name: "Accounts Payable" },
+      data: {
+        name: "Accounts payable / Supplier",
+        nameAr: "الذمم الدائنة / الموردون",
+      },
+    }),
+    prisma.chartAccount.updateMany({
+      where: { workspaceId, code: "3000", name: "Owner's Equity" },
+      data: { name: "Equity" },
+    }),
+    prisma.chartAccount.updateMany({
+      where: { workspaceId, code: "3100", name: "Capital" },
+      data: { name: "Share Capital" },
+    }),
+    prisma.chartAccount.updateMany({
+      where: { workspaceId, code: "4000", name: "Revenues" },
+      data: { name: "Income", accountType: "INCOME" },
+    }),
+    prisma.chartAccount.updateMany({
+      where: { workspaceId, code: "4100", name: "Sales Revenue" },
+      data: { name: "Operating Income", nameAr: "الدخل التشغيلي" },
+    }),
+    prisma.chartAccount.updateMany({
+      where: { workspaceId, accountType: "REVENUE" },
+      data: { accountType: "INCOME" },
+    }),
+    prisma.chartAccount.updateMany({
+      where: { workspaceId, code: "5000", name: "Expenses" },
+      data: { name: "Expense" },
+    }),
+    prisma.chartAccount.updateMany({
+      where: { workspaceId, code: "5100", parentCode: "5000" },
+      data: { parentCode: "5010" },
+    }),
+    prisma.chartAccount.updateMany({
+      where: {
+        workspaceId,
+        code: { in: ["5200", "5300", "5400"] },
+        parentCode: "5000",
+      },
+      data: { parentCode: "5020" },
+    }),
+  ]);
 }
 
 export function findBlockingClosedPeriod(

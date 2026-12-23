@@ -638,15 +638,37 @@ export async function buildAccountingReport(params: {
     const ledgerAssets = chartAccounts.filter((a) => !a.isGroup && a.accountType === "ASSET");
     const ledgerLiab = chartAccounts.filter((a) => !a.isGroup && a.accountType === "LIABILITY");
     const ledgerEq = chartAccounts.filter((a) => !a.isGroup && a.accountType === "EQUITY");
+    const chartParentByCode = new Map(chartAccounts.map((a) => [a.code, a.parentCode]));
+    const classifyAssetLedger = (code: string, parentCode: string | null) => {
+      const visited = new Set<string>([code]);
+      let cursor = parentCode;
+      while (cursor && !visited.has(cursor)) {
+        if (cursor === "1100") return "Current Asset (Ledger)";
+        if (cursor === "1500" || cursor === "1510") return "Non-Current Asset (Ledger)";
+        visited.add(cursor);
+        cursor = chartParentByCode.get(cursor) ?? null;
+      }
+      if (code.startsWith("110") || code === "1200" || code === "1300" || code === "1400") {
+        return "Current Asset (Ledger)";
+      }
+      if (code.startsWith("15") || code.startsWith("111")) {
+        return "Non-Current Asset (Ledger)";
+      }
+      return "Asset (Ledger)";
+    };
 
     columns = ["Classification", "Account / Item", "Balance"];
     rows = [
-      ["Asset", "Cash & Bank Treasuries", totalCash.toFixed(2)],
-      ["Asset", "Accounts Receivable (Clients)", receivables.toFixed(2)],
-      ["Asset", "Fixed Assets (Net Book Value)", netAssets.toFixed(2)],
+      ["Current Asset", "Cash & Bank Treasuries", totalCash.toFixed(2)],
+      ["Current Asset", "Account Receivables / Customer", receivables.toFixed(2)],
+      ["Non-Current Asset", "Property, Plant & Equipment (Net Book Value)", netAssets.toFixed(2)],
       ...ledgerAssets.map((a) => {
         const g = lineAggByAcc.get(a.id) ?? { debit: 0, credit: 0 };
-        return ["Asset (Ledger)", `${a.code} ${a.name}`, (Number(a.balance) + g.debit - g.credit).toFixed(2)];
+        return [
+          classifyAssetLedger(a.code, a.parentCode),
+          `${a.code} ${a.name}`,
+          (Number(a.balance) + g.debit - g.credit).toFixed(2),
+        ];
       }),
       ["Liability", "Accounts Payable (Suppliers)", payables.toFixed(2)],
       ["Liability", "Net VAT Payable", Math.max(0, netVatPayable).toFixed(2)],
