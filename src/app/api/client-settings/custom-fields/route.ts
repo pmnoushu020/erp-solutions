@@ -1,0 +1,119 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { handleApiError } from "@/lib/api-utils";
+import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
+
+const DEFAULT_TITLE = "Client More Information";
+const DEFAULT_TITLE_AR = "معلومات إضافية للعميل";
+
+function readBuilderConfig(systemSettings: unknown) {
+  const all =
+    systemSettings &&
+    typeof systemSettings === "object" &&
+    !Array.isArray(systemSettings)
+      ? (systemSettings as Record<string, unknown>)
+      : {};
+  const raw =
+    all.clientCustomFields &&
+    typeof all.clientCustomFields === "object" &&
+    !Array.isArray(all.clientCustomFields)
+      ? (all.clientCustomFields as Record<string, unknown>)
+      : {};
+
+  return {
+    title:
+      typeof raw.title === "string" && raw.title.trim()
+        ? raw.title
+        : DEFAULT_TITLE,
+    titleAr:
+      typeof raw.titleAr === "string" && raw.titleAr.trim()
+        ? raw.titleAr
+        : DEFAULT_TITLE_AR,
+    fields: Array.isArray(raw.fields) ? raw.fields : [],
+  };
+}
+
+export async function GET() {
+  try {
+    const workspace = await getOrCreateDefaultWorkspace();
+    const config = readBuilderConfig(workspace.systemSettings);
+    return NextResponse.json(config);
+  } catch (error) {
+    return handleApiError(error, "Failed to load client custom fields");
+  }
+}
+
+export async function PUT(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const workspace = await getOrCreateDefaultWorkspace();
+
+    const currentAll =
+      workspace.systemSettings &&
+      typeof workspace.systemSettings === "object" &&
+      !Array.isArray(workspace.systemSettings)
+        ? (workspace.systemSettings as Record<string, unknown>)
+        : {};
+
+    const title =
+      typeof body.title === "string" && body.title.trim()
+        ? body.title.trim()
+        : DEFAULT_TITLE;
+    const titleAr =
+      typeof body.titleAr === "string" && body.titleAr.trim()
+        ? body.titleAr.trim()
+        : null;
+    const rawFields = Array.isArray(body.fields) ? body.fields : [];
+
+    const fields = rawFields.map((f: Record<string, unknown>, idx: number) => ({
+      id:
+        typeof f.id === "string" && f.id.trim()
+          ? f.id.trim()
+          : `cli_cf_${Date.now().toString(36)}_${idx}`,
+      fieldKey:
+        typeof f.fieldKey === "string" && f.fieldKey.trim()
+          ? f.fieldKey.trim()
+          : `field_${idx + 1}`,
+      fieldType:
+        typeof f.fieldType === "string" && f.fieldType.trim()
+          ? f.fieldType.trim()
+          : "TEXT",
+      label:
+        typeof f.label === "string" && f.label.trim()
+          ? f.label.trim()
+          : `Custom Field ${idx + 1}`,
+      labelAr:
+        typeof f.labelAr === "string" && f.labelAr.trim()
+          ? f.labelAr.trim()
+          : null,
+      placeholder:
+        typeof f.placeholder === "string" && f.placeholder.trim()
+          ? f.placeholder.trim()
+          : null,
+      defaultValue:
+        typeof f.defaultValue === "string" && f.defaultValue.trim()
+          ? f.defaultValue.trim()
+          : null,
+      options: Array.isArray(f.options) ? f.options : [],
+      required: Boolean(f.required),
+      showOnPrint: f.showOnPrint !== false,
+      sortOrder: idx,
+    }));
+
+    const nextConfig = { title, titleAr, fields };
+
+    await prisma.workspace.update({
+      where: { id: workspace.id },
+      data: {
+        systemSettings: {
+          ...currentAll,
+          clientCustomFields: nextConfig,
+        } as unknown as object,
+      },
+    });
+
+    return NextResponse.json(nextConfig);
+  } catch (error) {
+    return handleApiError(error, "Failed to save client custom fields");
+  }
+}
