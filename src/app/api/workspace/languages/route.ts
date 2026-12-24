@@ -2,9 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { handleApiError } from "@/lib/api-utils";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("settings", "edit");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const body = await request.json();
     const workspace = await getOrCreateDefaultWorkspace();
 
@@ -69,6 +73,9 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("settings", "edit");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const body = await request.json();
     const workspace = await getOrCreateDefaultWorkspace();
     const code =

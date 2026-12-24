@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { round2, toNumber } from "@/lib/calculations";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 const VALID_STATUSES = new Set(["DRAFT", "IN_PROGRESS", "SETTLED"]);
 
@@ -22,6 +23,9 @@ async function generateNextStocktakingNumber(
 
 export async function GET() {
   try {
+    const auth = await requireAuthorizedUser("inventory", "view");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const [stocktakings, products, dbWarehouses] = await Promise.all([
       prisma.stocktaking.findMany({
@@ -70,6 +74,9 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("inventory", "create");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const body = await request.json();
 

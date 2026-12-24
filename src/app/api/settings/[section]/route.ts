@@ -15,6 +15,7 @@ import {
   type AutoNumberRow,
 } from "@/lib/system-settings";
 import { requireAuthorizedUser } from "@/lib/auth";
+import { encryptSecret } from "@/lib/secrets";
 
 interface RouteContext {
   params: Promise<{ section: string }>;
@@ -32,6 +33,9 @@ function formatSample(prefix: string, nextNumber: number, padding: number) {
 
 export async function GET(_request: NextRequest, context: RouteContext) {
   try {
+    const auth = await requireAuthorizedUser("settings", "view");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const { section } = await context.params;
     const ws = await getOrCreateDefaultWorkspace();
     const sys = readSystemSettings(ws.systemSettings, ws);
@@ -106,7 +110,12 @@ export async function GET(_request: NextRequest, context: RouteContext) {
     }
 
     if (section === "smtp") {
-      return NextResponse.json({ smtp: sys.smtp });
+      return NextResponse.json({
+        smtp: {
+          ...sys.smtp,
+          password: sys.smtp.password ? "••••••••" : "",
+        },
+      });
     }
 
     if (section === "payment-methods") {
@@ -254,6 +263,9 @@ export async function GET(_request: NextRequest, context: RouteContext) {
 
 export async function PUT(request: NextRequest, context: RouteContext) {
   try {
+    const auth = await requireAuthorizedUser("settings", "edit");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const { section } = await context.params;
     const body = await request.json();
     const ws = await getOrCreateDefaultWorkspace();
@@ -261,8 +273,6 @@ export async function PUT(request: NextRequest, context: RouteContext) {
     const sys = readSystemSettings(ws.systemSettings, ws);
 
     if (section === "subscription") {
-      const auth = await requireAuthorizedUser("settings", "edit");
-      if (auth.errorResponse) return auth.errorResponse;
 
       if (body.requestUpgrade) {
         const reqDetail = `Upgrade Request: ${String(body.requestedPlan || sys.subscription.planName)} (+${Number(body.requestedUsers) || 0} Users, +${Number(body.requestedBranches) || 0} Branches)`;
@@ -383,14 +393,28 @@ export async function PUT(request: NextRequest, context: RouteContext) {
     }
 
     if (section === "smtp") {
-      const nextSmtp = { ...sys.smtp, ...(body.smtp || body) };
+      const incoming = (body.smtp || body) as Record<string, unknown>;
+      const rawPassword =
+        typeof incoming.password === "string" ? incoming.password : undefined;
+      const nextPassword =
+        rawPassword === undefined || rawPassword === "••••••••"
+          ? sys.smtp.password
+          : rawPassword
+            ? encryptSecret(rawPassword)
+            : "";
+      const nextSmtp = { ...sys.smtp, ...incoming, password: nextPassword };
       await prisma.workspace.update({
         where: { id: ws.id },
         data: {
           systemSettings: { ...rawRoot, ...sys, smtp: nextSmtp } as never,
         },
       });
-      return NextResponse.json({ smtp: nextSmtp });
+      return NextResponse.json({
+        smtp: {
+          ...nextSmtp,
+          password: nextSmtp.password ? "••••••••" : "",
+        },
+      });
     }
 
     if (section === "payment-methods") {

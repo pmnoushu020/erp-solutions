@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 function slugifyKey(raw: string): string {
   return raw
@@ -14,6 +15,9 @@ function slugifyKey(raw: string): string {
 
 export async function GET() {
   try {
+    const auth = await requireAuthorizedUser("clients", "view");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const forms = await prisma.clientRelatedForm.findMany({
       where: { workspaceId: workspace.id },
@@ -27,6 +31,9 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("clients", "create");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const body = await request.json();
 

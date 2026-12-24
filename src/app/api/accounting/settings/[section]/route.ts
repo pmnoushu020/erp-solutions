@@ -12,6 +12,7 @@ import {
   type PhysicalLocationItem,
   type StorageItem,
 } from "@/lib/accounting";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 const VALID_SECTIONS = new Set([
   "financial-periods",
@@ -63,6 +64,9 @@ interface RouteContext {
 
 export async function GET(_request: NextRequest, context: RouteContext) {
   try {
+    const auth = await requireAuthorizedUser("accounting", "view");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const { section } = await context.params;
     if (!VALID_SECTIONS.has(section)) {
       return NextResponse.json(

@@ -2,9 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { handleApiError } from "@/lib/api-utils";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 export async function GET(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("purchases", "view");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const { searchParams } = new URL(request.url);
     const report = searchParams.get("report") ?? "suppliers-list";

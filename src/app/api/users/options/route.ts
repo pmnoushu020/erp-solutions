@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { handleApiError } from "@/lib/api-utils";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 function collectPermissionEmployees(permissions: unknown, target: Set<string>) {
   if (!permissions || typeof permissions !== "object") return;
@@ -19,6 +20,9 @@ function collectPermissionEmployees(permissions: unknown, target: Set<string>) {
 
 export async function GET() {
   try {
+    const auth = await requireAuthorizedUser();
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const users = new Set<string>();
 

@@ -9,9 +9,13 @@ import {
   formatJournalEntryNumber,
   readAccountingSettings,
 } from "@/lib/accounting";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 export async function GET() {
   try {
+    const auth = await requireAuthorizedUser("accounting", "view");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     await ensureStarterChartOfAccounts(workspace.id);
 
@@ -73,6 +77,9 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("accounting", "create");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const settings = readAccountingSettings(workspace.accountingSettings);
     const jc = settings.journalConfig;

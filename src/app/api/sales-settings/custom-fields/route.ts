@@ -10,6 +10,7 @@ import {
   type CustomFieldType,
   type InvoiceCustomFieldConfig,
 } from "@/lib/custom-fields";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 function serializeField(record: {
   id: string;
@@ -43,6 +44,9 @@ function serializeField(record: {
 
 export async function GET() {
   try {
+    const auth = await requireAuthorizedUser("sales", "view");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const fields = await prisma.invoiceCustomField.findMany({
       where: { workspaceId: workspace.id },
@@ -61,6 +65,9 @@ export async function GET() {
 
 export async function PUT(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("sales", "edit");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const body = await request.json();
 

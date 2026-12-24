@@ -10,6 +10,7 @@ import {
   buildStoreReport,
 } from "@/lib/module-reports";
 import { readAiWorkspaceState } from "@/lib/ai-assistant";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 interface RouteContext {
   params: Promise<{ section: string }>;
@@ -33,6 +34,9 @@ interface ReportOption {
 
 export async function GET(request: NextRequest, context: RouteContext) {
   try {
+    const auth = await requireAuthorizedUser("reports", "view");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const { section } = await context.params;
     const workspace = await getOrCreateDefaultWorkspace();
     const { searchParams } = new URL(request.url);

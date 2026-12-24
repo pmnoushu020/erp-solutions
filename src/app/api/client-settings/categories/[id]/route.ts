@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -8,6 +9,9 @@ interface RouteContext {
 
 export async function PATCH(request: NextRequest, context: RouteContext) {
   try {
+    const auth = await requireAuthorizedUser("clients", "edit");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const { id } = await context.params;
     const body = await request.json();
 
@@ -63,6 +67,9 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
 export async function DELETE(_request: NextRequest, context: RouteContext) {
   try {
+    const auth = await requireAuthorizedUser("clients", "delete");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const { id } = await context.params;
     await prisma.clientCategory.delete({ where: { id } });
     return NextResponse.json({ ok: true });

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { handleApiError } from "@/lib/api-utils";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 const DEFAULT_SETTINGS = {
   invoicePrefix: "PI-",
@@ -21,6 +22,9 @@ const DEFAULT_SETTINGS = {
 
 export async function GET() {
   try {
+    const auth = await requireAuthorizedUser("purchases", "view");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const warehouses = await prisma.warehouse.findMany({
       where: { workspaceId: workspace.id, isActive: true },
@@ -44,6 +48,9 @@ export async function GET() {
 
 export async function PATCH(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("purchases", "edit");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const body = await request.json();
     const next = { ...DEFAULT_SETTINGS, ...(body.settings ?? body) };

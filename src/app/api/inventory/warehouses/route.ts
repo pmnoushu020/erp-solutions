@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 const VALID_PERMISSIONS = new Set([
   "EVERYONE",
@@ -49,6 +50,9 @@ async function generateNextWarehouseCode(workspaceId: string): Promise<string> {
 
 export async function GET() {
   try {
+    const auth = await requireAuthorizedUser("inventory", "view");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
 
     // Auto-seed Primary Warehouse if none exist yet
@@ -136,6 +140,9 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("inventory", "create");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const body = await request.json();
 

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { handleApiError } from "@/lib/api-utils";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 export interface UnifiedActivityEvent {
   id: string;
@@ -17,6 +18,9 @@ export interface UnifiedActivityEvent {
 
 export async function GET(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("reports", "view");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const { searchParams } = new URL(request.url);
     const modFilter = (searchParams.get("module") ?? "ALL").toUpperCase();

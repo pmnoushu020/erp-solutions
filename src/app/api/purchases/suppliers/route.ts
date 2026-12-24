@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { round2, toNumber } from "@/lib/calculations";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
+import { requireAuthorizedUser } from "@/lib/auth";
+import { requireAnyAuthorizedUser } from "@/lib/auth-helpers";
 
 async function generateNextSupplierCode(workspaceId: string): Promise<string> {
   const latest = await prisma.supplier.findFirst({
@@ -18,6 +20,12 @@ async function generateNextSupplierCode(workspaceId: string): Promise<string> {
 
 export async function GET() {
   try {
+    const auth = await requireAnyAuthorizedUser([
+      ["purchases", "view"],
+      ["finance", "view"],
+    ]);
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const suppliers = await prisma.supplier.findMany({
       where: { workspaceId: workspace.id },
@@ -41,6 +49,9 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("purchases", "create");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const body = await request.json();
     const name = cleanOptionalString(body.name);

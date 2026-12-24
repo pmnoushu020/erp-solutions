@@ -9,6 +9,7 @@ import {
   readFinancePrintableTemplates,
 } from "@/lib/printable-templates";
 import { readTemplateSettings } from "@/lib/templates";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 interface RouteContext {
   params: Promise<{ template: string }>;
@@ -22,6 +23,9 @@ function readFinanceRoot(raw: unknown): Record<string, unknown> {
 
 export async function GET(_request: NextRequest, context: RouteContext) {
   try {
+    const auth = await requireAuthorizedUser("finance", "view");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const { template } = await context.params;
     const workspace = await getOrCreateDefaultWorkspace();
 

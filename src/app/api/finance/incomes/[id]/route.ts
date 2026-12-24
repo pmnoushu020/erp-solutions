@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { round2, toNumber } from "@/lib/calculations";
 import { recalcAccountBalance } from "@/lib/finance";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -10,6 +11,9 @@ interface RouteContext {
 
 export async function PATCH(request: NextRequest, context: RouteContext) {
   try {
+    const auth = await requireAuthorizedUser("finance", "edit");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const { id } = await context.params;
     const body = await request.json();
     const existing = await prisma.income.findUnique({ where: { id } });
@@ -69,6 +73,9 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
 export async function DELETE(_request: NextRequest, context: RouteContext) {
   try {
+    const auth = await requireAuthorizedUser("finance", "delete");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const { id } = await context.params;
     const deleted = await prisma.income.delete({ where: { id } });
     if (deleted.treasuryAccountId) await recalcAccountBalance(deleted.treasuryAccountId);

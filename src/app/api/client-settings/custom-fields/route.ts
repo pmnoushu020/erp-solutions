@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { handleApiError } from "@/lib/api-utils";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 const DEFAULT_TITLE = "Client More Information";
 const DEFAULT_TITLE_AR = "معلومات إضافية للعميل";
@@ -35,6 +36,9 @@ function readBuilderConfig(systemSettings: unknown) {
 
 export async function GET() {
   try {
+    const auth = await requireAuthorizedUser("clients", "view");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const config = readBuilderConfig(workspace.systemSettings);
     return NextResponse.json(config);
@@ -45,6 +49,9 @@ export async function GET() {
 
 export async function PUT(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("clients", "edit");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const body = await request.json();
     const workspace = await getOrCreateDefaultWorkspace();
 

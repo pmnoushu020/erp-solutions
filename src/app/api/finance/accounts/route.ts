@@ -4,6 +4,7 @@ import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { round2, toNumber } from "@/lib/calculations";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
 import { ensureStarterChartOfAccounts } from "@/lib/accounting";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 async function generateNextAccountCode(workspaceId: string): Promise<string> {
   const latest = await prisma.treasuryAccount.findFirst({
@@ -19,6 +20,9 @@ async function generateNextAccountCode(workspaceId: string): Promise<string> {
 
 export async function GET() {
   try {
+    const auth = await requireAuthorizedUser("finance", "view");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     await ensureStarterChartOfAccounts(workspace.id);
 
@@ -65,6 +69,9 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("finance", "create");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const body = await request.json();
     const name = cleanOptionalString(body.name);

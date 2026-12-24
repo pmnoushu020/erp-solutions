@@ -4,6 +4,7 @@ import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { round2, toNumber } from "@/lib/calculations";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
 import { recalcAccountBalance } from "@/lib/finance";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 async function generateNextIncomeNumber(workspaceId: string): Promise<string> {
   const latest = await prisma.income.findFirst({
@@ -19,6 +20,9 @@ async function generateNextIncomeNumber(workspaceId: string): Promise<string> {
 
 export async function GET() {
   try {
+    const auth = await requireAuthorizedUser("finance", "view");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const [incomes, accounts] = await Promise.all([
       prisma.income.findMany({
@@ -43,6 +47,9 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("finance", "create");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const body = await request.json();
     const description = cleanOptionalString(body.description);

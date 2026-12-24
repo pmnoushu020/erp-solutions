@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { round2, toNumber } from "@/lib/calculations";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 async function generateNextDebitNoteNumber(workspaceId: string): Promise<string> {
   const latest = await prisma.debitNote.findFirst({
@@ -18,6 +19,9 @@ async function generateNextDebitNoteNumber(workspaceId: string): Promise<string>
 
 export async function GET() {
   try {
+    const auth = await requireAuthorizedUser("purchases", "view");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const [debitNotes, suppliers, invoices, products] = await Promise.all([
       prisma.debitNote.findMany({
@@ -54,6 +58,9 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("purchases", "create");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const body = await request.json();
     const supplierId = cleanOptionalString(body.supplierId);

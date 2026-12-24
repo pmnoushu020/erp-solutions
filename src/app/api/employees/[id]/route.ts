@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { round2, toNumber } from "@/lib/calculations";
 import { logActivity, syncEmployeeConnections } from "@/lib/employees";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -10,6 +11,9 @@ interface RouteContext {
 
 export async function GET(_request: NextRequest, context: RouteContext) {
   try {
+    const auth = await requireAuthorizedUser("employees", "view");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const { id } = await context.params;
     const employee = await prisma.employee.findUnique({
       where: { id },
@@ -52,6 +56,9 @@ export async function GET(_request: NextRequest, context: RouteContext) {
 
 export async function PATCH(request: NextRequest, context: RouteContext) {
   try {
+    const auth = await requireAuthorizedUser("employees", "edit");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const { id } = await context.params;
     const existing = await prisma.employee.findUnique({ where: { id } });
     if (!existing) {
@@ -180,6 +187,9 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
 export async function DELETE(_request: NextRequest, context: RouteContext) {
   try {
+    const auth = await requireAuthorizedUser("employees", "delete");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const { id } = await context.params;
     const deleted = await prisma.employee.delete({ where: { id } });
 

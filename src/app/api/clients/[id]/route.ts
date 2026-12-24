@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { ClientType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
+import { requireAuthorizedUser } from "@/lib/auth";
+import { requireAnyAuthorizedUser } from "@/lib/auth-helpers";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -9,6 +11,12 @@ interface RouteContext {
 
 export async function GET(_request: NextRequest, context: RouteContext) {
   try {
+    const auth = await requireAnyAuthorizedUser([
+      ["clients", "view"],
+      ["sales", "view"],
+    ]);
+    if (auth.errorResponse) return auth.errorResponse;
+
     const { id } = await context.params;
     const client = await prisma.client.findUnique({
       where: { id },
@@ -29,6 +37,9 @@ export async function GET(_request: NextRequest, context: RouteContext) {
 
 export async function PATCH(request: NextRequest, context: RouteContext) {
   try {
+    const auth = await requireAuthorizedUser("clients", "edit");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const { id } = await context.params;
     const body = await request.json();
     const name = typeof body.name === "string" ? body.name.trim() : "";
@@ -87,6 +98,9 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
 export async function DELETE(_request: NextRequest, context: RouteContext) {
   try {
+    const auth = await requireAuthorizedUser("clients", "delete");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const { id } = await context.params;
 
     const [

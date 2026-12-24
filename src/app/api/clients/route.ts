@@ -3,6 +3,8 @@ import { ClientType, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
+import { requireAuthorizedUser } from "@/lib/auth";
+import { requireAnyAuthorizedUser } from "@/lib/auth-helpers";
 
 function normalizeClientType(value: unknown): ClientType {
   return value === "INDIVIDUAL" ? "INDIVIDUAL" : "BUSINESS";
@@ -37,6 +39,12 @@ async function generateNextClientCode(
 
 export async function GET(request: NextRequest) {
   try {
+    const auth = await requireAnyAuthorizedUser([
+      ["clients", "view"],
+      ["sales", "view"],
+    ]);
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search")?.trim() ?? "";
@@ -79,6 +87,9 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("clients", "create");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const body = await request.json();
 

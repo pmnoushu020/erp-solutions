@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 const UPLOAD_DIR = path.join(process.cwd(), "uploads", "products");
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
@@ -15,6 +16,9 @@ const ALLOWED_TYPES: Record<string, string> = {
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("inventory", "create");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const formData = await request.formData();
     const file = formData.get("file");
 

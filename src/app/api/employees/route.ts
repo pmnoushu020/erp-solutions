@@ -6,6 +6,7 @@ import {
 } from "@/lib/api-utils";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
 import { round2, toNumber } from "@/lib/calculations";
+import { requireAuthorizedUser } from "@/lib/auth";
 import {
   ensureDefaultRoles,
   generateNextEmployeeCode,
@@ -16,6 +17,9 @@ import {
 
 export async function GET(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("employees", "view");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const { searchParams } = new URL(request.url);
     const search = cleanOptionalString(searchParams.get("search"))?.toLowerCase() ?? "";
@@ -99,6 +103,9 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("employees", "create");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const body = await request.json();
 

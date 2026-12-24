@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { handleApiError } from "@/lib/api-utils";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 export interface ProductsSettingsData {
   // Configuration
@@ -102,6 +103,9 @@ function mergeSettings(raw: unknown): ProductsSettingsData {
 
 export async function GET() {
   try {
+    const auth = await requireAuthorizedUser("inventory", "view");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const warehouses = await prisma.warehouse.findMany({
       where: { workspaceId: workspace.id, isActive: true },
@@ -118,6 +122,9 @@ export async function GET() {
 
 export async function PATCH(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("inventory", "edit");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const body = await request.json();
 

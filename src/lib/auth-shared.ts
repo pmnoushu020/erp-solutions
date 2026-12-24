@@ -4,9 +4,18 @@ export const SESSION_COOKIE_NAME = "erp_session";
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
 const DEFAULT_DEV_SECRET = "erp-solutions-v1-hmac-session-secret-2026";
+let warnedMissingSecret = false;
 
 function getSecret(): string {
-  return process.env.AUTH_SECRET || DEFAULT_DEV_SECRET;
+  const configured = process.env.AUTH_SECRET;
+  if (configured && configured.length >= 16) return configured;
+  if (process.env.NODE_ENV === "production" && !warnedMissingSecret) {
+    warnedMissingSecret = true;
+    console.warn(
+      "[Security] AUTH_SECRET is not set in production environment variables. Set a strong random AUTH_SECRET."
+    );
+  }
+  return configured || DEFAULT_DEV_SECRET;
 }
 
 export interface SessionPayload {

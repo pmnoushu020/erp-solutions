@@ -3,9 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
 import { getSubscriptionQuotas } from "@/lib/system-settings";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("dashboard", "create");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const { maxBranches, subscription } = getSubscriptionQuotas(
       workspace.systemSettings
@@ -60,6 +64,9 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("dashboard", "edit");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const body = await request.json();
     const id = typeof body.id === "string" ? body.id : "";
     if (!id) {
@@ -103,6 +110,9 @@ export async function PATCH(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("dashboard", "delete");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id") ?? "";
     if (!id) {

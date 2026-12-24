@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { round2, toNumber } from "@/lib/calculations";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 const VALID_TYPES = new Set(["INBOUND", "OUTBOUND", "TRANSFER"]);
 const VALID_SOURCES = new Set([
@@ -30,6 +31,9 @@ async function generateNextRequisitionNumber(workspaceId: string): Promise<strin
 
 export async function GET() {
   try {
+    const auth = await requireAuthorizedUser("inventory", "view");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const [requisitions, products, dbWarehouses] = await Promise.all([
       prisma.requisition.findMany({
@@ -78,6 +82,9 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("inventory", "create");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const body = await request.json();
 

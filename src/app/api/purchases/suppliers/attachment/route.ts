@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
+import { requireAnyAuthorizedUser } from "@/lib/auth-helpers";
 
 const UPLOAD_DIR = path.join(process.cwd(), "uploads", "suppliers");
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
@@ -23,6 +24,12 @@ const ALLOWED_EXTENSIONS = new Set([
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAnyAuthorizedUser([
+      ["purchases", "create"],
+      ["sales", "create"],
+    ]);
+    if (auth.errorResponse) return auth.errorResponse;
+
     const formData = await request.formData();
     const file = formData.get("file");
 

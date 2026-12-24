@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { handleApiError } from "@/lib/api-utils";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
 import { logActivity } from "@/lib/employees";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 export type RelationType =
   | "CLIENT_INVOICES_PAYMENTS"
@@ -324,6 +325,9 @@ async function computeRelationData(
 
 export async function GET(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("dashboard", "view");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const ws = await getOrCreateDefaultWorkspace();
     const { searchParams } = new URL(request.url);
     const activeId = searchParams.get("id") || "";
@@ -349,6 +353,9 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("dashboard", "create");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const ws = await getOrCreateDefaultWorkspace();
     const body = await request.json();
     const name = String(body.name || "").trim();
@@ -402,6 +409,9 @@ export async function POST(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("dashboard", "delete");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const ws = await getOrCreateDefaultWorkspace();
     const { searchParams } = new URL(request.url);
     const id = (searchParams.get("id") || "").trim();

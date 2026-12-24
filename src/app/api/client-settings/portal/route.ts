@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { handleApiError } from "@/lib/api-utils";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 export interface ClientPortalPermissions {
   disableOnlineAccess: boolean;
@@ -87,6 +88,9 @@ function mergePortalSettings(raw: unknown): ClientPortalPermissions {
 
 export async function GET() {
   try {
+    const auth = await requireAuthorizedUser("clients", "view");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     return NextResponse.json({
       settings: mergePortalSettings(workspace.clientPortalSettings),
@@ -98,6 +102,9 @@ export async function GET() {
 
 export async function PATCH(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("clients", "edit");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const body = await request.json();
     const current = mergePortalSettings(workspace.clientPortalSettings);

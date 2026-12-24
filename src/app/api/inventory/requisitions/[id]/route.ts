@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { round2, toNumber } from "@/lib/calculations";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 const VALID_TYPES = new Set(["INBOUND", "OUTBOUND", "TRANSFER"]);
 const VALID_SOURCES = new Set([
@@ -20,6 +21,9 @@ interface RouteContext {
 
 export async function PATCH(request: NextRequest, context: RouteContext) {
   try {
+    const auth = await requireAuthorizedUser("inventory", "edit");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const { id } = await context.params;
     const body = await request.json();
 
@@ -118,6 +122,9 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
 export async function DELETE(_request: NextRequest, context: RouteContext) {
   try {
+    const auth = await requireAuthorizedUser("inventory", "delete");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const { id } = await context.params;
     await prisma.requisition.delete({ where: { id } });
     return NextResponse.json({ ok: true });

@@ -7,6 +7,8 @@ import {
   readTemplateSettings,
   type TemplateSettingsPayload,
 } from "@/lib/templates";
+import { requireAuthorizedUser } from "@/lib/auth";
+import { requireAnyAuthorizedUser } from "@/lib/auth-helpers";
 
 interface RouteContext {
   params: Promise<{ section: string }>;
@@ -31,6 +33,14 @@ function mapSection(raw: string): keyof TemplateSettingsPayload | null {
 
 export async function GET(_request: NextRequest, context: RouteContext) {
   try {
+    const auth = await requireAnyAuthorizedUser([
+      ["templates", "view"],
+      ["sales", "view"],
+      ["purchases", "view"],
+      ["finance", "view"],
+    ]);
+    if (auth.errorResponse) return auth.errorResponse;
+
     const { section } = await context.params;
     const key = mapSection(section);
     if (!key) {
@@ -51,6 +61,9 @@ export async function GET(_request: NextRequest, context: RouteContext) {
 
 export async function POST(request: NextRequest, context: RouteContext) {
   try {
+    const auth = await requireAuthorizedUser("templates", "create");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const { section } = await context.params;
     const key = mapSection(section);
     if (!key) {
@@ -111,6 +124,9 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
 export async function PATCH(request: NextRequest, context: RouteContext) {
   try {
+    const auth = await requireAuthorizedUser("templates", "edit");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const { section } = await context.params;
     const key = mapSection(section);
     if (!key) {
@@ -182,6 +198,9 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
 export async function DELETE(request: NextRequest, context: RouteContext) {
   try {
+    const auth = await requireAuthorizedUser("templates", "delete");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const { section } = await context.params;
     const key = mapSection(section);
     if (!key) {

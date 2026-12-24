@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { round2, toNumber } from "@/lib/calculations";
 import { recalcAccountBalance } from "@/lib/finance";
+import { requireAnyAuthorizedUser } from "@/lib/auth-helpers";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -10,6 +11,12 @@ interface RouteContext {
 
 export async function POST(request: NextRequest, context: RouteContext) {
   try {
+    const auth = await requireAnyAuthorizedUser([
+      ["finance", "create"],
+      ["finance", "edit"],
+    ]);
+    if (auth.errorResponse) return auth.errorResponse;
+
     const { id: fromId } = await context.params;
     const body = await request.json();
     const toId = cleanOptionalString(body.toAccountId);

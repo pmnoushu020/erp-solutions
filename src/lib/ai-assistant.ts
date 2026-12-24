@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { userCan, type ClientAuthUser } from "@/lib/auth-shared";
+import { decryptSecret } from "@/lib/secrets";
 
 export type AiProvider = "claude" | "gemini" | "gpt";
 
@@ -233,9 +234,17 @@ export function readAiWorkspaceState(rawSystem: unknown): AiWorkspaceState {
     unlockedTier: ai.unlockedTier === "pro" ? "pro" : "standard",
     defaultModel: resolveAiModelId(ai.defaultModel),
     anthropicApiKey:
-      typeof ai.anthropicApiKey === "string" ? ai.anthropicApiKey : "",
-    geminiApiKey: typeof ai.geminiApiKey === "string" ? ai.geminiApiKey : "",
-    openaiApiKey: typeof ai.openaiApiKey === "string" ? ai.openaiApiKey : "",
+      typeof ai.anthropicApiKey === "string"
+        ? decryptSecret(ai.anthropicApiKey)
+        : "",
+    geminiApiKey:
+      typeof ai.geminiApiKey === "string"
+        ? decryptSecret(ai.geminiApiKey)
+        : "",
+    openaiApiKey:
+      typeof ai.openaiApiKey === "string"
+        ? decryptSecret(ai.openaiApiKey)
+        : "",
     purchases: Array.isArray(ai.purchases)
       ? (ai.purchases as AiPurchaseRecord[])
       : [],

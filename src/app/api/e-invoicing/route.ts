@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
 import { getSubscriptionQuotas } from "@/lib/system-settings";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 const DEFAULT_TAX_CODES = [
   {
@@ -99,6 +100,9 @@ async function getOrInitEInvoicing(workspaceId: string) {
 
 export async function GET() {
   try {
+    const auth = await requireAuthorizedUser("dashboard", "view");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const data = await getOrInitEInvoicing(workspace.id);
     const { subscription, maxBranches } = getSubscriptionQuotas(
@@ -120,6 +124,9 @@ export async function GET() {
 
 export async function PATCH(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("dashboard", "edit");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const { settings: current } = await getOrInitEInvoicing(workspace.id);
     const body = await request.json();

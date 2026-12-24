@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 const UPLOAD_DIR = path.join(process.cwd(), "uploads", "products");
 const SAFE_FILENAME_RE = /^[a-f0-9-]+\.(jpg|png|webp|gif)$/i;
@@ -18,6 +19,9 @@ interface RouteContext {
 
 export async function GET(_request: NextRequest, context: RouteContext) {
   try {
+    const auth = await requireAuthorizedUser("inventory", "view");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const { filename } = await context.params;
     const base = path.basename(filename);
 

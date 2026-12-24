@@ -3,9 +3,16 @@ import { prisma } from "@/lib/prisma";
 import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { round2, toNumber } from "@/lib/calculations";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
+import { requireAnyAuthorizedUser } from "@/lib/auth-helpers";
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAnyAuthorizedUser([
+      ["sales", "edit"],
+      ["sales", "create"],
+    ]);
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const body = await request.json();
     const action = typeof body.action === "string" ? body.action : "";

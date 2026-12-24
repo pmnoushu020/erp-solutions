@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { handleApiError } from "@/lib/api-utils";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 const VALID_SECTIONS = new Set([
   "expenses-categories",
@@ -88,6 +89,9 @@ interface RouteContext {
 
 export async function GET(_request: NextRequest, context: RouteContext) {
   try {
+    const auth = await requireAuthorizedUser("finance", "view");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const { section } = await context.params;
     if (!VALID_SECTIONS.has(section)) {
       return NextResponse.json(

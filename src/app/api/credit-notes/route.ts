@@ -9,6 +9,7 @@ import {
   toNumber,
 } from "@/lib/calculations";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 const VALID_STATUSES: CreditNoteStatus[] = [
   "DRAFT",
@@ -38,6 +39,9 @@ async function generateNextCreditNoteNumber(
 
 export async function GET(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("sales", "view");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search")?.trim() ?? "";
@@ -104,6 +108,9 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("sales", "create");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const body = await request.json();
 

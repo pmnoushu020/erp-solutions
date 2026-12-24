@@ -3,6 +3,7 @@ import { InvoiceStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { handleApiError } from "@/lib/api-utils";
 import { sanitizeCustomFieldValues } from "@/lib/custom-fields";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -19,6 +20,9 @@ const VALID_STATUSES: InvoiceStatus[] = [
 
 export async function GET(_request: NextRequest, context: RouteContext) {
   try {
+    const auth = await requireAuthorizedUser("sales", "view");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const { id } = await context.params;
     const invoice = await prisma.invoice.findUnique({
       where: { id },
@@ -40,6 +44,9 @@ export async function GET(_request: NextRequest, context: RouteContext) {
 
 export async function PATCH(request: NextRequest, context: RouteContext) {
   try {
+    const auth = await requireAuthorizedUser("sales", "edit");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const { id } = await context.params;
     const body = await request.json();
 
@@ -97,6 +104,9 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
 export async function DELETE(_request: NextRequest, context: RouteContext) {
   try {
+    const auth = await requireAuthorizedUser("sales", "delete");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const { id } = await context.params;
     await prisma.invoice.delete({ where: { id } });
     return NextResponse.json({ ok: true });

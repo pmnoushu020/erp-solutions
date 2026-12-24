@@ -9,6 +9,7 @@ import {
   AI_PACKAGES,
   readAiWorkspaceState,
 } from "@/lib/ai-assistant";
+import { encryptSecret } from "@/lib/secrets";
 
 export async function GET() {
   try {
@@ -78,7 +79,18 @@ export async function PATCH(request: NextRequest) {
     const canManageKeys =
       auth.user.isSuperAdmin || userCan(auth.user, "settings", "edit");
 
-    const nextState = { ...state };
+    const nextState = {
+      ...state,
+      anthropicApiKey: state.anthropicApiKey
+        ? encryptSecret(state.anthropicApiKey)
+        : "",
+      geminiApiKey: state.geminiApiKey
+        ? encryptSecret(state.geminiApiKey)
+        : "",
+      openaiApiKey: state.openaiApiKey
+        ? encryptSecret(state.openaiApiKey)
+        : "",
+    };
     if (
       typeof body.defaultModel === "string" &&
       AI_MODELS.some((m) => m.id === body.defaultModel)
@@ -98,13 +110,13 @@ export async function PATCH(request: NextRequest) {
         );
       }
       if (typeof body.anthropicApiKey === "string") {
-        nextState.anthropicApiKey = body.anthropicApiKey.trim();
+        nextState.anthropicApiKey = encryptSecret(body.anthropicApiKey);
       }
       if (typeof body.geminiApiKey === "string") {
-        nextState.geminiApiKey = body.geminiApiKey.trim();
+        nextState.geminiApiKey = encryptSecret(body.geminiApiKey);
       }
       if (typeof body.openaiApiKey === "string") {
-        nextState.openaiApiKey = body.openaiApiKey.trim();
+        nextState.openaiApiKey = encryptSecret(body.openaiApiKey);
       }
     }
 

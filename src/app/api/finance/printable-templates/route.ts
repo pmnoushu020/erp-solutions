@@ -5,9 +5,13 @@ import {
   PRINTABLE_TEMPLATES,
   readFinancePrintableTemplates,
 } from "@/lib/printable-templates";
+import { requireAuthorizedUser } from "@/lib/auth";
 
 export async function GET() {
   try {
+    const auth = await requireAuthorizedUser("finance", "view");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const configs = readFinancePrintableTemplates(workspace.financeSettings);
 

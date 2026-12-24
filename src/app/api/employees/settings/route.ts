@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { handleApiError } from "@/lib/api-utils";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
+import { requireAuthorizedUser } from "@/lib/auth";
 import {
   ensureDefaultRoles,
   logActivity,
@@ -10,6 +11,9 @@ import {
 
 export async function GET() {
   try {
+    const auth = await requireAuthorizedUser("employees", "view");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const roles = await ensureDefaultRoles(workspace.id);
     const settings = readEmployeeSettings(workspace.employeeSettings);
@@ -21,6 +25,9 @@ export async function GET() {
 
 export async function PUT(request: NextRequest) {
   try {
+    const auth = await requireAuthorizedUser("employees", "edit");
+    if (auth.errorResponse) return auth.errorResponse;
+
     const workspace = await getOrCreateDefaultWorkspace();
     const body = await request.json();
     const nextSettings = readEmployeeSettings(body);
