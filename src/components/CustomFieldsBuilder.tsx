@@ -1016,7 +1016,7 @@ export function CustomFieldsBuilder({
       </div>
 
       {/* Right Blue Field Palette Sidebar matching screenshot */}
-      <aside className="flex w-full shrink-0 flex-col bg-[#2b58c8] text-white shadow-lg lg:w-64 xl:w-72">
+      <aside className="flex w-full shrink-0 flex-col bg-[#437ef0] text-white shadow-lg lg:w-64 xl:w-72">
         {/* Search Header */}
         <div className="flex items-center gap-2.5 border-b border-white/20 px-3 py-2.5">
           <Search className="h-5 w-5 shrink-0 text-white/90" />
@@ -1046,7 +1046,7 @@ export function CustomFieldsBuilder({
                   onDragStart={(e) => handlePaletteDragStart(e, item.type)}
                   onDragEnd={() => setDraggingPaletteType(null)}
                   onClick={() => addField(item.type)}
-                  className="flex w-full cursor-grab items-center gap-3 px-4 py-3 text-start text-sm font-medium text-white transition hover:bg-[#3a68d9] active:cursor-grabbing active:bg-[#234ab0]"
+                  className="flex w-full cursor-grab items-center gap-3 px-4 py-3 text-start text-sm font-medium text-white transition hover:bg-[#5b90f5] active:cursor-grabbing active:bg-[#316ad8]"
                   title={
                     isAr
                       ? "اسحب إلى منطقة الإفلات أو انقر للإضافة"
