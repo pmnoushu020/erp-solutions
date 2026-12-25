@@ -5,6 +5,50 @@ export type AssignmentChoice =
   | "PURCHASE_INVOICES"
   | "REQUISITIONS";
 
+export type CostCenterType =
+  | "DEPARTMENT"
+  | "BRANCH"
+  | "PROJECT"
+  | "WAREHOUSE"
+  | "VEHICLE_FLEET"
+  | "GENERAL";
+
+export type BudgetPeriod = "MONTHLY" | "QUARTERLY" | "ANNUAL";
+
+export interface CostCenterProfileMeta {
+  centerType: CostCenterType;
+  allowDirectPosting: boolean;
+  branchId: string | null;
+  managerEmployeeId: string | null;
+  location: string;
+  phone: string;
+  budgetLimit: number | null;
+  budgetPeriod: BudgetPeriod;
+  startDate: string;
+  endDate: string;
+  defaultExpenseAccountId: string | null;
+  defaultRevenueAccountId: string | null;
+  linkedAccountIds: string[];
+  notes: string;
+}
+
+export const DEFAULT_COST_CENTER_PROFILE: CostCenterProfileMeta = {
+  centerType: "DEPARTMENT",
+  allowDirectPosting: true,
+  branchId: null,
+  managerEmployeeId: null,
+  location: "",
+  phone: "",
+  budgetLimit: null,
+  budgetPeriod: "MONTHLY",
+  startDate: "",
+  endDate: "",
+  defaultExpenseAccountId: null,
+  defaultRevenueAccountId: null,
+  linkedAccountIds: [],
+  notes: "",
+};
+
 export interface JournalEntryConfig {
   enabled: boolean;
   prefix: string;
@@ -496,4 +540,126 @@ export function findBlockingClosedPeriod(
     }
   }
   return null;
+}
+
+const VALID_CENTER_TYPES = new Set<CostCenterType>([
+  "DEPARTMENT",
+  "BRANCH",
+  "PROJECT",
+  "WAREHOUSE",
+  "VEHICLE_FLEET",
+  "GENERAL",
+]);
+
+const VALID_BUDGET_PERIODS = new Set<BudgetPeriod>([
+  "MONTHLY",
+  "QUARTERLY",
+  "ANNUAL",
+]);
+
+function readAccountingRoot(raw: unknown): Record<string, unknown> {
+  return raw && typeof raw === "object" && !Array.isArray(raw)
+    ? { ...(raw as Record<string, unknown>) }
+    : {};
+}
+
+export function normalizeCostCenterProfile(raw: unknown): CostCenterProfileMeta {
+  const obj = readAccountingRoot(raw);
+  const centerType =
+    typeof obj.centerType === "string" &&
+    VALID_CENTER_TYPES.has(obj.centerType.toUpperCase() as CostCenterType)
+      ? (obj.centerType.toUpperCase() as CostCenterType)
+      : "DEPARTMENT";
+
+  const budgetPeriod =
+    typeof obj.budgetPeriod === "string" &&
+    VALID_BUDGET_PERIODS.has(obj.budgetPeriod.toUpperCase() as BudgetPeriod)
+      ? (obj.budgetPeriod.toUpperCase() as BudgetPeriod)
+      : "MONTHLY";
+
+  const rawBudget = obj.budgetLimit;
+  const parsedBudget =
+    rawBudget === null || rawBudget === undefined || rawBudget === ""
+      ? null
+      : Number(rawBudget);
+  const budgetLimit =
+    parsedBudget !== null && Number.isFinite(parsedBudget) && parsedBudget >= 0
+      ? parsedBudget
+      : null;
+
+  const cleanStr = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  const cleanOpt = (v: unknown) => {
+    const s = cleanStr(v);
+    return s || null;
+  };
+
+  const rawLinked = Array.isArray(obj.linkedAccountIds)
+    ? Array.from(
+        new Set(
+          obj.linkedAccountIds
+            .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+            .map((v) => v.trim())
+        )
+      )
+    : [];
+
+  return {
+    centerType,
+    allowDirectPosting: obj.allowDirectPosting !== false,
+    branchId: cleanOpt(obj.branchId),
+    managerEmployeeId: cleanOpt(obj.managerEmployeeId),
+    location: cleanStr(obj.location),
+    phone: cleanStr(obj.phone),
+    budgetLimit,
+    budgetPeriod,
+    startDate: cleanStr(obj.startDate),
+    endDate: cleanStr(obj.endDate),
+    defaultExpenseAccountId: cleanOpt(obj.defaultExpenseAccountId),
+    defaultRevenueAccountId: cleanOpt(obj.defaultRevenueAccountId),
+    linkedAccountIds: rawLinked,
+    notes: cleanStr(obj.notes),
+  };
+}
+
+export function readCostCenterProfiles(
+  accountingSettings: unknown
+): Record<string, CostCenterProfileMeta> {
+  const root = readAccountingRoot(accountingSettings);
+  const rawMap = readAccountingRoot(root.costCenterProfiles);
+  const out: Record<string, CostCenterProfileMeta> = {};
+  for (const [id, val] of Object.entries(rawMap)) {
+    if (id.trim()) {
+      out[id] = normalizeCostCenterProfile(val);
+    }
+  }
+  return out;
+}
+
+export function writeCostCenterProfile(
+  accountingSettings: unknown,
+  costCenterId: string,
+  meta: CostCenterProfileMeta
+): Record<string, unknown> {
+  const root = readAccountingRoot(accountingSettings);
+  const currentMap = readAccountingRoot(root.costCenterProfiles);
+  return {
+    ...root,
+    costCenterProfiles: {
+      ...currentMap,
+      [costCenterId]: meta,
+    },
+  };
+}
+
+export function removeCostCenterProfile(
+  accountingSettings: unknown,
+  costCenterId: string
+): Record<string, unknown> {
+  const root = readAccountingRoot(accountingSettings);
+  const currentMap = readAccountingRoot(root.costCenterProfiles);
+  delete currentMap[costCenterId];
+  return {
+    ...root,
+    costCenterProfiles: currentMap,
+  };
 }

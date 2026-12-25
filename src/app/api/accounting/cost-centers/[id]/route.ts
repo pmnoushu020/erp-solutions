@@ -3,6 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
 import { requireAuthorizedUser } from "@/lib/auth";
+import {
+  normalizeCostCenterProfile,
+  readCostCenterProfiles,
+  removeCostCenterProfile,
+  writeCostCenterProfile,
+} from "@/lib/accounting";
+import { logActivity } from "@/lib/employees";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -43,14 +50,29 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
           ? Boolean(body.isActive)
           : existing.isActive;
 
+    const existingProfiles = readCostCenterProfiles(workspace.accountingSettings);
+    const mergedRaw = {
+      ...(existingProfiles[id] ?? {}),
+      ...((body.profile && typeof body.profile === "object"
+        ? body.profile
+        : body) as Record<string, unknown>),
+    };
+    const nextProfile = normalizeCostCenterProfile(mergedRaw);
+
     const costCenter = await prisma.costCenter.update({
       where: { id },
       data: {
         code: cleanOptionalString(body.code) ?? existing.code,
         name: cleanOptionalString(body.name) ?? existing.name,
-        nameAr: body.nameAr !== undefined ? cleanOptionalString(body.nameAr) : existing.nameAr,
+        nameAr:
+          body.nameAr !== undefined
+            ? cleanOptionalString(body.nameAr)
+            : existing.nameAr,
         parentId: nextParentId,
-        description: body.description !== undefined ? cleanOptionalString(body.description) : existing.description,
+        description:
+          body.description !== undefined
+            ? cleanOptionalString(body.description)
+            : existing.description,
         isActive: nextIsActive,
       },
       include: {
@@ -58,7 +80,27 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       },
     });
 
-    return NextResponse.json({ costCenter });
+    const nextSettings = writeCostCenterProfile(
+      workspace.accountingSettings,
+      id,
+      nextProfile
+    );
+    await prisma.workspace.update({
+      where: { id: workspace.id },
+      data: { accountingSettings: nextSettings as never },
+    });
+
+    await logActivity({
+      workspaceId: workspace.id,
+      module: "ACCOUNTING",
+      action: "UPDATE",
+      entityType: "CostCenter",
+      entityId: costCenter.id,
+      entityLabel: `${costCenter.code} - ${costCenter.name}`,
+      actorName: auth.user.fullName,
+    });
+
+    return NextResponse.json({ costCenter: { ...costCenter, profile: nextProfile } });
   } catch (error) {
     return handleApiError(error, "Failed to update cost center");
   }
@@ -79,6 +121,23 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
     }
 
     await prisma.costCenter.delete({ where: { id } });
+
+    const nextSettings = removeCostCenterProfile(workspace.accountingSettings, id);
+    await prisma.workspace.update({
+      where: { id: workspace.id },
+      data: { accountingSettings: nextSettings as never },
+    });
+
+    await logActivity({
+      workspaceId: workspace.id,
+      module: "ACCOUNTING",
+      action: "DELETE",
+      entityType: "CostCenter",
+      entityId: id,
+      entityLabel: `${existing.code} - ${existing.name}`,
+      actorName: auth.user.fullName,
+    });
+
     return NextResponse.json({ ok: true });
   } catch (error) {
     return handleApiError(error, "Failed to delete cost center");
