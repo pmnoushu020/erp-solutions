@@ -8,6 +8,10 @@ import {
   syncAllClientsAndReceivableAccounts,
   syncReceivableAccountCreated,
 } from "@/lib/client-ledger-sync";
+import {
+  syncAllSuppliersAndPayableAccounts,
+  syncPayableAccountCreated,
+} from "@/lib/supplier-ledger-sync";
 
 export async function GET() {
   try {
@@ -17,6 +21,7 @@ export async function GET() {
     const workspace = await getOrCreateDefaultWorkspace();
     await ensureStarterChartOfAccounts(workspace.id);
     await syncAllClientsAndReceivableAccounts(workspace.id);
+    await syncAllSuppliersAndPayableAccounts(workspace.id);
 
     const accounts = await prisma.chartAccount.findMany({
       where: { workspaceId: workspace.id },
@@ -75,6 +80,15 @@ export async function POST(request: NextRequest) {
     }
 
     await syncReceivableAccountCreated(workspace.id, {
+      id: account.id,
+      code: account.code,
+      name: account.name,
+      nameAr: account.nameAr,
+      parentCode: account.parentCode,
+      isGroup: account.isGroup,
+      isActive: account.isActive,
+    });
+    await syncPayableAccountCreated(workspace.id, {
       id: account.id,
       code: account.code,
       name: account.name,

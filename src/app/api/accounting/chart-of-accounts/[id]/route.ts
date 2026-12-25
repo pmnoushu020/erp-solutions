@@ -7,6 +7,10 @@ import {
   syncReceivableAccountDeleted,
   syncReceivableAccountUpdated,
 } from "@/lib/client-ledger-sync";
+import {
+  syncPayableAccountDeleted,
+  syncPayableAccountUpdated,
+} from "@/lib/supplier-ledger-sync";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -106,6 +110,15 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       isGroup: account.isGroup,
       isActive: account.isActive,
     });
+    await syncPayableAccountUpdated(workspace.id, {
+      id: account.id,
+      code: account.code,
+      name: account.name,
+      nameAr: account.nameAr,
+      parentCode: account.parentCode,
+      isGroup: account.isGroup,
+      isActive: account.isActive,
+    });
 
     return NextResponse.json({ account });
   } catch (error) {
@@ -140,6 +153,10 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
     const syncDel = await syncReceivableAccountDeleted(workspace.id, id);
     if (syncDel.blockedError) {
       return NextResponse.json({ error: syncDel.blockedError }, { status: 409 });
+    }
+    const syncSupDel = await syncPayableAccountDeleted(workspace.id, id);
+    if (syncSupDel.blockedError) {
+      return NextResponse.json({ error: syncSupDel.blockedError }, { status: 409 });
     }
 
     await prisma.chartAccount.delete({ where: { id } });

@@ -5,6 +5,10 @@ import { round2, toNumber } from "@/lib/calculations";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
 import { requireAuthorizedUser } from "@/lib/auth";
 import { requireAnyAuthorizedUser } from "@/lib/auth-helpers";
+import {
+  syncAllSuppliersAndPayableAccounts,
+  syncSupplierCreated,
+} from "@/lib/supplier-ledger-sync";
 
 async function generateNextSupplierCode(workspaceId: string): Promise<string> {
   const latest = await prisma.supplier.findFirst({
@@ -27,6 +31,7 @@ export async function GET() {
     if (auth.errorResponse) return auth.errorResponse;
 
     const workspace = await getOrCreateDefaultWorkspace();
+    const accountCodes = await syncAllSuppliersAndPayableAccounts(workspace.id);
     const suppliers = await prisma.supplier.findMany({
       where: { workspaceId: workspace.id },
       orderBy: [{ createdAt: "desc" }],
@@ -41,7 +46,12 @@ export async function GET() {
         },
       },
     });
-    return NextResponse.json({ suppliers });
+    return NextResponse.json({
+      suppliers: suppliers.map((s) => ({
+        ...s,
+        accountCode: accountCodes[s.id] ?? null,
+      })),
+    });
   } catch (error) {
     return handleApiError(error, "Failed to load suppliers");
   }
@@ -98,7 +108,23 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    return NextResponse.json({ supplier }, { status: 201 });
+    const linkedAcc = await syncSupplierCreated(workspace.id, {
+      id: supplier.id,
+      supplierCode: supplier.supplierCode,
+      name: supplier.name,
+      nameAr: supplier.nameAr,
+      isActive: supplier.isActive,
+    });
+
+    return NextResponse.json(
+      {
+        supplier: {
+          ...supplier,
+          accountCode: linkedAcc?.code ?? null,
+        },
+      },
+      { status: 201 }
+    );
   } catch (error) {
     return handleApiError(error, "Failed to create supplier");
   }

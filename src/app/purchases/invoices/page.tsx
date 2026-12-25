@@ -7,7 +7,7 @@ import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
 
 interface InvoiceAttachment { name: string; url: string; size: number; type: string; }
-interface SupplierOption { id: string; name: string; nameAr: string | null; supplierCode: string; paymentTerms?: number; }
+interface SupplierOption { id: string; name: string; nameAr: string | null; supplierCode: string; paymentTerms?: number; accountCode?: string | null; }
 interface ProductOption { id: string; code: string; name: string; nameAr: string | null; unit: string; costPrice: string | number; taxRate: string | number; }
 interface WarehouseOption { id: string; name: string; nameAr: string | null; }
 interface InvoiceItem {
@@ -106,6 +106,61 @@ export default function PurchaseInvoicesPage() {
   const [notes, setNotes] = useState("");
   const [items, setItems] = useState<DraftItem[]>([newItem(defaultTax)]);
   const [saving, setSaving] = useState(false);
+
+  // Inline quick-add supplier state
+  const [showQuickSupplier, setShowQuickSupplier] = useState(false);
+  const [quickSupName, setQuickSupName] = useState("");
+  const [quickSupNameAr, setQuickSupNameAr] = useState("");
+  const [quickSupPhone, setQuickSupPhone] = useState("");
+  const [quickSupVat, setQuickSupVat] = useState("");
+  const [quickSupTerms, setQuickSupTerms] = useState("30");
+  const [savingSupplier, setSavingSupplier] = useState(false);
+  const [quickSupError, setQuickSupError] = useState<string | null>(null);
+
+  const handleQuickCreateSupplier = async () => {
+    const trimmedName = quickSupName.trim();
+    if (!trimmedName) {
+      setQuickSupError(isAr ? "اسم المورد مطلوب" : "Supplier name is required.");
+      return;
+    }
+    setSavingSupplier(true);
+    setQuickSupError(null);
+    try {
+      const termsNum = Math.max(0, Number(quickSupTerms || 30));
+      const res = await fetch("/api/purchases/suppliers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: trimmedName,
+          nameAr: quickSupNameAr.trim() || null,
+          phone: quickSupPhone.trim() || null,
+          vatNumber: quickSupVat.trim() || null,
+          paymentTerms: termsNum,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setQuickSupError(json.error || (isAr ? "فشل إضافة المورد" : "Failed to create supplier."));
+        return;
+      }
+      const created: SupplierOption = json.supplier;
+      setSuppliers((prev) => [...prev, created]);
+      setSupplierId(created.id);
+      const effectiveTerms = typeof created.paymentTerms === "number" ? created.paymentTerms : termsNum;
+      setPaymentTerms(String(effectiveTerms));
+      setDueDate(calcDueDate(issueDate, effectiveTerms));
+      setQuickSupName("");
+      setQuickSupNameAr("");
+      setQuickSupPhone("");
+      setQuickSupVat("");
+      setQuickSupTerms("30");
+      setShowQuickSupplier(false);
+    } catch {
+      setQuickSupError(isAr ? "حدث خطأ في الاتصال بالخادم" : "Network error creating supplier.");
+    } finally {
+      setSavingSupplier(false);
+    }
+  };
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -441,7 +496,20 @@ export default function PurchaseInvoicesPage() {
             <div className="mt-4 space-y-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "المورد" : "Supplier"} *</label>
+                  <div className="mb-1 flex items-center justify-between">
+                    <label className="block text-xs font-semibold text-slate-700">{isAr ? "المورد" : "Supplier"} *</label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuickSupError(null);
+                        setShowQuickSupplier((v) => !v);
+                      }}
+                      className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50"
+                    >
+                      <Plus className="h-3 w-3" />
+                      {isAr ? "إضافة مورد" : "Add Supplier"}
+                    </button>
+                  </div>
                   <select
                     required
                     value={supplierId}
@@ -457,7 +525,12 @@ export default function PurchaseInvoicesPage() {
                     className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                   >
                     <option value="">{isAr ? "-- اختر المورد --" : "-- Select supplier --"}</option>
-                    {suppliers.map((s) => <option key={s.id} value={s.id}>{isAr && s.nameAr ? s.nameAr : s.name}</option>)}
+                    {suppliers.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {isAr && s.nameAr ? s.nameAr : s.name}
+                        {s.accountCode ? ` (${s.accountCode})` : ""}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>
@@ -474,6 +547,89 @@ export default function PurchaseInvoicesPage() {
                     <option value="CANCELLED">Cancelled</option>
                   </select>
                 </div>
+                {showQuickSupplier && (
+                  <div className="sm:col-span-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
+                    <div className="mb-2 flex items-center justify-between">
+                      <div className="text-xs font-bold text-emerald-900">
+                        {isAr ? "إضافة مورد جديد (يُربط تلقائياً بدليل الحسابات 2100)" : "Quick Add Supplier (auto-linked to Chart of Accounts 2100)"}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowQuickSupplier(false);
+                          setQuickSupError(null);
+                        }}
+                        className="rounded p-0.5 text-slate-500 hover:bg-white"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                    {quickSupError && (
+                      <div className="mb-2 rounded border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs text-rose-700">
+                        {quickSupError}
+                      </div>
+                    )}
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-5">
+                      <input
+                        type="text"
+                        value={quickSupName}
+                        onChange={(e) => setQuickSupName(e.target.value)}
+                        placeholder={isAr ? "اسم المورد (إنجليزي) *" : "Supplier Name *"}
+                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                      />
+                      <input
+                        type="text"
+                        value={quickSupNameAr}
+                        onChange={(e) => setQuickSupNameAr(e.target.value)}
+                        placeholder={isAr ? "الاسم بالعربي" : "Name (AR)"}
+                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                      />
+                      <input
+                        type="text"
+                        value={quickSupPhone}
+                        onChange={(e) => setQuickSupPhone(e.target.value)}
+                        placeholder={isAr ? "رقم الهاتف" : "Phone"}
+                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                      />
+                      <input
+                        type="text"
+                        value={quickSupVat}
+                        onChange={(e) => setQuickSupVat(e.target.value)}
+                        placeholder={isAr ? "الرقم الضريبي" : "VAT #"}
+                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        value={quickSupTerms}
+                        onChange={(e) => setQuickSupTerms(e.target.value)}
+                        placeholder={isAr ? "شروط الدفع (أيام)" : "Terms (days)"}
+                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div className="mt-2.5 flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowQuickSupplier(false);
+                          setQuickSupError(null);
+                        }}
+                        className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        {isAr ? "إلغاء" : "Cancel"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingSupplier}
+                        onClick={handleQuickCreateSupplier}
+                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                      >
+                        {savingSupplier && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                        {isAr ? "إنشاء واختيار" : "Create & Select"}
+                      </button>
+                    </div>
+                  </div>
+                )}
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "تاريخ الإصدار" : "Issue Date"}</label>
                   <input

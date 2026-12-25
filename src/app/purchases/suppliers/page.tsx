@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   Plus,
   Pencil,
@@ -48,6 +49,7 @@ interface SupplierRecord {
   attachments: SupplierAttachment[] | null;
   notes: string | null;
   isActive: boolean;
+  accountCode?: string | null;
   _count?: {
     purchaseInvoices: number;
     supplierPayments: number;
@@ -369,7 +371,16 @@ export default function ManageSuppliersPage() {
               {filtered.map((s) => (
                 <tr key={s.id} className="hover:bg-slate-50/70">
                   <td className="px-4 py-3 font-mono text-xs font-bold text-slate-800">
-                    {s.supplierCode}
+                    <div>{s.supplierCode}</div>
+                    {s.accountCode && (
+                      <Link
+                        href="/accounting/chart-of-accounts"
+                        title={isAr ? "مرتبط بدليل الحسابات" : "Linked in Chart of Accounts"}
+                        className="mt-1 inline-block rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 hover:bg-emerald-100"
+                      >
+                        {isAr ? `حساب: ${s.accountCode}` : `AP: ${s.accountCode}`}
+                      </Link>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     <div className="font-bold text-slate-900">
