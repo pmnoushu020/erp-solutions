@@ -14,6 +14,7 @@ import {
   readEmployeeSettings,
   syncEmployeeConnections,
 } from "@/lib/employees";
+import { readHrPayrollState, writeStaffBankExtra } from "@/lib/hr-payroll";
 
 export async function GET(request: NextRequest) {
   try {
@@ -63,6 +64,7 @@ export async function GET(request: NextRequest) {
     ]);
 
     const settings = readEmployeeSettings(workspace.employeeSettings);
+    const hrState = readHrPayrollState(workspace.employeeSettings);
 
     const filtered = search
       ? employees.filter((e) =>
@@ -96,7 +98,12 @@ export async function GET(request: NextRequest) {
     );
 
     return NextResponse.json({
-      employees: filtered,
+      employees: filtered.map((e) => ({
+        ...e,
+        bankCountry: hrState.staffBankExtras[e.id]?.bankCountry ?? "SA",
+        bankBranchName: hrState.staffBankExtras[e.id]?.bankBranchName ?? "",
+        routingCode: hrState.staffBankExtras[e.id]?.routingCode ?? "",
+      })),
       roles,
       treasuries,
       warehouses,
@@ -131,6 +138,7 @@ export async function POST(request: NextRequest) {
     }
 
     const settings = readEmployeeSettings(workspace.employeeSettings);
+    const hrState = readHrPayrollState(workspace.employeeSettings);
     const employeeCode =
       cleanOptionalString(body.employeeCode) ??
       (await generateNextEmployeeCode(
@@ -202,6 +210,27 @@ export async function POST(request: NextRequest) {
       defaultTreasuryId: created.defaultTreasuryId,
       defaultWarehouseId: created.defaultWarehouseId,
     });
+
+    if (
+      body.bankCountry !== undefined ||
+      body.bankBranchName !== undefined ||
+      body.routingCode !== undefined
+    ) {
+      const nextSettings = writeStaffBankExtra(
+        workspace.employeeSettings,
+        created.id,
+        {
+          bankCountry: cleanOptionalString(body.bankCountry) ?? "SA",
+          payoutCurrency: created.currency,
+          bankBranchName: cleanOptionalString(body.bankBranchName) ?? "",
+          routingCode: cleanOptionalString(body.routingCode) ?? "",
+        }
+      );
+      await prisma.workspace.update({
+        where: { id: workspace.id },
+        data: { employeeSettings: nextSettings as never },
+      });
+    }
 
     await logActivity({
       workspaceId: workspace.id,

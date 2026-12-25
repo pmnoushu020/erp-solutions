@@ -28,6 +28,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
 import { formatDepartmentWithCode } from "@/lib/employees";
+import { BANK_COUNTRIES, getRoutingCodeMeta } from "@/lib/hr-payroll";
 
 interface RoleItem {
   id: string;
@@ -78,6 +79,9 @@ interface EmployeeRecord {
   bankAccountNumber: string | null;
   bankIban: string | null;
   bankSwiftCode: string | null;
+  bankCountry?: string;
+  bankBranchName?: string;
+  routingCode?: string;
   notes: string | null;
   roleId: string | null;
   role: RoleItem | null;
@@ -198,6 +202,9 @@ export default function ManageEmployeesPage() {
   const [nationalId, setNationalId] = useState("");
   const [address, setAddress] = useState("");
   const [bankName, setBankName] = useState("");
+  const [bankCountry, setBankCountry] = useState("SA");
+  const [bankBranchName, setBankBranchName] = useState("");
+  const [routingCode, setRoutingCode] = useState("");
   const [bankAccountHolder, setBankAccountHolder] = useState("");
   const [bankAccountNumber, setBankAccountNumber] = useState("");
   const [bankIban, setBankIban] = useState("");
@@ -378,6 +385,9 @@ export default function ManageEmployeesPage() {
     setNationalId("");
     setAddress("");
     setBankName("");
+    setBankCountry("SA");
+    setBankBranchName("");
+    setRoutingCode("");
     setBankAccountHolder("");
     setBankAccountNumber("");
     setBankIban("");
@@ -417,6 +427,9 @@ export default function ManageEmployeesPage() {
     setNationalId(emp.nationalId ?? "");
     setAddress(emp.address ?? "");
     setBankName(emp.bankName ?? "");
+    setBankCountry(emp.bankCountry ?? "SA");
+    setBankBranchName(emp.bankBranchName ?? "");
+    setRoutingCode(emp.routingCode ?? "");
     setBankAccountHolder(emp.bankAccountHolder ?? "");
     setBankAccountNumber(emp.bankAccountNumber ?? "");
     setBankIban(emp.bankIban ?? "");
@@ -497,6 +510,9 @@ export default function ManageEmployeesPage() {
         nationalId: nationalId.trim() || null,
         address: address.trim() || null,
         bankName: bankName.trim() || null,
+        bankCountry,
+        bankBranchName: bankBranchName.trim() || "",
+        routingCode: routingCode.trim() || "",
         bankAccountHolder: bankAccountHolder.trim() || null,
         bankAccountNumber: bankAccountNumber.trim() || null,
         bankIban: bankIban.trim() || null,
@@ -1407,13 +1423,41 @@ export default function ManageEmployeesPage() {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    {isAr ? "دولة البنك" : "Bank Country"}
+                  </label>
+                  <select
+                    value={bankCountry}
+                    onChange={(e) => setBankCountry(e.target.value)}
+                    className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
+                  >
+                    {BANK_COUNTRIES.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {isAr ? c.labelAr : c.labelEn}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
                     {isAr ? "اسم البنك" : "Bank Name"}
                   </label>
                   <input
                     type="text"
                     value={bankName}
                     onChange={(e) => setBankName(e.target.value)}
-                    placeholder={isAr ? "مثال: مصرف الراجحي" : "e.g. Al Rajhi Bank"}
+                    placeholder={isAr ? "مثال: مصرف الراجحي" : "e.g. Al Rajhi Bank / HDFC"}
+                    className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    {isAr ? "اسم فرع البنك" : "Bank Branch Name"}
+                  </label>
+                  <input
+                    type="text"
+                    value={bankBranchName}
+                    onChange={(e) => setBankBranchName(e.target.value)}
+                    placeholder={isAr ? "مثال: فرع العليا" : "e.g. Olaya Branch"}
                     className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
                   />
                 </div>
@@ -1439,7 +1483,7 @@ export default function ManageEmployeesPage() {
                     className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs font-mono"
                   />
                 </div>
-                <div className="sm:col-span-2">
+                <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     {isAr ? "رقم الآيبان (IBAN)" : "IBAN"}
                   </label>
@@ -1459,6 +1503,20 @@ export default function ManageEmployeesPage() {
                     type="text"
                     value={bankSwiftCode}
                     onChange={(e) => setBankSwiftCode(e.target.value)}
+                    className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    {isAr
+                      ? getRoutingCodeMeta(bankCountry).routingLabelAr
+                      : getRoutingCodeMeta(bankCountry).routingLabelEn}
+                  </label>
+                  <input
+                    type="text"
+                    value={routingCode}
+                    onChange={(e) => setRoutingCode(e.target.value)}
+                    placeholder={getRoutingCodeMeta(bankCountry).routingPlaceholder}
                     className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs font-mono"
                   />
                 </div>

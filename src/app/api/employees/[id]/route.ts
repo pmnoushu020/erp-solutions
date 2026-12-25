@@ -4,6 +4,8 @@ import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { round2, toNumber } from "@/lib/calculations";
 import { logActivity, syncEmployeeConnections } from "@/lib/employees";
 import { requireAuthorizedUser } from "@/lib/auth";
+import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
+import { writeStaffBankExtra } from "@/lib/hr-payroll";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -168,6 +170,29 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       defaultTreasuryId: updated.defaultTreasuryId,
       defaultWarehouseId: updated.defaultWarehouseId,
     });
+
+    if (
+      body.bankCountry !== undefined ||
+      body.bankBranchName !== undefined ||
+      body.routingCode !== undefined
+    ) {
+      const ws = await getOrCreateDefaultWorkspace();
+      const nextSettings = writeStaffBankExtra(ws.employeeSettings, updated.id, {
+        ...(body.bankCountry !== undefined
+          ? { bankCountry: cleanOptionalString(body.bankCountry) ?? "SA" }
+          : {}),
+        ...(body.bankBranchName !== undefined
+          ? { bankBranchName: cleanOptionalString(body.bankBranchName) ?? "" }
+          : {}),
+        ...(body.routingCode !== undefined
+          ? { routingCode: cleanOptionalString(body.routingCode) ?? "" }
+          : {}),
+      });
+      await prisma.workspace.update({
+        where: { id: ws.id },
+        data: { employeeSettings: nextSettings as never },
+      });
+    }
 
     await logActivity({
       workspaceId: existing.workspaceId,

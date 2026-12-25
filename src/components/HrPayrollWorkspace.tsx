@@ -19,11 +19,14 @@ import {
   X,
   ExternalLink,
   Search,
+  Download,
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { formatDepartmentWithCode } from "@/lib/employees";
 import {
+  BANK_COUNTRIES,
   computePayProfileTotals,
+  getRoutingCodeMeta,
   type BeneficiaryRecord,
   type EmployeeClaimRecord,
   type EmployeePaymentRecord,
@@ -53,11 +56,16 @@ interface EmployeeSummary {
   status: string;
   salary: number;
   currency: string;
+  nationalId: string | null;
+  email: string | null;
   bankName: string | null;
   bankAccountHolder: string | null;
   bankAccountNumber: string | null;
   bankIban: string | null;
   bankSwiftCode: string | null;
+  bankCountry?: string;
+  bankBranchName?: string;
+  routingCode?: string;
   phone: string | null;
   mobile: string | null;
   defaultTreasuryId: string | null;
@@ -108,6 +116,7 @@ export function HrPayrollWorkspace({
     payments: [],
     claims: [],
     beneficiaries: [],
+    staffBankExtras: {},
   });
   const [employees, setEmployees] = useState<EmployeeSummary[]>([]);
   const [treasuries, setTreasuries] = useState<TreasuryOption[]>([]);
@@ -169,12 +178,20 @@ export function HrPayrollWorkspace({
   const [benName, setBenName] = useState("");
   const [benNameAr, setBenNameAr] = useState("");
   const [benRel, setBenRel] = useState("Self");
+  const [benCountry, setBenCountry] = useState("SA");
+  const [benCurrency, setBenCurrency] = useState("SAR");
   const [benBank, setBenBank] = useState("");
+  const [benBranch, setBenBranch] = useState("");
+  const [benBankAddr, setBenBankAddr] = useState("");
   const [benHolder, setBenHolder] = useState("");
   const [benAccNo, setBenAccNo] = useState("");
   const [benIban, setBenIban] = useState("");
   const [benSwift, setBenSwift] = useState("");
+  const [benRouting, setBenRouting] = useState("");
+  const [benNationalId, setBenNationalId] = useState("");
+  const [benEmail, setBenEmail] = useState("");
   const [benPhone, setBenPhone] = useState("");
+  const [benNotes, setBenNotes] = useState("");
   const [benDefault, setBenDefault] = useState(true);
 
   const loadData = useCallback(async () => {
@@ -495,12 +512,20 @@ export function HrPayrollWorkspace({
       setBenName(b.name);
       setBenNameAr(b.nameAr);
       setBenRel(b.relationship);
+      setBenCountry(b.bankCountry || "SA");
+      setBenCurrency(b.payoutCurrency || currency);
       setBenBank(b.bankName);
+      setBenBranch(b.bankBranchName || "");
+      setBenBankAddr(b.bankAddress || "");
       setBenHolder(b.accountHolder);
       setBenAccNo(b.accountNumber);
       setBenIban(b.iban);
       setBenSwift(b.swiftCode);
+      setBenRouting(b.routingCode || "");
+      setBenNationalId(b.nationalId || "");
+      setBenEmail(b.email || "");
       setBenPhone(b.phone);
+      setBenNotes(b.notes || "");
       setBenDefault(b.isDefault);
     } else {
       const empId = employees[0]?.id || "";
@@ -509,12 +534,20 @@ export function HrPayrollWorkspace({
       setBenName("");
       setBenNameAr("");
       setBenRel("Self");
+      setBenCountry("SA");
+      setBenCurrency(currency || "SAR");
       setBenBank("");
+      setBenBranch("");
+      setBenBankAddr("");
       setBenHolder("");
       setBenAccNo("");
       setBenIban("");
       setBenSwift("");
+      setBenRouting("");
+      setBenNationalId("");
+      setBenEmail("");
       setBenPhone("");
+      setBenNotes("");
       setBenDefault(true);
     }
     setShowBenModal(true);
@@ -525,11 +558,17 @@ export function HrPayrollWorkspace({
     if (!emp) return;
     setBenName(emp.fullName);
     setBenNameAr(emp.fullNameAr || "");
+    setBenCountry(emp.bankCountry || "SA");
+    setBenCurrency(emp.currency || currency || "SAR");
     setBenHolder(emp.bankAccountHolder || emp.fullName);
     setBenBank(emp.bankName || "");
+    setBenBranch(emp.bankBranchName || "");
     setBenAccNo(emp.bankAccountNumber || "");
     setBenIban(emp.bankIban || "");
     setBenSwift(emp.bankSwiftCode || "");
+    setBenRouting(emp.routingCode || "");
+    setBenNationalId(emp.nationalId || "");
+    setBenEmail(emp.email || "");
     setBenPhone(emp.mobile || emp.phone || "");
   };
 
@@ -548,12 +587,20 @@ export function HrPayrollWorkspace({
           name: benName,
           nameAr: benNameAr,
           relationship: benRel,
+          bankCountry: benCountry,
+          payoutCurrency: benCurrency,
           bankName: benBank,
+          bankBranchName: benBranch,
+          bankAddress: benBankAddr,
           accountHolder: benHolder || benName,
           accountNumber: benAccNo,
           iban: benIban,
           swiftCode: benSwift,
+          routingCode: benRouting,
+          nationalId: benNationalId,
+          email: benEmail,
           phone: benPhone,
+          notes: benNotes,
           isDefault: benDefault,
         }),
       });
@@ -568,6 +615,118 @@ export function HrPayrollWorkspace({
     } finally {
       setSaving(false);
     }
+  };
+
+  const downloadCsv = (filename: string, headers: string[], rows: Array<Array<string | number>>) => {
+    const esc = (v: unknown) => {
+      const s = String(v ?? "");
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const csv = [
+      headers.map(esc).join(","),
+      ...rows.map((r) => r.map(esc).join(",")),
+    ].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const exportPayRunBankBatch = (pr: PayRunRecord) => {
+    const headers = [
+      "Pay Run #",
+      "Pay Date",
+      "Employee Code",
+      "Employee Name",
+      "Beneficiary Name",
+      "Account Holder",
+      "Bank Country",
+      "Currency",
+      "Bank Name",
+      "Branch Name",
+      "Account Number",
+      "IBAN",
+      "SWIFT / BIC",
+      "IFSC / Routing / Sort Code",
+      "National ID",
+      "Net Payable",
+    ];
+    const rows = pr.items.map((it) => {
+      const emp = empMap.get(it.employeeId);
+      const ben =
+        state.beneficiaries.find(
+          (b) => b.employeeId === it.employeeId && b.isDefault && b.isActive
+        ) ||
+        state.beneficiaries.find((b) => b.employeeId === it.employeeId && b.isActive);
+      const remaining = Math.max(0, it.netPay - it.paidAmount);
+      return [
+        pr.runNumber,
+        pr.payDate,
+        it.employeeCode,
+        it.fullName,
+        ben?.name || it.fullName,
+        ben?.accountHolder || emp?.bankAccountHolder || it.fullName,
+        ben?.bankCountry || emp?.bankCountry || "SA",
+        ben?.payoutCurrency || emp?.currency || currency,
+        ben?.bankName || emp?.bankName || "",
+        ben?.bankBranchName || emp?.bankBranchName || "",
+        ben?.accountNumber || emp?.bankAccountNumber || "",
+        ben?.iban || emp?.bankIban || "",
+        ben?.swiftCode || emp?.bankSwiftCode || "",
+        ben?.routingCode || emp?.routingCode || "",
+        ben?.nationalId || emp?.nationalId || "",
+        (remaining > 0 ? remaining : it.netPay).toFixed(2),
+      ];
+    });
+    downloadCsv(`bank-batch-${pr.runNumber}.csv`, headers, rows);
+  };
+
+  const exportBeneficiariesCsv = () => {
+    const headers = [
+      "Employee Code",
+      "Employee Name",
+      "Beneficiary Name",
+      "Relationship",
+      "Country",
+      "Currency",
+      "Bank Name",
+      "Branch Name",
+      "Account Holder",
+      "Account Number",
+      "IBAN",
+      "SWIFT / BIC",
+      "IFSC / Routing / Sort Code",
+      "National ID",
+      "Email",
+      "Phone",
+      "Default",
+    ];
+    const rows = state.beneficiaries.map((b) => {
+      const emp = empMap.get(b.employeeId);
+      return [
+        emp?.employeeCode || "",
+        emp?.fullName || "",
+        b.name,
+        b.relationship,
+        b.bankCountry,
+        b.payoutCurrency,
+        b.bankName,
+        b.bankBranchName,
+        b.accountHolder,
+        b.accountNumber,
+        b.iban,
+        b.swiftCode,
+        b.routingCode,
+        b.nationalId,
+        b.email,
+        b.phone,
+        b.isDefault ? "YES" : "NO",
+      ];
+    });
+    downloadCsv("beneficiaries-bank-list.csv", headers, rows);
   };
 
   const deleteResource = async (
@@ -647,14 +806,26 @@ export function HrPayrollWorkspace({
             </button>
           )}
           {activeSection === "beneficiaries" && (
-            <button
-              type="button"
-              onClick={() => openBenModal()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
-            >
-              <Plus className="h-4 w-4" />
-              <span>{isAr ? "إضافة مستفيد" : "Add Beneficiary"}</span>
-            </button>
+            <>
+              {state.beneficiaries.length > 0 && (
+                <button
+                  type="button"
+                  onClick={exportBeneficiariesCsv}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <Download className="h-4 w-4" />
+                  <span>{isAr ? "تصدير القائمة البنكية" : "Export Bank CSV"}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => openBenModal()}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+              >
+                <Plus className="h-4 w-4" />
+                <span>{isAr ? "إضافة مستفيد" : "Add Beneficiary"}</span>
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -954,6 +1125,15 @@ export function HrPayrollWorkspace({
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               type="button"
+                              onClick={() => exportPayRunBankBatch(pr)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                              title={isAr ? "ملف التحويل البنكي CSV" : "Export Bank Transfer Batch CSV"}
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                              <span>{isAr ? "ملف البنك" : "Bank Batch"}</span>
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => setViewPayRun(pr)}
                               className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                             >
@@ -1198,9 +1378,27 @@ export function HrPayrollWorkspace({
                           </td>
                           <td className="px-4 py-3 text-xs text-slate-600">{b.relationship}</td>
                           <td className="px-4 py-3 text-xs">
-                            <div className="font-medium text-slate-800">{b.bankName || "—"}</div>
+                            <div className="font-medium text-slate-800">
+                              {b.bankName || "—"}
+                              {b.bankBranchName ? ` · ${b.bankBranchName}` : ""}
+                            </div>
                             <div className="font-mono text-[11px] text-slate-500">
                               {b.iban || b.accountNumber || "—"}
+                            </div>
+                            <div className="mt-0.5 flex flex-wrap gap-1.5 text-[10px] text-slate-500">
+                              <span className="rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-700">
+                                {b.bankCountry} · {b.payoutCurrency}
+                              </span>
+                              {b.routingCode && (
+                                <span className="rounded bg-blue-50 px-1.5 py-0.5 font-mono font-semibold text-blue-700">
+                                  {b.routingCode}
+                                </span>
+                              )}
+                              {b.swiftCode && (
+                                <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono">
+                                  SWIFT: {b.swiftCode}
+                                </span>
+                              )}
                             </div>
                           </td>
                           <td className="px-4 py-3 text-center">
@@ -2068,18 +2266,25 @@ export function HrPayrollWorkspace({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
           <form
             onSubmit={saveBeneficiary}
-            className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-5 shadow-2xl space-y-3"
+            className="flex max-h-[92vh] w-full max-w-2xl flex-col rounded-xl border border-slate-200 bg-white shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-base font-bold text-slate-900">
-                {editingBenId
-                  ? isAr
-                    ? "تعديل مستفيد"
-                    : "Edit Beneficiary"
-                  : isAr
-                    ? "إضافة مستفيد"
-                    : "Add Beneficiary"}
-              </h3>
+            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  {editingBenId
+                    ? isAr
+                      ? "تعديل مستفيد"
+                      : "Edit Beneficiary"
+                    : isAr
+                      ? "إضافة مستفيد"
+                      : "Add Beneficiary"}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {isAr
+                    ? "بيانات الحساب البنكي الدولي والمحلي (IBAN / IFSC / SWIFT / الفرع) الجاهزة للتحويل البنكي."
+                    : "Domestic & international banking details (Branch, IBAN, IFSC / Routing, SWIFT) ready for bank batch transfers."}
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setShowBenModal(false)}
@@ -2088,101 +2293,240 @@ export function HrPayrollWorkspace({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="flex items-end gap-2">
-              <div className="flex-1">
-                <label className="mb-1 block text-xs font-medium text-slate-700">Employee *</label>
-                <select
-                  required
-                  value={benEmpId}
-                  onChange={(e) => setBenEmpId(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+
+            <div className="flex-1 space-y-4 overflow-y-auto p-5">
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="min-w-[220px] flex-1">
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Employee *</label>
+                  <select
+                    required
+                    value={benEmpId}
+                    onChange={(e) => setBenEmpId(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                  >
+                    {employees.map((e) => (
+                      <option key={e.id} value={e.id}>
+                        {e.employeeCode} — {e.fullName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  onClick={copyBankFromEmployee}
+                  className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100"
                 >
-                  {employees.map((e) => (
-                    <option key={e.id} value={e.id}>
-                      {e.employeeCode} — {e.fullName}
-                    </option>
-                  ))}
-                </select>
+                  Copy Staff Bank
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={copyBankFromEmployee}
-                className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100"
-              >
-                Copy Staff Bank
-              </button>
+
+              {/* Identity */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Beneficiary Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={benName}
+                    onChange={(e) => setBenName(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Name (Arabic)</label>
+                  <input
+                    type="text"
+                    dir="rtl"
+                    value={benNameAr}
+                    onChange={(e) => setBenNameAr(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Relationship</label>
+                  <select
+                    value={benRel}
+                    onChange={(e) => setBenRel(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="Self">Self (Employee)</option>
+                    <option value="Spouse / Family">Spouse / Family</option>
+                    <option value="Remittance">Remittance Recipient</option>
+                    <option value="EOSB">End of Service (EOSB)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">National ID / Iqama / Passport</label>
+                  <input
+                    type="text"
+                    value={benNationalId}
+                    onChange={(e) => setBenNationalId(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Email (Payment Advice)</label>
+                  <input
+                    type="email"
+                    value={benEmail}
+                    onChange={(e) => setBenEmail(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Phone</label>
+                  <input
+                    type="text"
+                    value={benPhone}
+                    onChange={(e) => setBenPhone(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+
+              {/* Banking Details */}
+              <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Bank &amp; Routing Details
+                </p>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">Bank Country</label>
+                    <select
+                      value={benCountry}
+                      onChange={(e) => {
+                        const code = e.target.value;
+                        setBenCountry(code);
+                        const meta = getRoutingCodeMeta(code);
+                        setBenCurrency(meta.defaultCurrency);
+                      }}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                    >
+                      {BANK_COUNTRIES.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {isAr ? c.labelAr : c.labelEn}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">Payout Currency</label>
+                    <input
+                      type="text"
+                      value={benCurrency}
+                      onChange={(e) => setBenCurrency(e.target.value.toUpperCase())}
+                      placeholder="SAR / INR / USD"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">Account Holder Name</label>
+                    <input
+                      type="text"
+                      value={benHolder}
+                      onChange={(e) => setBenHolder(e.target.value)}
+                      placeholder="Exact name on bank account"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">Bank Name</label>
+                    <input
+                      type="text"
+                      value={benBank}
+                      onChange={(e) => setBenBank(e.target.value)}
+                      placeholder="e.g. Al Rajhi / HDFC Bank"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">Branch Name / City</label>
+                    <input
+                      type="text"
+                      value={benBranch}
+                      onChange={(e) => setBenBranch(e.target.value)}
+                      placeholder="e.g. Riyadh Main / Mumbai"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">Account Number</label>
+                    <input
+                      type="text"
+                      value={benAccNo}
+                      onChange={(e) => setBenAccNo(e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">IBAN</label>
+                    <input
+                      type="text"
+                      value={benIban}
+                      onChange={(e) => setBenIban(e.target.value)}
+                      placeholder="SA... / AE... (if applicable)"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">SWIFT / BIC Code</label>
+                    <input
+                      type="text"
+                      value={benSwift}
+                      onChange={(e) => setBenSwift(e.target.value.toUpperCase())}
+                      placeholder="e.g. RJHISARI"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">
+                      {isAr
+                        ? getRoutingCodeMeta(benCountry).routingLabelAr
+                        : getRoutingCodeMeta(benCountry).routingLabelEn}
+                    </label>
+                    <input
+                      type="text"
+                      value={benRouting}
+                      onChange={(e) => setBenRouting(e.target.value.toUpperCase())}
+                      placeholder={getRoutingCodeMeta(benCountry).routingPlaceholder}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">Bank Address (Optional)</label>
+                    <input
+                      type="text"
+                      value={benBankAddr}
+                      onChange={(e) => setBenBankAddr(e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">Notes</label>
+                    <input
+                      type="text"
+                      value={benNotes}
+                      onChange={(e) => setBenNotes(e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={benDefault}
+                  onChange={(e) => setBenDefault(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-emerald-600"
+                />
+                <span>Default payout beneficiary for this employee</span>
+              </label>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">Beneficiary Name *</label>
-                <input
-                  type="text"
-                  required
-                  value={benName}
-                  onChange={(e) => setBenName(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">Relationship</label>
-                <select
-                  value={benRel}
-                  onChange={(e) => setBenRel(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                >
-                  <option value="Self">Self (Employee)</option>
-                  <option value="Spouse / Family">Spouse / Family</option>
-                  <option value="Remittance">Remittance Recipient</option>
-                  <option value="EOSB">End of Service (EOSB)</option>
-                </select>
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">Bank Name</label>
-                <input
-                  type="text"
-                  value={benBank}
-                  onChange={(e) => setBenBank(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">Account Number</label>
-                <input
-                  type="text"
-                  value={benAccNo}
-                  onChange={(e) => setBenAccNo(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">IBAN</label>
-                <input
-                  type="text"
-                  value={benIban}
-                  onChange={(e) => setBenIban(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">Phone</label>
-                <input
-                  type="text"
-                  value={benPhone}
-                  onChange={(e) => setBenPhone(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-            </div>
-            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
-              <input
-                type="checkbox"
-                checked={benDefault}
-                onChange={(e) => setBenDefault(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 text-emerald-600"
-              />
-              <span>Default payout beneficiary for this employee</span>
-            </label>
-            <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+
+            <div className="flex justify-end gap-2 border-t border-slate-100 px-5 py-3.5">
               <button
                 type="button"
                 onClick={() => setShowBenModal(false)}

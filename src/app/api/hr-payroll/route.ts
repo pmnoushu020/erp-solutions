@@ -56,6 +56,8 @@ export async function GET() {
           status: true,
           salary: true,
           currency: true,
+          nationalId: true,
+          email: true,
           bankName: true,
           bankAccountHolder: true,
           bankAccountNumber: true,
@@ -108,6 +110,9 @@ export async function GET() {
       employees: employees.map((e) => ({
         ...e,
         salary: Number(e.salary),
+        bankCountry: state.staffBankExtras[e.id]?.bankCountry ?? "SA",
+        bankBranchName: state.staffBankExtras[e.id]?.bankBranchName ?? "",
+        routingCode: state.staffBankExtras[e.id]?.routingCode ?? "",
       })),
       treasuries: treasuries.map((t) => ({
         ...t,
@@ -534,11 +539,18 @@ export async function POST(request: NextRequest) {
         name,
         nameAr: cleanOptionalString(body.nameAr) || "",
         relationship: cleanOptionalString(body.relationship) || "Self",
+        bankCountry: cleanOptionalString(body.bankCountry) || "SA",
+        payoutCurrency: cleanOptionalString(body.payoutCurrency) || currency,
         bankName: cleanOptionalString(body.bankName) || "",
+        bankBranchName: cleanOptionalString(body.bankBranchName) || "",
+        bankAddress: cleanOptionalString(body.bankAddress) || "",
         accountHolder: cleanOptionalString(body.accountHolder) || name,
         accountNumber: cleanOptionalString(body.accountNumber) || "",
         iban: cleanOptionalString(body.iban) || "",
         swiftCode: cleanOptionalString(body.swiftCode) || "",
+        routingCode: cleanOptionalString(body.routingCode) || "",
+        nationalId: cleanOptionalString(body.nationalId) || "",
+        email: cleanOptionalString(body.email) || "",
         phone: cleanOptionalString(body.phone) || "",
         notes: cleanOptionalString(body.notes) || "",
         isDefault,
@@ -737,8 +749,24 @@ export async function PATCH(request: NextRequest) {
               body.nameAr !== undefined ? String(body.nameAr).trim() : b.nameAr,
             relationship:
               cleanOptionalString(body.relationship) ?? b.relationship,
+            bankCountry:
+              body.bankCountry !== undefined
+                ? String(body.bankCountry).trim() || "SA"
+                : b.bankCountry,
+            payoutCurrency:
+              body.payoutCurrency !== undefined
+                ? String(body.payoutCurrency).trim() || "SAR"
+                : b.payoutCurrency,
             bankName:
               body.bankName !== undefined ? String(body.bankName).trim() : b.bankName,
+            bankBranchName:
+              body.bankBranchName !== undefined
+                ? String(body.bankBranchName).trim()
+                : b.bankBranchName,
+            bankAddress:
+              body.bankAddress !== undefined
+                ? String(body.bankAddress).trim()
+                : b.bankAddress,
             accountHolder:
               body.accountHolder !== undefined
                 ? String(body.accountHolder).trim()
@@ -750,6 +778,15 @@ export async function PATCH(request: NextRequest) {
             iban: body.iban !== undefined ? String(body.iban).trim() : b.iban,
             swiftCode:
               body.swiftCode !== undefined ? String(body.swiftCode).trim() : b.swiftCode,
+            routingCode:
+              body.routingCode !== undefined
+                ? String(body.routingCode).trim()
+                : b.routingCode,
+            nationalId:
+              body.nationalId !== undefined
+                ? String(body.nationalId).trim()
+                : b.nationalId,
+            email: body.email !== undefined ? String(body.email).trim() : b.email,
             phone: body.phone !== undefined ? String(body.phone).trim() : b.phone,
             notes: body.notes !== undefined ? String(body.notes).trim() : b.notes,
             isDefault,
