@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
 import { requireAuthorizedUser } from "@/lib/auth";
-import { logActivity } from "@/lib/employees";
+import { logActivity, readEmployeeSettings } from "@/lib/employees";
 import { ensureStarterChartOfAccounts } from "@/lib/accounting";
 import {
   computePayProfileTotals,
@@ -86,6 +86,7 @@ export async function GET() {
     ]);
 
     const state = readHrPayrollState(workspace.employeeSettings);
+    const empSettings = readEmployeeSettings(workspace.employeeSettings);
 
     // Ensure every employee has a normalized pay profile (defaulting basicSalary from Employee.salary)
     const normalizedProfiles = { ...state.payProfiles };
@@ -113,6 +114,7 @@ export async function GET() {
         currentBalance: Number(t.currentBalance),
       })),
       costCenters,
+      departmentCodes: empSettings.departmentCodes,
       currency: workspace.defaultCurrency || "SAR",
       workspaceName: workspace.name,
       workspaceNameAr: workspace.nameAr,
@@ -135,6 +137,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const resource = String(body.resource || "");
     const state = readHrPayrollState(workspace.employeeSettings);
+    const empSettings = readEmployeeSettings(workspace.employeeSettings);
     const currency = workspace.defaultCurrency || "SAR";
 
     if (resource === "pay-profile") {
@@ -587,6 +590,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     const state = readHrPayrollState(workspace.employeeSettings);
+    const empSettings = readEmployeeSettings(workspace.employeeSettings);
 
     if (resource === "pay-run") {
       const target = state.payRuns.find((p) => p.id === id);
@@ -801,6 +805,7 @@ export async function DELETE(request: NextRequest) {
     }
 
     const state = readHrPayrollState(workspace.employeeSettings);
+    const empSettings = readEmployeeSettings(workspace.employeeSettings);
     let nextState = state;
 
     if (resource === "pay-run") {

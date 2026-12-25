@@ -21,6 +21,7 @@ import {
   Search,
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
+import { formatDepartmentWithCode } from "@/lib/employees";
 import {
   computePayProfileTotals,
   type BeneficiaryRecord,
@@ -111,6 +112,7 @@ export function HrPayrollWorkspace({
   const [employees, setEmployees] = useState<EmployeeSummary[]>([]);
   const [treasuries, setTreasuries] = useState<TreasuryOption[]>([]);
   const [costCenters, setCostCenters] = useState<CostCenterOption[]>([]);
+  const [departmentCodes, setDepartmentCodes] = useState<Record<string, string>>({});
   const [currency, setCurrency] = useState("SAR");
   const [orgName, setOrgName] = useState("ERP Solutions");
   const [loading, setLoading] = useState(true);
@@ -189,6 +191,9 @@ export function HrPayrollWorkspace({
       setEmployees(Array.isArray(data.employees) ? data.employees : []);
       setTreasuries(Array.isArray(data.treasuries) ? data.treasuries : []);
       setCostCenters(Array.isArray(data.costCenters) ? data.costCenters : []);
+      if (data.departmentCodes && typeof data.departmentCodes === "object") {
+        setDepartmentCodes(data.departmentCodes);
+      }
       if (data.currency) setCurrency(data.currency);
       if (data.workspaceName) setOrgName(data.workspaceName);
     } catch {
@@ -818,7 +823,7 @@ export function HrPayrollWorkspace({
                             <td className="px-4 py-3 text-xs text-slate-700">
                               <div>{emp.jobTitle || "—"}</div>
                               <div className="text-[11px] text-slate-500">
-                                {emp.department || emp.branch || "—"}
+                                {formatDepartmentWithCode(emp.department, departmentCodes) || emp.branch || "—"}
                               </div>
                             </td>
                             <td className="px-4 py-3 text-end font-mono text-xs">

@@ -91,6 +91,7 @@ export interface EmployeeSettingsConfig {
   allowSystemAccessByDefault: boolean;
   requireEmail: boolean;
   departments: string[];
+  departmentCodes: Record<string, string>;
   jobTitles: string[];
   workingDays: string[];
   shiftStart: string;
@@ -114,6 +115,7 @@ export const DEFAULT_EMPLOYEE_SETTINGS: EmployeeSettingsConfig = {
     "Purchasing",
     "HR & Administration",
   ],
+  departmentCodes: {},
   jobTitles: [
     "General Manager",
     "Chief Accountant",
@@ -170,6 +172,16 @@ export function readEmployeeSettings(raw: unknown): EmployeeSettingsConfig {
     departments: Array.isArray(obj.departments)
       ? obj.departments.filter((d): d is string => typeof d === "string" && d.trim() !== "")
       : [...DEFAULT_EMPLOYEE_SETTINGS.departments],
+    departmentCodes:
+      obj.departmentCodes &&
+      typeof obj.departmentCodes === "object" &&
+      !Array.isArray(obj.departmentCodes)
+        ? Object.fromEntries(
+            Object.entries(obj.departmentCodes as Record<string, unknown>)
+              .filter(([, v]) => typeof v === "string" && v.trim() !== "")
+              .map(([k, v]) => [k, String(v).trim()])
+          )
+        : {},
     jobTitles: Array.isArray(obj.jobTitles)
       ? obj.jobTitles.filter((d): d is string => typeof d === "string" && d.trim() !== "")
       : [...DEFAULT_EMPLOYEE_SETTINGS.jobTitles],
@@ -185,6 +197,16 @@ export function readEmployeeSettings(raw: unknown): EmployeeSettingsConfig {
         ? obj.shiftEnd
         : DEFAULT_EMPLOYEE_SETTINGS.shiftEnd,
   };
+}
+
+export function formatDepartmentWithCode(
+  department: string | null | undefined,
+  departmentCodes?: Record<string, string> | null
+): string {
+  const name = typeof department === "string" ? department.trim() : "";
+  if (!name) return "";
+  const code = departmentCodes?.[name]?.trim();
+  return code ? `${code} — ${name}` : name;
 }
 
 export async function ensureDefaultRoles(workspaceId: string) {

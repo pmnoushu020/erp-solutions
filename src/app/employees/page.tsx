@@ -27,6 +27,7 @@ import {
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
+import { formatDepartmentWithCode } from "@/lib/employees";
 
 interface RoleItem {
   id: string;
@@ -92,11 +93,19 @@ interface EmployeeRecord {
 
 interface EmployeeSettingsMeta {
   departments: string[];
+  departmentCodes?: Record<string, string>;
   jobTitles: string[];
   defaultEmploymentType: string;
   defaultCurrency: string;
   defaultRoleId: string;
   allowSystemAccessByDefault: boolean;
+}
+
+interface BranchOption {
+  id: string;
+  branchCode: string;
+  branchName: string;
+  city: string | null;
 }
 
 interface EmployeeProfileDetail {
@@ -136,8 +145,10 @@ export default function ManageEmployeesPage() {
   const [roles, setRoles] = useState<RoleItem[]>([]);
   const [treasuries, setTreasuries] = useState<TreasuryOption[]>([]);
   const [warehouses, setWarehouses] = useState<WarehouseOption[]>([]);
+  const [branches, setBranches] = useState<BranchOption[]>([]);
   const [settingsMeta, setSettingsMeta] = useState<EmployeeSettingsMeta>({
     departments: [],
+    departmentCodes: {},
     jobTitles: [],
     defaultEmploymentType: "FULL_TIME",
     defaultCurrency,
@@ -196,6 +207,14 @@ export default function ManageEmployeesPage() {
   const [language, setLanguage] = useState("en");
   const [notes, setNotes] = useState("");
 
+  // Quick-add Department / Job Title inside Add/Edit Employee modal
+  const [showQuickDept, setShowQuickDept] = useState(false);
+  const [quickDeptName, setQuickDeptName] = useState("");
+  const [quickDeptCode, setQuickDeptCode] = useState("");
+  const [showQuickTitle, setShowQuickTitle] = useState(false);
+  const [quickJobTitle, setQuickJobTitle] = useState("");
+  const [savingOption, setSavingOption] = useState(false);
+
   const loadEmployees = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -210,6 +229,7 @@ export default function ManageEmployeesPage() {
       setRoles(Array.isArray(data.roles) ? data.roles : []);
       setTreasuries(Array.isArray(data.treasuries) ? data.treasuries : []);
       setWarehouses(Array.isArray(data.warehouses) ? data.warehouses : []);
+      setBranches(Array.isArray(data.branches) ? data.branches : []);
       if (data.settings) setSettingsMeta(data.settings);
       if (data.nextCode) setNextCode(data.nextCode);
     } catch {
@@ -230,6 +250,67 @@ export default function ManageEmployeesPage() {
     }
     return Array.from(set);
   }, [settingsMeta.departments, employees]);
+
+  const jobTitlesList = useMemo(() => {
+    const set = new Set(settingsMeta.jobTitles || []);
+    for (const e of employees) {
+      if (e.jobTitle) set.add(e.jobTitle);
+    }
+    return Array.from(set);
+  }, [settingsMeta.jobTitles, employees]);
+
+  const saveEmployeeSettingsMeta = async (nextMeta: EmployeeSettingsMeta) => {
+    setSavingOption(true);
+    try {
+      const res = await fetch("/api/employees/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(nextMeta),
+      });
+      if (res.ok) {
+        const d = await res.json();
+        if (d.settings) setSettingsMeta(d.settings);
+      }
+    } finally {
+      setSavingOption(false);
+    }
+  };
+
+  const handleQuickAddDepartment = async () => {
+    const name = quickDeptName.trim();
+    const code = quickDeptCode.trim();
+    if (!name) return;
+    const nextDepts = settingsMeta.departments.includes(name)
+      ? settingsMeta.departments
+      : [...settingsMeta.departments, name];
+    const nextCodes = { ...(settingsMeta.departmentCodes || {}) };
+    if (code) nextCodes[name] = code;
+    const updated = {
+      ...settingsMeta,
+      departments: nextDepts,
+      departmentCodes: nextCodes,
+    };
+    setSettingsMeta(updated);
+    setDepartment(name);
+    setQuickDeptName("");
+    setQuickDeptCode("");
+    setShowQuickDept(false);
+    await saveEmployeeSettingsMeta(updated);
+  };
+
+  const handleQuickAddJobTitle = async () => {
+    const title = quickJobTitle.trim();
+    if (!title) return;
+    const nextTitles = settingsMeta.jobTitles.includes(title)
+      ? settingsMeta.jobTitles
+      : [...settingsMeta.jobTitles, title];
+    const updated = { ...settingsMeta, jobTitles: nextTitles };
+    setSettingsMeta(updated);
+    setJobTitle(title);
+    setQuickJobTitle("");
+    setShowQuickTitle(false);
+    await saveEmployeeSettingsMeta(updated);
+  };
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -305,6 +386,8 @@ export default function ManageEmployeesPage() {
     setUsername("");
     setLanguage(locale);
     setNotes("");
+    setShowQuickDept(false);
+    setShowQuickTitle(false);
     setError(null);
     setShowFormModal(true);
   };
@@ -342,6 +425,8 @@ export default function ManageEmployeesPage() {
     setUsername(emp.username ?? "");
     setLanguage(emp.language || "en");
     setNotes(emp.notes ?? "");
+    setShowQuickDept(false);
+    setShowQuickTitle(false);
     setError(null);
     setShowFormModal(true);
   };
@@ -477,6 +562,7 @@ export default function ManageEmployeesPage() {
       "Full Name",
       "ID Number",
       "Address",
+      "Department Code",
       "Department",
       "Job Title",
       "Role",
@@ -499,6 +585,7 @@ export default function ManageEmployeesPage() {
       e.fullName,
       e.nationalId ?? "",
       e.address ?? "",
+      e.department ? (settingsMeta.departmentCodes?.[e.department] ?? "") : "",
       e.department ?? "",
       e.jobTitle ?? "",
       e.role?.name ?? "",
@@ -633,7 +720,7 @@ export default function ManageEmployeesPage() {
           <option value="ALL">{isAr ? "كل الأقسام" : "All Departments"}</option>
           {departmentsList.map((d) => (
             <option key={d} value={d}>
-              {d}
+              {formatDepartmentWithCode(d, settingsMeta.departmentCodes)}
             </option>
           ))}
         </select>
@@ -740,7 +827,9 @@ export default function ManageEmployeesPage() {
                         </div>
                       </td>
                       <td className="px-3.5 py-3 text-xs">
-                        <p className="font-medium text-slate-800">{emp.department || "—"}</p>
+                        <p className="font-medium text-slate-800">
+                          {formatDepartmentWithCode(emp.department, settingsMeta.departmentCodes) || "—"}
+                        </p>
                         <p className="text-slate-500">{emp.jobTitle || "—"}</p>
                       </td>
                       <td className="px-3.5 py-3 text-xs">
@@ -1021,43 +1110,116 @@ export default function ManageEmployeesPage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {isAr ? "القسم" : "Department"}
-                </label>
-                <input
-                  type="text"
-                  list="emp-departments-list"
-                  value={department}
-                  onChange={(e) => setDepartment(e.target.value)}
-                  className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
-                />
-                <datalist id="emp-departments-list">
-                  {settingsMeta.departments.map((d) => (
-                    <option key={d} value={d} />
-                  ))}
-                </datalist>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    {isAr ? "القسم" : "Department"}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowQuickDept((v) => !v)}
+                    className="text-[11px] font-semibold text-[#2b58c8] hover:underline"
+                  >
+                    {showQuickDept ? (isAr ? "إلغاء" : "Cancel") : isAr ? "+ قسم جديد" : "+ Add New"}
+                  </button>
+                </div>
+                {showQuickDept ? (
+                  <div className="flex gap-1.5">
+                    <input
+                      type="text"
+                      value={quickDeptCode}
+                      onChange={(e) => setQuickDeptCode(e.target.value)}
+                      placeholder={isAr ? "رمز اختياري" : "Code (opt.)"}
+                      className="w-24 rounded-xs border border-slate-300 px-2 py-2 font-mono text-xs"
+                    />
+                    <input
+                      type="text"
+                      value={quickDeptName}
+                      onChange={(e) => setQuickDeptName(e.target.value)}
+                      placeholder={isAr ? "اسم القسم" : "Department name"}
+                      className="min-w-0 flex-1 rounded-xs border border-slate-300 px-2.5 py-2 text-xs"
+                    />
+                    <button
+                      type="button"
+                      disabled={savingOption || !quickDeptName.trim()}
+                      onClick={() => void handleQuickAddDepartment()}
+                      className="rounded-xs bg-[#2b58c8] px-2.5 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                    >
+                      {isAr ? "حفظ" : "Add"}
+                    </button>
+                  </div>
+                ) : (
+                  <select
+                    value={department}
+                    onChange={(e) => setDepartment(e.target.value)}
+                    className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
+                  >
+                    <option value="">{isAr ? "— اختر القسم —" : "— Select Department —"}</option>
+                    {departmentsList.map((d) => (
+                      <option key={d} value={d}>
+                        {formatDepartmentWithCode(d, settingsMeta.departmentCodes)}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {isAr ? "المسمى الوظيفي" : "Job Title"}
-                </label>
-                <input
-                  type="text"
-                  list="emp-titles-list"
-                  value={jobTitle}
-                  onChange={(e) => setJobTitle(e.target.value)}
-                  className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
-                />
-                <datalist id="emp-titles-list">
-                  {settingsMeta.jobTitles.map((jt) => (
-                    <option key={jt} value={jt} />
-                  ))}
-                </datalist>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    {isAr ? "المسمى الوظيفي" : "Job Title"}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowQuickTitle((v) => !v)}
+                    className="text-[11px] font-semibold text-[#2b58c8] hover:underline"
+                  >
+                    {showQuickTitle ? (isAr ? "إلغاء" : "Cancel") : isAr ? "+ مسمى جديد" : "+ Add New"}
+                  </button>
+                </div>
+                {showQuickTitle ? (
+                  <div className="flex gap-1.5">
+                    <input
+                      type="text"
+                      value={quickJobTitle}
+                      onChange={(e) => setQuickJobTitle(e.target.value)}
+                      placeholder={isAr ? "المسمى الوظيفي" : "Job title name"}
+                      className="min-w-0 flex-1 rounded-xs border border-slate-300 px-2.5 py-2 text-xs"
+                    />
+                    <button
+                      type="button"
+                      disabled={savingOption || !quickJobTitle.trim()}
+                      onClick={() => void handleQuickAddJobTitle()}
+                      className="rounded-xs bg-[#2b58c8] px-2.5 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                    >
+                      {isAr ? "حفظ" : "Add"}
+                    </button>
+                  </div>
+                ) : (
+                  <select
+                    value={jobTitle}
+                    onChange={(e) => setJobTitle(e.target.value)}
+                    className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
+                  >
+                    <option value="">{isAr ? "— اختر المسمى —" : "— Select Job Title —"}</option>
+                    {jobTitlesList.map((jt) => (
+                      <option key={jt} value={jt}>
+                        {jt}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {isAr ? "الدور الوظيفي" : "Employee Role"}
-                </label>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    {isAr ? "الدور الوظيفي" : "Employee Role"}
+                  </label>
+                  <Link
+                    href="/employees/roles"
+                    className="text-[11px] font-semibold text-[#2b58c8] hover:underline"
+                  >
+                    {isAr ? "إدارة الأدوار" : "Manage Roles"}
+                  </Link>
+                </div>
                 <select
                   value={roleId}
                   onChange={(e) => setRoleId(e.target.value)}
@@ -1181,12 +1343,32 @@ export default function ManageEmployeesPage() {
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   {isAr ? "الفرع" : "Branch"}
                 </label>
-                <input
-                  type="text"
-                  value={branch}
-                  onChange={(e) => setBranch(e.target.value)}
-                  className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
-                />
+                {branches.length > 0 ? (
+                  <select
+                    value={branch}
+                    onChange={(e) => setBranch(e.target.value)}
+                    className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
+                  >
+                    <option value="">{isAr ? "— غير محدد —" : "— Select Branch —"}</option>
+                    {branches.map((b) => (
+                      <option key={b.id} value={b.branchName}>
+                        {b.branchCode} — {b.branchName}
+                        {b.city ? ` (${b.city})` : ""}
+                      </option>
+                    ))}
+                    {branch &&
+                      !branches.some((b) => b.branchName === branch) && (
+                        <option value={branch}>{branch}</option>
+                      )}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    value={branch}
+                    onChange={(e) => setBranch(e.target.value)}
+                    className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
+                  />
+                )}
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
@@ -1341,7 +1523,10 @@ export default function ManageEmployeesPage() {
                   </h3>
                   <p className="text-xs text-slate-500">
                     {profileDetail.employee.jobTitle || "—"} ·{" "}
-                    {profileDetail.employee.department || "—"}
+                    {formatDepartmentWithCode(
+                      profileDetail.employee.department,
+                      settingsMeta.departmentCodes
+                    ) || "—"}
                   </p>
                   {profileDetail.employee.nationalId && (
                     <p className="mt-0.5 font-mono text-[11px] text-slate-500">

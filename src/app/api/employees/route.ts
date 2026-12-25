@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
     const roleId = cleanOptionalString(searchParams.get("roleId"));
     const department = cleanOptionalString(searchParams.get("department"));
 
-    const [roles, employees, treasuries, warehouses] = await Promise.all([
+    const [roles, employees, treasuries, warehouses, branches] = await Promise.all([
       ensureDefaultRoles(workspace.id),
       prisma.employee.findMany({
         where: {
@@ -55,7 +55,14 @@ export async function GET(request: NextRequest) {
         orderBy: [{ isPrimary: "desc" }, { name: "asc" }],
         select: { id: true, code: true, name: true, nameAr: true },
       }),
+      prisma.zatcaBranch.findMany({
+        where: { workspaceId: workspace.id, isActive: true },
+        orderBy: [{ createdAt: "asc" }],
+        select: { id: true, branchCode: true, branchName: true, city: true },
+      }),
     ]);
+
+    const settings = readEmployeeSettings(workspace.employeeSettings);
 
     const filtered = search
       ? employees.filter((e) =>
@@ -70,6 +77,7 @@ export async function GET(request: NextRequest) {
             e.mobile ?? "",
             e.jobTitle ?? "",
             e.department ?? "",
+            e.department ? settings.departmentCodes?.[e.department] ?? "" : "",
             e.bankName ?? "",
             e.bankAccountNumber ?? "",
             e.bankIban ?? "",
@@ -81,7 +89,6 @@ export async function GET(request: NextRequest) {
         )
       : employees;
 
-    const settings = readEmployeeSettings(workspace.employeeSettings);
     const nextCode = await generateNextEmployeeCode(
       workspace.id,
       settings.codePrefix,
@@ -93,6 +100,7 @@ export async function GET(request: NextRequest) {
       roles,
       treasuries,
       warehouses,
+      branches,
       settings,
       nextCode,
     });

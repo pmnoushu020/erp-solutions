@@ -38,6 +38,7 @@ export default function EmployeeSettingsPage() {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [newDept, setNewDept] = useState("");
+  const [newDeptCode, setNewDeptCode] = useState("");
   const [newJobTitle, setNewJobTitle] = useState("");
 
   useEffect(() => {
@@ -253,25 +254,49 @@ export default function EmployeeSettingsPage() {
       {/* Card 2: Departments & Job Titles */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="rounded-xs border border-slate-200 bg-white p-5 shadow-2xs space-y-3">
-          <h2 className="border-b border-slate-100 pb-2 text-sm font-bold text-slate-800">
-            {isAr ? "الأقسام" : "Departments"}
-          </h2>
-          <div className="flex gap-2">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+            <h2 className="text-sm font-bold text-slate-800">
+              {isAr ? "الأقسام" : "Departments"}
+            </h2>
+            <span className="text-[11px] text-slate-400">
+              {isAr ? "الرمز اختياري" : "Department code is optional"}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <input
+              type="text"
+              value={newDeptCode}
+              onChange={(e) => setNewDeptCode(e.target.value)}
+              placeholder={isAr ? "الرمز (اختياري) DEPT-01" : "Code (opt.) e.g. DEPT-01"}
+              className="w-36 rounded-xs border border-slate-300 px-2.5 py-1.5 font-mono text-xs"
+            />
             <input
               type="text"
               value={newDept}
               onChange={(e) => setNewDept(e.target.value)}
-              placeholder={isAr ? "أضف قسماً..." : "Add department..."}
-              className="flex-1 rounded-xs border border-slate-300 px-3 py-1.5 text-xs"
+              placeholder={isAr ? "أضف قسماً..." : "Add department name..."}
+              className="min-w-[160px] flex-1 rounded-xs border border-slate-300 px-3 py-1.5 text-xs"
             />
             <button
               type="button"
               onClick={() => {
                 const v = newDept.trim();
-                if (v && !settings.departments.includes(v)) {
-                  setSettings({ ...settings, departments: [...settings.departments, v] });
-                  setNewDept("");
+                const c = newDeptCode.trim();
+                if (!v) return;
+                const nextDepts = settings.departments.includes(v)
+                  ? settings.departments
+                  : [...settings.departments, v];
+                const nextCodes = { ...(settings.departmentCodes || {}) };
+                if (c) {
+                  nextCodes[v] = c;
                 }
+                setSettings({
+                  ...settings,
+                  departments: nextDepts,
+                  departmentCodes: nextCodes,
+                });
+                setNewDept("");
+                setNewDeptCode("");
               }}
               className="inline-flex items-center gap-1 rounded-xs bg-[#2b58c8] px-3 py-1.5 text-xs font-semibold text-white"
             >
@@ -279,27 +304,51 @@ export default function EmployeeSettingsPage() {
               <span>{isAr ? "إضافة" : "Add"}</span>
             </button>
           </div>
-          <div className="flex flex-wrap gap-2 pt-1">
-            {settings.departments.map((d) => (
-              <span
-                key={d}
-                className="inline-flex items-center gap-1.5 rounded-xs border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700"
-              >
-                <span>{d}</span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSettings({
-                      ...settings,
-                      departments: settings.departments.filter((x) => x !== d),
-                    })
-                  }
-                  className="text-slate-400 hover:text-rose-600"
+          <div className="space-y-1.5 pt-1">
+            {settings.departments.map((d) => {
+              const codeVal = settings.departmentCodes?.[d] ?? "";
+              return (
+                <div
+                  key={d}
+                  className="flex items-center justify-between gap-2 rounded-xs border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs"
                 >
-                  <X className="h-3 w-3" />
-                </button>
-              </span>
-            ))}
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <input
+                      type="text"
+                      value={codeVal}
+                      onChange={(e) => {
+                        const nextCodes = { ...(settings.departmentCodes || {}) };
+                        const val = e.target.value;
+                        if (val.trim()) {
+                          nextCodes[d] = val;
+                        } else {
+                          delete nextCodes[d];
+                        }
+                        setSettings({ ...settings, departmentCodes: nextCodes });
+                      }}
+                      placeholder={isAr ? "رمز" : "Code"}
+                      className="w-24 shrink-0 rounded-xs border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] text-slate-700"
+                    />
+                    <span className="truncate font-medium text-slate-800">{d}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextCodes = { ...(settings.departmentCodes || {}) };
+                      delete nextCodes[d];
+                      setSettings({
+                        ...settings,
+                        departments: settings.departments.filter((x) => x !== d),
+                        departmentCodes: nextCodes,
+                      });
+                    }}
+                    className="text-slate-400 hover:text-rose-600"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              );
+            })}
           </div>
         </div>
 
