@@ -249,7 +249,15 @@ export function ClientsList() {
                       className="transition-colors hover:bg-slate-50/80"
                     >
                       <td className="whitespace-nowrap px-4 py-3.5 font-mono text-sm font-semibold text-slate-700">
-                        {client.clientCode}
+                        <div>{client.clientCode}</div>
+                        {client.accountCode && (
+                          <Link
+                            href="/accounting/chart-of-accounts"
+                            className="mt-0.5 inline-block rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-blue-700 hover:bg-blue-100"
+                          >
+                            AR: {client.accountCode}
+                          </Link>
+                        )}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5">
                         <span

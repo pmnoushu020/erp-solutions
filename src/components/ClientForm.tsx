@@ -30,6 +30,7 @@ export interface ClientRecord {
   currency: string;
   paymentTerms: number;
   notes: string | null;
+  accountCode?: string | null;
   _count?: { invoices: number };
 }
 

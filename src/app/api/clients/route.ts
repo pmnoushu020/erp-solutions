@@ -5,6 +5,10 @@ import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
 import { requireAuthorizedUser } from "@/lib/auth";
 import { requireAnyAuthorizedUser } from "@/lib/auth-helpers";
+import {
+  syncAllClientsAndReceivableAccounts,
+  syncClientCreated,
+} from "@/lib/client-ledger-sync";
 
 function normalizeClientType(value: unknown): ClientType {
   return value === "INDIVIDUAL" ? "INDIVIDUAL" : "BUSINESS";
@@ -46,6 +50,7 @@ export async function GET(request: NextRequest) {
     if (auth.errorResponse) return auth.errorResponse;
 
     const workspace = await getOrCreateDefaultWorkspace();
+    const accountCodes = await syncAllClientsAndReceivableAccounts(workspace.id);
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search")?.trim() ?? "";
     const typeParam = searchParams.get("type")?.trim() ?? "";
@@ -79,7 +84,12 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    return NextResponse.json({ clients });
+    return NextResponse.json({
+      clients: clients.map((c) => ({
+        ...c,
+        accountCode: accountCodes[c.id] ?? null,
+      })),
+    });
   } catch (error) {
     return handleApiError(error, "Failed to fetch clients");
   }
@@ -171,7 +181,23 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    return NextResponse.json({ client }, { status: 201 });
+    const linkedAcc = await syncClientCreated(workspace.id, {
+      id: client.id,
+      clientCode: client.clientCode,
+      name: client.name,
+      nameAr: client.nameAr,
+      isActive: client.isActive,
+    });
+
+    return NextResponse.json(
+      {
+        client: {
+          ...client,
+          accountCode: linkedAcc?.code ?? null,
+        },
+      },
+      { status: 201 }
+    );
   } catch (error) {
     return handleApiError(error, "Failed to create client");
   }

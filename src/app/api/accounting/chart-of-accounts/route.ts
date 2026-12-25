@@ -4,6 +4,10 @@ import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
 import { ensureStarterChartOfAccounts } from "@/lib/accounting";
 import { requireAuthorizedUser } from "@/lib/auth";
+import {
+  syncAllClientsAndReceivableAccounts,
+  syncReceivableAccountCreated,
+} from "@/lib/client-ledger-sync";
 
 export async function GET() {
   try {
@@ -12,6 +16,7 @@ export async function GET() {
 
     const workspace = await getOrCreateDefaultWorkspace();
     await ensureStarterChartOfAccounts(workspace.id);
+    await syncAllClientsAndReceivableAccounts(workspace.id);
 
     const accounts = await prisma.chartAccount.findMany({
       where: { workspaceId: workspace.id },
@@ -68,6 +73,16 @@ export async function POST(request: NextRequest) {
         data: { isGroup: true },
       });
     }
+
+    await syncReceivableAccountCreated(workspace.id, {
+      id: account.id,
+      code: account.code,
+      name: account.name,
+      nameAr: account.nameAr,
+      parentCode: account.parentCode,
+      isGroup: account.isGroup,
+      isActive: account.isActive,
+    });
 
     return NextResponse.json({ account }, { status: 201 });
   } catch (error) {

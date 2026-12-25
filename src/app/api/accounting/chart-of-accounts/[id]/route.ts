@@ -3,6 +3,10 @@ import { prisma } from "@/lib/prisma";
 import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
 import { requireAuthorizedUser } from "@/lib/auth";
+import {
+  syncReceivableAccountDeleted,
+  syncReceivableAccountUpdated,
+} from "@/lib/client-ledger-sync";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -93,6 +97,16 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       });
     }
 
+    await syncReceivableAccountUpdated(workspace.id, {
+      id: account.id,
+      code: account.code,
+      name: account.name,
+      nameAr: account.nameAr,
+      parentCode: account.parentCode,
+      isGroup: account.isGroup,
+      isActive: account.isActive,
+    });
+
     return NextResponse.json({ account });
   } catch (error) {
     return handleApiError(error, "Failed to update chart account");
@@ -121,6 +135,11 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
         { error: "Cannot delete a group that still contains sub-groups or sub-accounts." },
         { status: 400 }
       );
+    }
+
+    const syncDel = await syncReceivableAccountDeleted(workspace.id, id);
+    if (syncDel.blockedError) {
+      return NextResponse.json({ error: syncDel.blockedError }, { status: 409 });
     }
 
     await prisma.chartAccount.delete({ where: { id } });

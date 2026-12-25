@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { requireAuthorizedUser } from "@/lib/auth";
 import { requireAnyAuthorizedUser } from "@/lib/auth-helpers";
+import { syncClientDeleted, syncClientUpdated } from "@/lib/client-ledger-sync";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -90,6 +91,14 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       },
     });
 
+    await syncClientUpdated(client.workspaceId, {
+      id: client.id,
+      clientCode: client.clientCode,
+      name: client.name,
+      nameAr: client.nameAr,
+      isActive: client.isActive,
+    });
+
     return NextResponse.json({ client });
   } catch (error) {
     return handleApiError(error, "Failed to update client");
@@ -136,7 +145,14 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
       );
     }
 
+    const existing = await prisma.client.findUnique({
+      where: { id },
+      select: { workspaceId: true },
+    });
     await prisma.client.delete({ where: { id } });
+    if (existing) {
+      await syncClientDeleted(existing.workspaceId, id);
+    }
     return NextResponse.json({ ok: true });
   } catch (error) {
     return handleApiError(error, "Failed to delete client");
