@@ -4,17 +4,27 @@ import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { round2, toNumber } from "@/lib/calculations";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
 import { requireAuthorizedUser } from "@/lib/auth";
+import {
+  createWithAutoCodeRetry,
+  pickNextSequentialCode,
+} from "@/lib/code-generator";
+import {
+  getPurchaseJournalSummaryMaps,
+  syncSupplierPaymentJournal,
+} from "@/lib/purchase-journal";
+import { recalcAccountBalance } from "@/lib/finance";
+import { findBlockingClosedPeriod } from "@/lib/accounting";
 
 async function generateNextPaymentNumber(workspaceId: string): Promise<string> {
-  const latest = await prisma.supplierPayment.findFirst({
+  const existing = await prisma.supplierPayment.findMany({
     where: { workspaceId, paymentNumber: { startsWith: "SP-" } },
-    orderBy: { paymentNumber: "desc" },
     select: { paymentNumber: true },
   });
-  if (!latest) return "SP-0001";
-  const m = latest.paymentNumber.match(/SP-(\d+)/);
-  const next = m ? Number.parseInt(m[1], 10) + 1 : 1;
-  return `SP-${String(next).padStart(4, "0")}`;
+  return pickNextSequentialCode(
+    existing.map((p) => p.paymentNumber),
+    "SP-",
+    4
+  );
 }
 
 async function recalcInvoicePaidAmount(purchaseInvoiceId: string) {
@@ -44,7 +54,8 @@ export async function GET() {
     if (auth.errorResponse) return auth.errorResponse;
 
     const workspace = await getOrCreateDefaultWorkspace();
-    const [payments, suppliers, invoices] = await Promise.all([
+    const [journalMaps, payments, suppliers, invoices, treasuryAccounts] = await Promise.all([
+      getPurchaseJournalSummaryMaps(workspace.id),
       prisma.supplierPayment.findMany({
         where: { workspaceId: workspace.id },
         orderBy: [{ createdAt: "desc" }],
@@ -63,9 +74,30 @@ export async function GET() {
         orderBy: [{ createdAt: "desc" }],
         select: { id: true, invoiceNumber: true, supplierId: true, total: true, paidAmount: true },
       }),
+      prisma.treasuryAccount.findMany({
+        where: { workspaceId: workspace.id, isActive: true },
+        orderBy: [{ isDefault: "desc" }, { name: "asc" }],
+        select: {
+          id: true,
+          accountCode: true,
+          name: true,
+          nameAr: true,
+          type: true,
+          currentBalance: true,
+        },
+      }),
     ]);
 
-    return NextResponse.json({ payments, suppliers, invoices });
+    return NextResponse.json({
+      payments: payments.map((p) => ({
+        ...p,
+        treasuryAccountId: journalMaps.paymentTreasuries[p.id] ?? null,
+        journalEntry: journalMaps.paymentJournals[p.id] ?? null,
+      })),
+      suppliers,
+      invoices,
+      treasuryAccounts,
+    });
   } catch (error) {
     return handleApiError(error, "Failed to load supplier payments");
   }
@@ -83,37 +115,74 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Supplier is required." }, { status: 400 });
     }
 
-    const paymentNumber =
-      cleanOptionalString(body.paymentNumber) ??
-      (await generateNextPaymentNumber(workspace.id));
+    const manualPaymentNumber = cleanOptionalString(body.paymentNumber);
     const purchaseInvoiceId = cleanOptionalString(body.purchaseInvoiceId);
-    const paymentDate = body.paymentDate ? new Date(String(body.paymentDate)) : new Date();
+    const treasuryAccountId = cleanOptionalString(body.treasuryAccountId);
+    const status = cleanOptionalString(body.status) ?? "COMPLETED";
+    const paymentDateRaw = body.paymentDate ? new Date(String(body.paymentDate)) : new Date();
+    const safePaymentDate = Number.isNaN(paymentDateRaw.getTime()) ? new Date() : paymentDateRaw;
 
-    const payment = await prisma.supplierPayment.create({
-      data: {
-        workspaceId: workspace.id,
-        paymentNumber,
-        supplierId,
-        purchaseInvoiceId,
-        status: cleanOptionalString(body.status) ?? "COMPLETED",
-        paymentMethod: cleanOptionalString(body.paymentMethod) ?? "BANK_TRANSFER",
-        paymentDate: Number.isNaN(paymentDate.getTime()) ? new Date() : paymentDate,
-        currency: cleanOptionalString(body.currency) ?? workspace.defaultCurrency,
-        amount: round2(Math.max(0, toNumber(body.amount, 0))),
-        referenceNo: cleanOptionalString(body.referenceNo),
-        notes: cleanOptionalString(body.notes),
-      },
-      include: {
-        supplier: { select: { id: true, name: true, nameAr: true } },
-        purchaseInvoice: { select: { id: true, invoiceNumber: true, total: true } },
-      },
-    });
+    if (status === "COMPLETED") {
+      const closedPeriod = findBlockingClosedPeriod(
+        workspace.accountingSettings,
+        safePaymentDate
+      );
+      if (closedPeriod) {
+        return NextResponse.json(
+          {
+            error: `Payment date falls inside locked period "${closedPeriod.name}" (${closedPeriod.startDate} to ${closedPeriod.endDate}).`,
+          },
+          { status: 400 }
+        );
+      }
+    }
+
+    const payment = await createWithAutoCodeRetry(
+      manualPaymentNumber,
+      () => generateNextPaymentNumber(workspace.id),
+      (paymentNumber) =>
+        prisma.supplierPayment.create({
+          data: {
+            workspaceId: workspace.id,
+            paymentNumber,
+            supplierId,
+            purchaseInvoiceId,
+            status,
+            paymentMethod: cleanOptionalString(body.paymentMethod) ?? "BANK_TRANSFER",
+            paymentDate: safePaymentDate,
+            currency: cleanOptionalString(body.currency) ?? workspace.defaultCurrency,
+            amount: round2(Math.max(0, toNumber(body.amount, 0))),
+            referenceNo: cleanOptionalString(body.referenceNo),
+            notes: cleanOptionalString(body.notes),
+          },
+          include: {
+            supplier: { select: { id: true, name: true, nameAr: true } },
+            purchaseInvoice: { select: { id: true, invoiceNumber: true, total: true } },
+          },
+        })
+    );
 
     if (purchaseInvoiceId) {
       await recalcInvoicePaidAmount(purchaseInvoiceId);
     }
 
-    return NextResponse.json({ payment }, { status: 201 });
+    const { journal, treasuryAccountId: resolvedTreasuryId } =
+      await syncSupplierPaymentJournal(workspace.id, payment.id, treasuryAccountId);
+
+    if (resolvedTreasuryId) {
+      await recalcAccountBalance(resolvedTreasuryId);
+    }
+
+    return NextResponse.json(
+      {
+        payment: {
+          ...payment,
+          treasuryAccountId: resolvedTreasuryId,
+          journalEntry: journal,
+        },
+      },
+      { status: 201 }
+    );
   } catch (error) {
     return handleApiError(error, "Failed to create supplier payment");
   }

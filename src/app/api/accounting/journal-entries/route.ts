@@ -10,6 +10,7 @@ import {
   readAccountingSettings,
 } from "@/lib/accounting";
 import { requireAuthorizedUser } from "@/lib/auth";
+import { syncExistingUnpostedPurchasesOnce } from "@/lib/purchase-journal";
 
 export async function GET() {
   try {
@@ -18,6 +19,7 @@ export async function GET() {
 
     const workspace = await getOrCreateDefaultWorkspace();
     await ensureStarterChartOfAccounts(workspace.id);
+    await syncExistingUnpostedPurchasesOnce(workspace.id);
 
     const [entries, accounts, costCenters] = await Promise.all([
       prisma.journalEntry.findMany({

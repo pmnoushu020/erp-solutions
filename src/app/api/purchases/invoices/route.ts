@@ -9,6 +9,11 @@ import {
   createWithAutoCodeRetry,
   pickNextSequentialCode,
 } from "@/lib/code-generator";
+import {
+  getPurchaseJournalSummaryMaps,
+  syncPurchaseInvoiceJournal,
+} from "@/lib/purchase-journal";
+import { findBlockingClosedPeriod } from "@/lib/accounting";
 
 async function generateNextInvoiceNumber(workspaceId: string): Promise<string> {
   const existing = await prisma.purchaseInvoice.findMany({
@@ -28,8 +33,9 @@ export async function GET() {
     if (auth.errorResponse) return auth.errorResponse;
 
     const workspace = await getOrCreateDefaultWorkspace();
-    const [accountCodes, invoices, suppliers, products, warehouses] = await Promise.all([
+    const [accountCodes, journalMaps, invoices, suppliers, products, warehouses] = await Promise.all([
       syncAllSuppliersAndPayableAccounts(workspace.id),
+      getPurchaseJournalSummaryMaps(workspace.id),
       prisma.purchaseInvoice.findMany({
         where: { workspaceId: workspace.id },
         orderBy: [{ createdAt: "desc" }],
@@ -56,7 +62,10 @@ export async function GET() {
     ]);
 
     return NextResponse.json({
-      invoices,
+      invoices: invoices.map((inv) => ({
+        ...inv,
+        journalEntry: journalMaps.invoiceJournals[inv.id] ?? null,
+      })),
       suppliers: suppliers.map((s) => ({
         ...s,
         accountCode: accountCodes[s.id] ?? null,
@@ -133,9 +142,27 @@ export async function POST(request: NextRequest) {
     );
     const paymentTerms = Math.max(0, Math.round(toNumber(body.paymentTerms, 30)));
     const issueDate = body.issueDate ? new Date(String(body.issueDate)) : new Date();
+    const safeIssueDate = Number.isNaN(issueDate.getTime()) ? new Date() : issueDate;
+    const status = cleanOptionalString(body.status) ?? "DRAFT";
+
+    if (status !== "DRAFT" && status !== "CANCELLED") {
+      const closedPeriod = findBlockingClosedPeriod(
+        workspace.accountingSettings,
+        safeIssueDate
+      );
+      if (closedPeriod) {
+        return NextResponse.json(
+          {
+            error: `Issue date falls inside locked period "${closedPeriod.name}" (${closedPeriod.startDate} to ${closedPeriod.endDate}).`,
+          },
+          { status: 400 }
+        );
+      }
+    }
+
     const dueDate = body.dueDate
       ? new Date(String(body.dueDate))
-      : new Date(issueDate.getTime() + paymentTerms * 86400000);
+      : new Date(safeIssueDate.getTime() + paymentTerms * 86400000);
 
     const invoice = await createWithAutoCodeRetry(
       manualInvoiceNumber,
@@ -147,8 +174,8 @@ export async function POST(request: NextRequest) {
             invoiceNumber,
             supplierId,
             warehouse: cleanOptionalString(body.warehouse),
-            status: cleanOptionalString(body.status) ?? "DRAFT",
-            issueDate: Number.isNaN(issueDate.getTime()) ? new Date() : issueDate,
+            status,
+            issueDate: safeIssueDate,
             paymentTerms,
             dueDate: Number.isNaN(dueDate.getTime()) ? new Date() : dueDate,
             currency: cleanOptionalString(body.currency) ?? workspace.defaultCurrency,
@@ -176,7 +203,12 @@ export async function POST(request: NextRequest) {
         })
     );
 
-    return NextResponse.json({ invoice }, { status: 201 });
+    const journalEntry = await syncPurchaseInvoiceJournal(workspace.id, invoice.id);
+
+    return NextResponse.json(
+      { invoice: { ...invoice, journalEntry } },
+      { status: 201 }
+    );
   } catch (error) {
     return handleApiError(error, "Failed to create purchase invoice");
   }

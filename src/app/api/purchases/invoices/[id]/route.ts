@@ -3,6 +3,11 @@ import { prisma } from "@/lib/prisma";
 import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { round2, toNumber } from "@/lib/calculations";
 import { requireAuthorizedUser } from "@/lib/auth";
+import {
+  deletePurchaseInvoiceJournal,
+  syncPurchaseInvoiceJournal,
+} from "@/lib/purchase-journal";
+import { findBlockingClosedPeriod } from "@/lib/accounting";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -21,6 +26,30 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         { error: "Purchase invoice not found." },
         { status: 404 }
       );
+    }
+
+    const nextStatus = cleanOptionalString(body.status) ?? existing.status;
+    const nextIssueDate = body.issueDate
+      ? new Date(String(body.issueDate))
+      : existing.issueDate;
+
+    if (nextStatus !== "DRAFT" && nextStatus !== "CANCELLED") {
+      const ws = await prisma.workspace.findUnique({
+        where: { id: existing.workspaceId },
+        select: { accountingSettings: true },
+      });
+      const closedPeriod = findBlockingClosedPeriod(
+        ws?.accountingSettings,
+        nextIssueDate
+      );
+      if (closedPeriod) {
+        return NextResponse.json(
+          {
+            error: `Issue date falls inside locked period "${closedPeriod.name}" (${closedPeriod.startDate} to ${closedPeriod.endDate}).`,
+          },
+          { status: 400 }
+        );
+      }
     }
 
     const hasItems = Array.isArray(body.items);
@@ -162,7 +191,12 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       },
     });
 
-    return NextResponse.json({ invoice });
+    const journalEntry = await syncPurchaseInvoiceJournal(
+      existing.workspaceId,
+      invoice.id
+    );
+
+    return NextResponse.json({ invoice: { ...invoice, journalEntry } });
   } catch (error) {
     return handleApiError(error, "Failed to update purchase invoice");
   }
@@ -174,7 +208,14 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
     if (auth.errorResponse) return auth.errorResponse;
 
     const { id } = await context.params;
-    await prisma.purchaseInvoice.delete({ where: { id } });
+    const existing = await prisma.purchaseInvoice.findUnique({
+      where: { id },
+      select: { id: true, workspaceId: true },
+    });
+    if (existing) {
+      await deletePurchaseInvoiceJournal(existing.workspaceId, id);
+      await prisma.purchaseInvoice.delete({ where: { id } });
+    }
     return NextResponse.json({ ok: true });
   } catch (error) {
     return handleApiError(error, "Failed to delete purchase invoice");

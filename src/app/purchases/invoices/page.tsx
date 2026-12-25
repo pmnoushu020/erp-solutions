@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { Plus, Pencil, Trash2, X, Loader2, CheckCircle2, AlertCircle, CloudUpload, Paperclip, ExternalLink } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
@@ -51,6 +52,7 @@ interface PurchaseInvoiceRecord {
   terms?: string | null;
   attachments?: InvoiceAttachment[] | null;
   items: InvoiceItem[];
+  journalEntry?: { id: string; entryNumber: string; status: string } | null;
 }
 interface DraftItem { key: string; productId: string; description: string; unit: string; quantity: string; unitCost: string; taxRate: string; }
 
@@ -417,9 +419,24 @@ export default function PurchaseInvoicesPage() {
                   <td className="px-4 py-3 text-end font-bold text-slate-900">{formatCurrency(inv.total, currency, locale)}</td>
                   <td className="px-4 py-3 text-end text-xs text-emerald-700">{formatCurrency(inv.paidAmount, currency, locale)}</td>
                   <td className="px-4 py-3 text-center">
-                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_BADGES[inv.status] ?? "bg-slate-100 text-slate-700"}`}>
-                      {inv.status}
-                    </span>
+                    <div>
+                      <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_BADGES[inv.status] ?? "bg-slate-100 text-slate-700"}`}>
+                        {inv.status}
+                      </span>
+                    </div>
+                    {inv.journalEntry ? (
+                      <Link
+                        href="/accounting/journal-entries"
+                        title={isAr ? "عرض القيد المحاسبي" : "View Journal Entry in Accounting"}
+                        className="mt-1 inline-block rounded bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-indigo-700 hover:bg-indigo-100"
+                      >
+                        {inv.journalEntry.entryNumber}
+                      </Link>
+                    ) : inv.status === "DRAFT" ? (
+                      <div className="mt-1 text-[10px] text-slate-400">
+                        {isAr ? "مسودة غير مرحلة" : "Not posted (Draft)"}
+                      </div>
+                    ) : null}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-1.5">
@@ -494,6 +511,15 @@ export default function PurchaseInvoicesPage() {
                     <option value="PAID">Paid</option>
                     <option value="CANCELLED">Cancelled</option>
                   </select>
+                  <p className="mt-1 text-[10px] text-slate-500">
+                    {status === "DRAFT" || status === "CANCELLED"
+                      ? isAr
+                        ? "المسودة/الملغاة لا تُرحّل للقيود اليومية."
+                        : "Draft/Cancelled stays unposted in Journal Entries."
+                      : isAr
+                        ? "يُرحّل تلقائياً إلى القيود اليومية وحساب المورد 2100x."
+                        : "Auto-posts to Journal Entries & Supplier 2100x ledger."}
+                  </p>
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "تاريخ الإصدار" : "Issue Date"}</label>

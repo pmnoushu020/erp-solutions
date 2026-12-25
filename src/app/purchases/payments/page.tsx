@@ -20,6 +20,7 @@ import { formatCurrency } from "@/lib/format";
 
 interface SupplierOption { id: string; name: string; nameAr: string | null; }
 interface InvoiceOption { id: string; invoiceNumber: string; supplierId: string; total: string | number; paidAmount: string | number; }
+interface TreasuryOption { id: string; accountCode: string; name: string; nameAr: string | null; type: string; currentBalance: string | number; }
 interface PaymentRecord {
   id: string;
   paymentNumber: string;
@@ -33,6 +34,8 @@ interface PaymentRecord {
   amount: string | number;
   referenceNo: string | null;
   notes: string | null;
+  treasuryAccountId?: string | null;
+  journalEntry?: { id: string; entryNumber: string; status: string } | null;
 }
 
 const METHODS = [
@@ -51,7 +54,9 @@ export default function SuppliersPaymentsPage() {
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [suppliers, setSuppliers] = useState<SupplierOption[]>([]);
   const [invoices, setInvoices] = useState<InvoiceOption[]>([]);
+  const [treasuries, setTreasuries] = useState<TreasuryOption[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [showStats, setShowStats] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -81,6 +86,7 @@ export default function SuppliersPaymentsPage() {
   const [paymentNumber, setPaymentNumber] = useState("");
   const [supplierId, setSupplierId] = useState("");
   const [purchaseInvoiceId, setPurchaseInvoiceId] = useState("");
+  const [treasuryAccountId, setTreasuryAccountId] = useState("");
   const [amount, setAmount] = useState("0");
   const [paymentMethod, setPaymentMethod] = useState("BANK_TRANSFER");
   const [status, setStatus] = useState("COMPLETED");
@@ -97,6 +103,7 @@ export default function SuppliersPaymentsPage() {
       setPayments(Array.isArray(data.payments) ? data.payments : []);
       setSuppliers(Array.isArray(data.suppliers) ? data.suppliers : []);
       setInvoices(Array.isArray(data.invoices) ? data.invoices : []);
+      setTreasuries(Array.isArray(data.treasuryAccounts) ? data.treasuryAccounts : []);
     } finally {
       setLoading(false);
     }
@@ -149,12 +156,14 @@ export default function SuppliersPaymentsPage() {
     setPaymentNumber("");
     setSupplierId(suppliers[0]?.id ?? "");
     setPurchaseInvoiceId("");
+    setTreasuryAccountId(treasuries[0]?.id ?? "");
     setAmount("0");
     setPaymentMethod("BANK_TRANSFER");
     setStatus("COMPLETED");
     setPaymentDate(new Date().toISOString().slice(0, 10));
     setReferenceNo("");
     setNotes("");
+    setError(null);
     setShowModal(true);
   };
 
@@ -163,12 +172,14 @@ export default function SuppliersPaymentsPage() {
     setPaymentNumber(p.paymentNumber);
     setSupplierId(p.supplierId);
     setPurchaseInvoiceId(p.purchaseInvoiceId ?? "");
+    setTreasuryAccountId(p.treasuryAccountId ?? "");
     setAmount(String(Number(p.amount)));
     setPaymentMethod(p.paymentMethod);
     setStatus(p.status);
     setPaymentDate(p.paymentDate.slice(0, 10));
     setReferenceNo(p.referenceNo ?? "");
     setNotes(p.notes ?? "");
+    setError(null);
     setShowModal(true);
   };
 
@@ -176,15 +187,17 @@ export default function SuppliersPaymentsPage() {
     e.preventDefault();
     if (!supplierId) return;
     setSaving(true);
+    setError(null);
     try {
       const url = editingId ? `/api/purchases/payments/${editingId}` : "/api/purchases/payments";
-      await fetch(url, {
+      const res = await fetch(url, {
         method: editingId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           paymentNumber: paymentNumber.trim() || null,
           supplierId,
           purchaseInvoiceId: purchaseInvoiceId || null,
+          treasuryAccountId: treasuryAccountId || null,
           amount: Number(amount) || 0,
           paymentMethod,
           status,
@@ -193,6 +206,11 @@ export default function SuppliersPaymentsPage() {
           notes: notes.trim() || null,
         }),
       });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error || (isAr ? "فشل حفظ الدفعة" : "Failed to save payment."));
+        return;
+      }
       setShowModal(false);
       await loadData();
       setNotice(isAr ? "تم حفظ دفعة المورد." : "Supplier payment saved.");
@@ -466,7 +484,18 @@ export default function SuppliersPaymentsPage() {
             <tbody className="divide-y divide-slate-100">
               {filtered.map((p) => (
                 <tr key={p.id} className="hover:bg-slate-50/70">
-                  <td className="px-4 py-3 font-mono text-xs font-bold">{p.paymentNumber}</td>
+                  <td className="px-4 py-3 font-mono text-xs font-bold">
+                    <div>{p.paymentNumber}</div>
+                    {p.journalEntry && (
+                      <Link
+                        href="/accounting/journal-entries"
+                        title={isAr ? "عرض القيد المحاسبي" : "View Journal Entry in Accounting"}
+                        className="mt-1 inline-block rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 hover:bg-indigo-100"
+                      >
+                        {p.journalEntry.entryNumber}
+                      </Link>
+                    )}
+                  </td>
                   <td className="px-4 py-3 font-medium">{isAr && p.supplier.nameAr ? p.supplier.nameAr : p.supplier.name}</td>
                   <td className="px-4 py-3 font-mono text-xs text-slate-600">{p.purchaseInvoice?.invoiceNumber ?? "—"}</td>
                   <td className="px-4 py-3 text-xs text-slate-600">{p.paymentMethod}</td>
@@ -495,6 +524,7 @@ export default function SuppliersPaymentsPage() {
               <h3 className="text-lg font-bold">{editingId ? (isAr ? "تعديل دفعة مورد" : "Edit Supplier Payment") : (isAr ? "إضافة دفعة مورد" : "Add Supplier Payment")}</h3>
               <button type="button" onClick={() => setShowModal(false)} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
             </div>
+            {error && <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div>}
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-semibold">{isAr ? "رقم الدفعة (تلقائي)" : "Payment No. (auto)"}</label>
@@ -509,7 +539,21 @@ export default function SuppliersPaymentsPage() {
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold">{isAr ? "فاتورة المشتريات" : "Purchase Invoice"}</label>
-                <select value={purchaseInvoiceId} onChange={(e) => setPurchaseInvoiceId(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                <select
+                  value={purchaseInvoiceId}
+                  onChange={(e) => {
+                    const nextInvId = e.target.value;
+                    setPurchaseInvoiceId(nextInvId);
+                    if (!editingId && nextInvId && Number(amount) === 0) {
+                      const inv = invoices.find((i) => i.id === nextInvId);
+                      if (inv) {
+                        const rem = Math.max(0, Number(inv.total) - Number(inv.paidAmount));
+                        setAmount(rem.toFixed(2));
+                      }
+                    }
+                  }}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                >
                   <option value="">{isAr ? "بدون ربط" : "None"}</option>
                   {invoices.filter((i) => !supplierId || i.supplierId === supplierId).map((i) => <option key={i.id} value={i.id}>{i.invoiceNumber}</option>)}
                 </select>
@@ -525,10 +569,21 @@ export default function SuppliersPaymentsPage() {
                 </select>
               </div>
               <div>
+                <label className="mb-1 block text-xs font-semibold">{isAr ? "الدفع من (الخزينة / البنك)" : "Paid From (Treasury / Bank)"}</label>
+                <select value={treasuryAccountId} onChange={(e) => setTreasuryAccountId(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                  <option value="">{isAr ? "-- تلقائي حسب الطريقة --" : "-- Auto (by Method) --"}</option>
+                  {treasuries.map((tr) => (
+                    <option key={tr.id} value={tr.id}>
+                      {tr.accountCode} — {isAr && tr.nameAr ? tr.nameAr : tr.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
                 <label className="mb-1 block text-xs font-semibold">{isAr ? "التاريخ" : "Date"}</label>
                 <input type="date" value={paymentDate} onChange={(e) => setPaymentDate(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
               </div>
-              <div className="sm:col-span-2">
+              <div>
                 <label className="mb-1 block text-xs font-semibold">{isAr ? "رقم المرجع" : "Reference No."}</label>
                 <input type="text" value={referenceNo} onChange={(e) => setReferenceNo(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
               </div>

@@ -3,6 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { round2, toNumber } from "@/lib/calculations";
 import { requireAuthorizedUser } from "@/lib/auth";
+import {
+  deleteSupplierPaymentJournal,
+  readPurchaseJournalLinks,
+  syncSupplierPaymentJournal,
+} from "@/lib/purchase-journal";
+import { recalcAccountBalance } from "@/lib/finance";
+import { findBlockingClosedPeriod } from "@/lib/accounting";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -43,6 +50,31 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       body.purchaseInvoiceId !== undefined
         ? cleanOptionalString(body.purchaseInvoiceId)
         : existing.purchaseInvoiceId;
+    const nextStatus = cleanOptionalString(body.status) ?? existing.status;
+    const nextPaymentDate = body.paymentDate
+      ? new Date(String(body.paymentDate))
+      : existing.paymentDate;
+
+    const ws = await prisma.workspace.findUnique({
+      where: { id: existing.workspaceId },
+      select: { accountingSettings: true },
+    });
+    if (nextStatus === "COMPLETED") {
+      const closedPeriod = findBlockingClosedPeriod(
+        ws?.accountingSettings,
+        nextPaymentDate
+      );
+      if (closedPeriod) {
+        return NextResponse.json(
+          {
+            error: `Payment date falls inside locked period "${closedPeriod.name}" (${closedPeriod.startDate} to ${closedPeriod.endDate}).`,
+          },
+          { status: 400 }
+        );
+      }
+    }
+    const prevLinks = readPurchaseJournalLinks(ws?.accountingSettings);
+    const prevTreasuryId = prevLinks.paymentTreasuries[id] ?? null;
 
     const payment = await prisma.supplierPayment.update({
       where: { id },
@@ -50,9 +82,9 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         paymentNumber: cleanOptionalString(body.paymentNumber) ?? existing.paymentNumber,
         supplierId: cleanOptionalString(body.supplierId) ?? existing.supplierId,
         purchaseInvoiceId: nextInvoiceId,
-        status: cleanOptionalString(body.status) ?? existing.status,
+        status: nextStatus,
         paymentMethod: cleanOptionalString(body.paymentMethod) ?? existing.paymentMethod,
-        paymentDate: body.paymentDate ? new Date(String(body.paymentDate)) : existing.paymentDate,
+        paymentDate: nextPaymentDate,
         amount:
           body.amount !== undefined
             ? round2(Math.max(0, toNumber(body.amount, 0)))
@@ -72,7 +104,31 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       await recalcInvoicePaidAmount(nextInvoiceId);
     }
 
-    return NextResponse.json({ payment });
+    const nextTreasuryArg =
+      body.treasuryAccountId !== undefined
+        ? cleanOptionalString(body.treasuryAccountId)
+        : undefined;
+    const { journal, treasuryAccountId: resolvedTreasuryId } =
+      await syncSupplierPaymentJournal(
+        existing.workspaceId,
+        payment.id,
+        nextTreasuryArg
+      );
+
+    if (prevTreasuryId) {
+      await recalcAccountBalance(prevTreasuryId);
+    }
+    if (resolvedTreasuryId && resolvedTreasuryId !== prevTreasuryId) {
+      await recalcAccountBalance(resolvedTreasuryId);
+    }
+
+    return NextResponse.json({
+      payment: {
+        ...payment,
+        treasuryAccountId: resolvedTreasuryId,
+        journalEntry: journal,
+      },
+    });
   } catch (error) {
     return handleApiError(error, "Failed to update supplier payment");
   }
@@ -84,9 +140,25 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
     if (auth.errorResponse) return auth.errorResponse;
 
     const { id } = await context.params;
-    const existing = await prisma.supplierPayment.delete({ where: { id } });
+    const existing = await prisma.supplierPayment.findUnique({
+      where: { id },
+      select: { id: true, workspaceId: true, purchaseInvoiceId: true },
+    });
+    if (!existing) {
+      return NextResponse.json({ error: "Supplier payment not found." }, { status: 404 });
+    }
+
+    const prevTreasuryId = await deleteSupplierPaymentJournal(
+      existing.workspaceId,
+      id
+    );
+    await prisma.supplierPayment.delete({ where: { id } });
+
     if (existing.purchaseInvoiceId) {
       await recalcInvoicePaidAmount(existing.purchaseInvoiceId);
+    }
+    if (prevTreasuryId) {
+      await recalcAccountBalance(prevTreasuryId);
     }
     return NextResponse.json({ ok: true });
   } catch (error) {
