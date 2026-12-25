@@ -1,6 +1,6 @@
 export interface ModuleDefinition {
   id: string;
-  area: "sales" | "ai";
+  area: "sales" | "ai" | "hr";
   nameEn: string;
   nameAr: string;
   descriptionEn: string;
@@ -26,6 +26,16 @@ export const SAAS_MODULE_REGISTRY: ModuleDefinition[] = [
     nameAr: "المساعد الذكي (Claude · Gemini · GPT)",
     descriptionEn: "Optional SaaS add-on: grant customers/users AI model access to purchase credits and query account & app data.",
     descriptionAr: "إضافة اختيارية للنظام: منح العملاء والمستخدمين صلاحية شراء نقاط AI والاستعلام عن الحسابات والتطبيق.",
+    implemented: true,
+    optionalToggle: true,
+  },
+  {
+    id: "hr.payroll",
+    area: "hr",
+    nameEn: "HR & Payroll (Premium)",
+    nameAr: "الموارد البشرية والرواتب (بريميوم)",
+    descriptionEn: "Optional Premium SaaS add-on: salary structures & payslips, monthly pay runs, employee payments, expense claims, and beneficiaries.",
+    descriptionAr: "إضافة بريميوم اختيارية: هياكل الرواتب وكشوف المرتبات، مسيرات الرواتب الشهرية، مدفوعات الموظفين، المطالبات، والمستفيدون.",
     implemented: true,
     optionalToggle: true,
   },

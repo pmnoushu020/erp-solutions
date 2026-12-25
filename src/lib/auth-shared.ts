@@ -101,7 +101,7 @@ export function pathToModuleKey(pathname: string): ModuleKey | null {
   if (pathname.startsWith("/purchases")) return "purchases";
   if (pathname.startsWith("/finance")) return "finance";
   if (pathname.startsWith("/accounting")) return "accounting";
-  if (pathname.startsWith("/employees")) return "employees";
+  if (pathname.startsWith("/employees") || pathname.startsWith("/hr-payroll")) return "employees";
   if (pathname.startsWith("/reports")) return "reports";
   if (pathname.startsWith("/templates")) return "templates";
   if (pathname.startsWith("/settings")) return "settings";

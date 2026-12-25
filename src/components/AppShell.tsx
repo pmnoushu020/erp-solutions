@@ -65,6 +65,8 @@ import {
   Sparkles,
   ShoppingBag,
   Crown,
+  PlayCircle,
+  ReceiptText,
 } from "lucide-react";
 import { useLanguage } from "./LanguageProvider";
 import { useWorkspace } from "./WorkspaceProvider";
@@ -104,6 +106,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [reportsOpen, setReportsOpen] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [hrPayrollOpen, setHrPayrollOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [clickedTab, setClickedTab] = useState<string | null>(null);
   const [clickedSubHref, setClickedSubHref] = useState<string | null>(null);
@@ -123,7 +126,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       setReportsOpen(false);
       setTemplatesOpen(false);
       setSettingsOpen(false);
+      setHrPayrollOpen(false);
       setAiOpen(true);
+      return;
+    }
+    if (pathname.startsWith("/hr-payroll")) {
+      setDashboardOpen(false);
+      setSalesOpen(false);
+      setClientsOpen(false);
+      setInventoryOpen(false);
+      setPurchasesOpen(false);
+      setFinanceOpen(false);
+      setAccountingOpen(false);
+      setEmployeesOpen(false);
+      setHrPayrollOpen(true);
+      setReportsOpen(false);
+      setTemplatesOpen(false);
+      setSettingsOpen(false);
+      setAiOpen(false);
       return;
     }
     const active = pathToModuleKey(pathname);
@@ -139,6 +159,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       setReportsOpen(active === "reports");
       setTemplatesOpen(active === "templates");
       setSettingsOpen(active === "settings");
+      setHrPayrollOpen(false);
       setAiOpen(false);
     }
   }, [pathname]);
@@ -600,6 +621,45 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     },
   ];
 
+  const hrPayrollSubItems = [
+    {
+      href: "/hr-payroll/employees",
+      label: locale === "ar" ? "الموظفون" : "Employees",
+      icon: Users,
+      isActive: pathname === "/hr-payroll/employees",
+    },
+    {
+      href: "/hr-payroll/payroll",
+      label: locale === "ar" ? "الرواتب" : "Payroll",
+      icon: Wallet,
+      isActive: pathname === "/hr-payroll" || pathname === "/hr-payroll/payroll",
+    },
+    {
+      href: "/hr-payroll/pay-runs",
+      label: locale === "ar" ? "مسيرات الرواتب" : "Pay runs",
+      icon: PlayCircle,
+      isActive: pathname.startsWith("/hr-payroll/pay-runs"),
+    },
+    {
+      href: "/hr-payroll/payments",
+      label: locale === "ar" ? "مدفوعات الموظفين" : "Employee payments",
+      icon: Banknote,
+      isActive: pathname.startsWith("/hr-payroll/payments"),
+    },
+    {
+      href: "/hr-payroll/claims",
+      label: locale === "ar" ? "مطالبات الموظفين" : "Employee claims",
+      icon: ReceiptText,
+      isActive: pathname.startsWith("/hr-payroll/claims"),
+    },
+    {
+      href: "/hr-payroll/beneficiaries",
+      label: locale === "ar" ? "المستفيدون" : "Beneficiaries",
+      icon: Landmark,
+      isActive: pathname.startsWith("/hr-payroll/beneficiaries"),
+    },
+  ];
+
   const closeAllMenus = (
     except?:
       | "dashboard"
@@ -610,6 +670,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       | "finance"
       | "accounting"
       | "employees"
+      | "hrPayroll"
       | "reports"
       | "templates"
       | "settings"
@@ -623,6 +684,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setFinanceOpen(except === "finance");
     setAccountingOpen(except === "accounting");
     setEmployeesOpen(except === "employees");
+    setHrPayrollOpen(except === "hrPayroll");
     setReportsOpen(except === "reports");
     setTemplatesOpen(except === "templates");
     setSettingsOpen(except === "settings");
@@ -710,6 +772,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const handleHrPayrollTabClick = () => {
+    setClickedTab("hrPayroll");
+    if (hrPayrollOpen) {
+      setHrPayrollOpen(false);
+    } else {
+      closeAllMenus("hrPayroll");
+    }
+  };
+
   const handleReportsTabClick = () => {
     setClickedTab("reports");
     if (reportsOpen) {
@@ -741,6 +812,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setClickedSubHref(href);
     if (href.startsWith("/ai-assistant")) {
       setClickedTab("ai");
+    } else if (href.startsWith("/hr-payroll")) {
+      setClickedTab("hrPayroll");
     } else {
       const mod = pathToModuleKey(href);
       if (mod) setClickedTab(mod);
@@ -776,13 +849,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   const aiAddonEnabled = (workspace.enabledModules || []).includes("ai.assistant");
+  const hrPayrollAddonEnabled = (workspace.enabledModules || []).includes("hr.payroll");
   const currentModule = pathToModuleKey(pathname);
   const aiRouteBlockedByModule =
     pathname.startsWith("/ai-assistant") && !aiAddonEnabled;
+  const hrRouteBlockedByModule =
+    pathname.startsWith("/hr-payroll") && !hrPayrollAddonEnabled;
   const routeDenied =
     !authLoading &&
     Boolean(authUser) &&
     (aiRouteBlockedByModule ||
+      hrRouteBlockedByModule ||
       (currentModule !== null && !can(currentModule, "view")));
 
   const sysRoot =
@@ -1272,6 +1349,57 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </>
         )}
 
+        {/* Premium SaaS HR & Payroll Tab (Only shown when hr.payroll module is enabled) */}
+        {authUser && hrPayrollAddonEnabled && can("employees", "view") && (
+          <>
+            <div className="mt-1 flex items-center gap-0.5">
+              <button
+                type="button"
+                onClick={handleHrPayrollTabClick}
+                className={navTabCls("hrPayroll", pathname.startsWith("/hr-payroll"))}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Crown className="h-4 w-4 shrink-0 text-amber-600" />
+                  <span>{locale === "ar" ? "الموارد البشرية والرواتب" : "HR & Payroll"}</span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setHrPayrollOpen((prev) => !prev)}
+                aria-label={hrPayrollOpen ? "Hide HR & Payroll menu" : "Show HR & Payroll menu"}
+                className={navChevronCls}
+              >
+                {hrPayrollOpen ? (
+                  <ChevronDown className="h-4 w-4" />
+                ) : (
+                  <ChevronRight className="h-4 w-4 rtl:rotate-180" />
+                )}
+              </button>
+            </div>
+
+            {hrPayrollOpen && (
+              <ul className={subListCls}>
+                {hrPayrollSubItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        onClick={() => handleSubItemClick(item.href)}
+                        className={subItemCls(item.href, item.isActive)}
+                      >
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">{item.label}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </>
+        )}
+
         {/* Main Reports Tab below Employees */}
         {can("reports", "view") && (
           <>
@@ -1691,6 +1819,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                 : t.nav.systemActivityLog}
                   </span>
                 </>
+              ) : pathname.startsWith("/hr-payroll") ? (
+                <>
+                  <span className="font-medium text-slate-700">
+                    {locale === "ar" ? "الموارد البشرية والرواتب" : "HR & Payroll"}
+                  </span>
+                  <span>/</span>
+                  <span className="font-semibold text-emerald-700">
+                    {pathname.startsWith("/hr-payroll/employees")
+                      ? locale === "ar"
+                        ? "الموظفون"
+                        : "Employees"
+                      : pathname.startsWith("/hr-payroll/pay-runs")
+                        ? locale === "ar"
+                          ? "مسيرات الرواتب"
+                          : "Pay runs"
+                        : pathname.startsWith("/hr-payroll/payments")
+                          ? locale === "ar"
+                            ? "مدفوعات الموظفين"
+                            : "Employee payments"
+                          : pathname.startsWith("/hr-payroll/claims")
+                            ? locale === "ar"
+                              ? "مطالبات الموظفين"
+                              : "Employee claims"
+                            : pathname.startsWith("/hr-payroll/beneficiaries")
+                              ? locale === "ar"
+                                ? "المستفيدون"
+                                : "Beneficiaries"
+                              : locale === "ar"
+                                ? "الرواتب"
+                                : "Payroll"}
+                  </span>
+                </>
               ) : pathname.startsWith("/employees") ? (
                 <>
                   <span className="font-medium text-slate-700">
@@ -2061,21 +2221,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   ? locale === "ar"
                     ? "وحدة المساعد الذكي غير مفعلة"
                     : "AI Assistant Add-on Not Enabled"
-                  : locale === "ar"
-                    ? "الوصول مقيد"
-                    : "Access Restricted"}
+                  : hrRouteBlockedByModule
+                    ? locale === "ar"
+                      ? "وحدة الموارد البشرية والرواتب غير مفعلة"
+                      : "HR & Payroll Premium Add-on Not Enabled"
+                    : locale === "ar"
+                      ? "الوصول مقيد"
+                      : "Access Restricted"}
               </h2>
               <p className="mt-1.5 text-xs text-slate-500">
                 {aiRouteBlockedByModule
                   ? locale === "ar"
                     ? "المساعد الذكي وحدة اختيارية في النظام. يمكن للمدير تفعيلها ومنح الصلاحية من الإعدادات ← مدير التطبيقات."
                     : "AI Assistant is an optional SaaS module. An administrator can enable and grant access in Settings → Apps Manager."
-                  : locale === "ar"
-                    ? "لا يملك دورك الحالي صلاحية عرض هذه الوحدة. يرجى التواصل مع مدير النظام."
-                    : "Your assigned role does not have view permission for this module. Contact your administrator."}
+                  : hrRouteBlockedByModule
+                    ? locale === "ar"
+                      ? "وحدة الموارد البشرية والرواتب مخصصة لعملاء باقة البريميوم. يمكن تفعيلها ومنح الصلاحية من الإعدادات ← مدير التطبيقات."
+                      : "HR & Payroll is a Premium SaaS add-on module. An administrator can enable and grant access in Settings → Apps Manager."
+                    : locale === "ar"
+                      ? "لا يملك دورك الحالي صلاحية عرض هذه الوحدة. يرجى التواصل مع مدير النظام."
+                      : "Your assigned role does not have view permission for this module. Contact your administrator."}
               </p>
               <div className="mt-4 flex flex-wrap justify-center gap-2">
-                {aiRouteBlockedByModule && can("settings", "edit") && (
+                {(aiRouteBlockedByModule || hrRouteBlockedByModule) && can("settings", "edit") && (
                   <Link
                     href="/settings/apps"
                     className="inline-flex items-center gap-1.5 rounded-xs bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
