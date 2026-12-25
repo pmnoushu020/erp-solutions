@@ -4,6 +4,7 @@ import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { round2, toNumber } from "@/lib/calculations";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
 import { requireAuthorizedUser } from "@/lib/auth";
+import { syncAllSuppliersAndPayableAccounts } from "@/lib/supplier-ledger-sync";
 
 async function generateNextInvoiceNumber(workspaceId: string): Promise<string> {
   const latest = await prisma.purchaseInvoice.findFirst({
@@ -23,7 +24,8 @@ export async function GET() {
     if (auth.errorResponse) return auth.errorResponse;
 
     const workspace = await getOrCreateDefaultWorkspace();
-    const [invoices, suppliers, products, warehouses] = await Promise.all([
+    const [accountCodes, invoices, suppliers, products, warehouses] = await Promise.all([
+      syncAllSuppliersAndPayableAccounts(workspace.id),
       prisma.purchaseInvoice.findMany({
         where: { workspaceId: workspace.id },
         orderBy: [{ createdAt: "desc" }],
@@ -49,7 +51,15 @@ export async function GET() {
       }),
     ]);
 
-    return NextResponse.json({ invoices, suppliers, products, warehouses });
+    return NextResponse.json({
+      invoices,
+      suppliers: suppliers.map((s) => ({
+        ...s,
+        accountCode: accountCodes[s.id] ?? null,
+      })),
+      products,
+      warehouses,
+    });
   } catch (error) {
     return handleApiError(error, "Failed to load purchase invoices");
   }
