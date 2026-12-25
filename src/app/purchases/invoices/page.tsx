@@ -6,6 +6,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
 import { SupplierFormModal } from "@/components/purchases/SupplierFormModal";
+import { ProductFormModal } from "@/components/inventory/ProductFormModal";
 
 interface InvoiceAttachment { name: string; url: string; size: number; type: string; }
 interface SupplierOption { id: string; name: string; nameAr: string | null; supplierCode: string; paymentTerms?: number; accountCode?: string | null; }
@@ -108,6 +109,7 @@ export default function PurchaseInvoicesPage() {
   const [items, setItems] = useState<DraftItem[]>([newItem(defaultTax)]);
   const [saving, setSaving] = useState(false);
   const [showSupplierModal, setShowSupplierModal] = useState(false);
+  const [showProductModal, setShowProductModal] = useState(false);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -545,36 +547,43 @@ export default function PurchaseInvoicesPage() {
               </div>
 
               <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/50 p-3.5">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h4 className="text-xs font-bold uppercase text-slate-700">{isAr ? "الأصناف" : "Items"}</h4>
-                  <button type="button" onClick={() => setItems((p) => [...p, newItem(defaultTax)])} className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                    <Plus className="h-3.5 w-3.5" /> {isAr ? "إضافة صنف" : "Add Item"}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowProductModal(true)}
+                      className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> {isAr ? "إضافة منتج / خدمة" : "Add Product / Service"}
+                    </button>
+                    <button type="button" onClick={() => setItems((p) => [...p, newItem(defaultTax)])} className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">
+                      <Plus className="h-3.5 w-3.5" /> {isAr ? "إضافة صنف" : "Add Item"}
+                    </button>
+                  </div>
                 </div>
                 {items.map((it) => (
                   <div key={it.key} className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 bg-white p-2.5 sm:grid-cols-12 sm:items-end">
                     <div className="sm:col-span-5">
-                      {products.length > 0 && (
-                        <select
-                          value={it.productId}
-                          onChange={(e) => {
-                            const prod = products.find((p) => p.id === e.target.value);
-                            setItems((prev) =>
-                              prev.map((row) =>
-                                row.key !== it.key
-                                  ? row
-                                  : prod
-                                    ? { ...row, productId: prod.id, description: isAr && prod.nameAr ? prod.nameAr : prod.name, unit: prod.unit, unitCost: String(Number(prod.costPrice)), taxRate: String(Number(prod.taxRate)) }
-                                    : { ...row, productId: "" }
-                              )
-                            );
-                          }}
-                          className="mb-1 w-full rounded border border-slate-200 bg-slate-50 px-2 py-1 text-xs"
-                        >
-                          <option value="">{isAr ? "-- اختر منتج --" : "-- Select product --"}</option>
-                          {products.map((p) => <option key={p.id} value={p.id}>{p.code} — {isAr && p.nameAr ? p.nameAr : p.name}</option>)}
-                        </select>
-                      )}
+                      <select
+                        value={it.productId}
+                        onChange={(e) => {
+                          const prod = products.find((p) => p.id === e.target.value);
+                          setItems((prev) =>
+                            prev.map((row) =>
+                              row.key !== it.key
+                                ? row
+                                : prod
+                                  ? { ...row, productId: prod.id, description: isAr && prod.nameAr ? prod.nameAr : prod.name, unit: prod.unit, unitCost: String(Number(prod.costPrice)), taxRate: String(Number(prod.taxRate)) }
+                                  : { ...row, productId: "" }
+                            )
+                          );
+                        }}
+                        className="mb-1 w-full rounded border border-slate-200 bg-slate-50 px-2 py-1 text-xs"
+                      >
+                        <option value="">{isAr ? "-- اختر منتج --" : "-- Select product --"}</option>
+                        {products.map((p) => <option key={p.id} value={p.id}>{p.code} — {isAr && p.nameAr ? p.nameAr : p.name}</option>)}
+                      </select>
                       <input type="text" value={it.description} onChange={(e) => setItems((prev) => prev.map((r) => (r.key === it.key ? { ...r, description: e.target.value } : r)))} placeholder={isAr ? "وصف الصنف" : "Description"} className="w-full rounded border border-slate-300 px-2.5 py-1.5 text-xs" />
                     </div>
                     <div className="sm:col-span-2">
@@ -782,6 +791,54 @@ export default function PurchaseInvoicesPage() {
             typeof created.paymentTerms === "number" ? created.paymentTerms : 30;
           setPaymentTerms(String(effectiveTerms));
           setDueDate(calcDueDate(issueDate, effectiveTerms));
+        }}
+      />
+
+      <ProductFormModal
+        open={showProductModal}
+        onClose={() => setShowProductModal(false)}
+        onSaved={(created) => {
+          const nextOption: ProductOption = {
+            id: created.id,
+            code: created.code,
+            name: created.name,
+            nameAr: created.nameAr,
+            unit: created.unit,
+            costPrice: created.costPrice,
+            taxRate: created.taxRate,
+          };
+          setProducts((prev) => [...prev, nextOption]);
+          const desc = isAr && created.nameAr ? created.nameAr : created.name;
+          setItems((prev) => {
+            const emptyIdx = prev.findIndex(
+              (r) => !r.productId && r.description.trim() === ""
+            );
+            if (emptyIdx !== -1) {
+              return prev.map((r, idx) =>
+                idx === emptyIdx
+                  ? {
+                      ...r,
+                      productId: created.id,
+                      description: desc,
+                      unit: created.unit || "Pcs",
+                      unitCost: String(Number(created.costPrice)),
+                      taxRate: String(Number(created.taxRate)),
+                    }
+                  : r
+              );
+            }
+            return [
+              ...prev,
+              {
+                ...newItem(defaultTax),
+                productId: created.id,
+                description: desc,
+                unit: created.unit || "Pcs",
+                unitCost: String(Number(created.costPrice)),
+                taxRate: String(Number(created.taxRate)),
+              },
+            ];
+          });
         }}
       />
     </div>
