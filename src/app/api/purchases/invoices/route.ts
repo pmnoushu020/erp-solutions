@@ -5,17 +5,21 @@ import { round2, toNumber } from "@/lib/calculations";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
 import { requireAuthorizedUser } from "@/lib/auth";
 import { syncAllSuppliersAndPayableAccounts } from "@/lib/supplier-ledger-sync";
+import {
+  createWithAutoCodeRetry,
+  pickNextSequentialCode,
+} from "@/lib/code-generator";
 
 async function generateNextInvoiceNumber(workspaceId: string): Promise<string> {
-  const latest = await prisma.purchaseInvoice.findFirst({
+  const existing = await prisma.purchaseInvoice.findMany({
     where: { workspaceId, invoiceNumber: { startsWith: "PI-" } },
-    orderBy: { invoiceNumber: "desc" },
     select: { invoiceNumber: true },
   });
-  if (!latest) return "PI-0001";
-  const m = latest.invoiceNumber.match(/PI-(\d+)/);
-  const next = m ? Number.parseInt(m[1], 10) + 1 : 1;
-  return `PI-${String(next).padStart(4, "0")}`;
+  return pickNextSequentialCode(
+    existing.map((i) => i.invoiceNumber),
+    "PI-",
+    4
+  );
 }
 
 export async function GET() {
@@ -80,9 +84,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const invoiceNumber =
-      cleanOptionalString(body.invoiceNumber) ??
-      (await generateNextInvoiceNumber(workspace.id));
+    const manualInvoiceNumber = cleanOptionalString(body.invoiceNumber);
     const defaultTaxRate = round2(
       Math.max(0, Math.min(100, toNumber(body.taxRate, Number(workspace.defaultTaxRate))))
     );
@@ -135,39 +137,44 @@ export async function POST(request: NextRequest) {
       ? new Date(String(body.dueDate))
       : new Date(issueDate.getTime() + paymentTerms * 86400000);
 
-    const invoice = await prisma.purchaseInvoice.create({
-      data: {
-        workspaceId: workspace.id,
-        invoiceNumber,
-        supplierId,
-        warehouse: cleanOptionalString(body.warehouse),
-        status: cleanOptionalString(body.status) ?? "DRAFT",
-        issueDate: Number.isNaN(issueDate.getTime()) ? new Date() : issueDate,
-        paymentTerms,
-        dueDate: Number.isNaN(dueDate.getTime()) ? new Date() : dueDate,
-        currency: cleanOptionalString(body.currency) ?? workspace.defaultCurrency,
-        taxRate: defaultTaxRate,
-        subtotal,
-        discountType,
-        discountValue,
-        discountAmount,
-        taxAmount,
-        shippingFee,
-        adjustmentLabel,
-        adjustmentAmount,
-        depositAmount,
-        total,
-        referenceNo: cleanOptionalString(body.referenceNo),
-        notes: cleanOptionalString(body.notes),
-        terms: cleanOptionalString(body.terms),
-        attachments: Array.isArray(body.attachments) ? body.attachments : undefined,
-        items: items.length > 0 ? { create: items } : undefined,
-      },
-      include: {
-        supplier: { select: { id: true, name: true, nameAr: true, supplierCode: true } },
-        items: true,
-      },
-    });
+    const invoice = await createWithAutoCodeRetry(
+      manualInvoiceNumber,
+      () => generateNextInvoiceNumber(workspace.id),
+      (invoiceNumber) =>
+        prisma.purchaseInvoice.create({
+          data: {
+            workspaceId: workspace.id,
+            invoiceNumber,
+            supplierId,
+            warehouse: cleanOptionalString(body.warehouse),
+            status: cleanOptionalString(body.status) ?? "DRAFT",
+            issueDate: Number.isNaN(issueDate.getTime()) ? new Date() : issueDate,
+            paymentTerms,
+            dueDate: Number.isNaN(dueDate.getTime()) ? new Date() : dueDate,
+            currency: cleanOptionalString(body.currency) ?? workspace.defaultCurrency,
+            taxRate: defaultTaxRate,
+            subtotal,
+            discountType,
+            discountValue,
+            discountAmount,
+            taxAmount,
+            shippingFee,
+            adjustmentLabel,
+            adjustmentAmount,
+            depositAmount,
+            total,
+            referenceNo: cleanOptionalString(body.referenceNo),
+            notes: cleanOptionalString(body.notes),
+            terms: cleanOptionalString(body.terms),
+            attachments: Array.isArray(body.attachments) ? body.attachments : undefined,
+            items: items.length > 0 ? { create: items } : undefined,
+          },
+          include: {
+            supplier: { select: { id: true, name: true, nameAr: true, supplierCode: true } },
+            items: true,
+          },
+        })
+    );
 
     return NextResponse.json({ invoice }, { status: 201 });
   } catch (error) {

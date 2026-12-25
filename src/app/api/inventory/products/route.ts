@@ -4,17 +4,21 @@ import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { round2, toNumber } from "@/lib/calculations";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
 import { requireAuthorizedUser } from "@/lib/auth";
+import {
+  createWithAutoCodeRetry,
+  pickNextSequentialCode,
+} from "@/lib/code-generator";
 
 async function generateNextProductCode(workspaceId: string): Promise<string> {
-  const latest = await prisma.product.findFirst({
+  const existing = await prisma.product.findMany({
     where: { workspaceId, code: { startsWith: "PRD-" } },
-    orderBy: { code: "desc" },
     select: { code: true },
   });
-  if (!latest) return "PRD-0001";
-  const match = latest.code.match(/PRD-(\d+)/);
-  const nextNum = match ? Number.parseInt(match[1], 10) + 1 : 1;
-  return `PRD-${String(nextNum).padStart(4, "0")}`;
+  return pickNextSequentialCode(
+    existing.map((p) => p.code),
+    "PRD-",
+    4
+  );
 }
 
 export async function GET() {
@@ -107,43 +111,46 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const code =
-      cleanOptionalString(body.code) ??
-      (await generateNextProductCode(workspace.id));
+    const manualCode = cleanOptionalString(body.code);
 
-    const product = await prisma.product.create({
-      data: {
-        workspaceId: workspace.id,
-        code,
-        barcode: cleanOptionalString(body.barcode),
-        type: body.type === "SERVICE" ? "SERVICE" : "PRODUCT",
-        name,
-        nameAr: cleanOptionalString(body.nameAr),
-        description: cleanOptionalString(body.description),
-        category: cleanOptionalString(body.category),
-        brand: cleanOptionalString(body.brand),
-        itemGroupId: cleanOptionalString(body.itemGroupId),
-        unit: cleanOptionalString(body.unit) ?? "Pcs",
-        costPrice: round2(Math.max(0, toNumber(body.costPrice, 0))),
-        sellingPrice: round2(Math.max(0, toNumber(body.sellingPrice, 0))),
-        taxRate: round2(
-          Math.max(
-            0,
-            Math.min(
-              100,
-              toNumber(body.taxRate, Number(workspace.defaultTaxRate))
-            )
-          )
-        ),
-        stockQty: round2(Math.max(0, toNumber(body.stockQty, 0))),
-        lowStockAlert: round2(Math.max(0, toNumber(body.lowStockAlert, 5))),
-        imageUrl: cleanOptionalString(body.imageUrl),
-        isActive: body.isActive !== false,
-      },
-      include: {
-        itemGroup: { select: { id: true, name: true, nameAr: true } },
-      },
-    });
+    const product = await createWithAutoCodeRetry(
+      manualCode,
+      () => generateNextProductCode(workspace.id),
+      (code) =>
+        prisma.product.create({
+          data: {
+            workspaceId: workspace.id,
+            code,
+            barcode: cleanOptionalString(body.barcode),
+            type: body.type === "SERVICE" ? "SERVICE" : "PRODUCT",
+            name,
+            nameAr: cleanOptionalString(body.nameAr),
+            description: cleanOptionalString(body.description),
+            category: cleanOptionalString(body.category),
+            brand: cleanOptionalString(body.brand),
+            itemGroupId: cleanOptionalString(body.itemGroupId),
+            unit: cleanOptionalString(body.unit) ?? "Pcs",
+            costPrice: round2(Math.max(0, toNumber(body.costPrice, 0))),
+            sellingPrice: round2(Math.max(0, toNumber(body.sellingPrice, 0))),
+            taxRate: round2(
+              Math.max(
+                0,
+                Math.min(
+                  100,
+                  toNumber(body.taxRate, Number(workspace.defaultTaxRate))
+                )
+              )
+            ),
+            stockQty: round2(Math.max(0, toNumber(body.stockQty, 0))),
+            lowStockAlert: round2(Math.max(0, toNumber(body.lowStockAlert, 5))),
+            imageUrl: cleanOptionalString(body.imageUrl),
+            isActive: body.isActive !== false,
+          },
+          include: {
+            itemGroup: { select: { id: true, name: true, nameAr: true } },
+          },
+        })
+    );
 
     return NextResponse.json({ product }, { status: 201 });
   } catch (error) {

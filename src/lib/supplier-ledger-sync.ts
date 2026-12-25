@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { pickNextSequentialCode } from "@/lib/code-generator";
 import { ensureStarterChartOfAccounts } from "@/lib/accounting";
 
 function asObj(raw: unknown): Record<string, unknown> {
@@ -111,20 +112,11 @@ async function generateNextSyncSupplierCode(workspaceId: string): Promise<string
     where: { workspaceId, supplierCode: { startsWith: "SUP-" } },
     select: { supplierCode: true },
   });
-  let maxNum = 0;
-  for (const s of existing) {
-    const m = s.supplierCode.match(/SUP-(\d+)/);
-    if (m) {
-      const n = Number.parseInt(m[1], 10);
-      if (Number.isFinite(n) && n > maxNum) maxNum = n;
-    }
-  }
-  let seq = maxNum + 1;
-  const used = new Set(existing.map((s) => s.supplierCode));
-  while (used.has(`SUP-${String(seq).padStart(4, "0")}`)) {
-    seq += 1;
-  }
-  return `SUP-${String(seq).padStart(4, "0")}`;
+  return pickNextSequentialCode(
+    existing.map((s) => s.supplierCode),
+    "SUP-",
+    4
+  );
 }
 
 /**

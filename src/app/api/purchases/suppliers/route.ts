@@ -9,17 +9,21 @@ import {
   syncAllSuppliersAndPayableAccounts,
   syncSupplierCreated,
 } from "@/lib/supplier-ledger-sync";
+import {
+  createWithAutoCodeRetry,
+  pickNextSequentialCode,
+} from "@/lib/code-generator";
 
 async function generateNextSupplierCode(workspaceId: string): Promise<string> {
-  const latest = await prisma.supplier.findFirst({
+  const existing = await prisma.supplier.findMany({
     where: { workspaceId, supplierCode: { startsWith: "SUP-" } },
-    orderBy: { supplierCode: "desc" },
     select: { supplierCode: true },
   });
-  if (!latest) return "SUP-0001";
-  const m = latest.supplierCode.match(/SUP-(\d+)/);
-  const next = m ? Number.parseInt(m[1], 10) + 1 : 1;
-  return `SUP-${String(next).padStart(4, "0")}`;
+  return pickNextSequentialCode(
+    existing.map((s) => s.supplierCode),
+    "SUP-",
+    4
+  );
 }
 
 export async function GET() {
@@ -72,41 +76,44 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const supplierCode =
-      cleanOptionalString(body.supplierCode) ??
-      (await generateNextSupplierCode(workspace.id));
+    const manualCode = cleanOptionalString(body.supplierCode);
 
-    const supplier = await prisma.supplier.create({
-      data: {
-        workspaceId: workspace.id,
-        supplierCode,
-        type: body.type === "INDIVIDUAL" ? "INDIVIDUAL" : "BUSINESS",
-        name,
-        nameAr: cleanOptionalString(body.nameAr),
-        contactPerson: cleanOptionalString(body.contactPerson),
-        email: cleanOptionalString(body.email),
-        phone: cleanOptionalString(body.phone),
-        vatNumber: cleanOptionalString(body.vatNumber),
-        crNumber: cleanOptionalString(body.crNumber),
-        address: cleanOptionalString(body.address),
-        city: cleanOptionalString(body.city),
-        country: cleanOptionalString(body.country) ?? "SA",
-        currency: cleanOptionalString(body.currency) ?? workspace.defaultCurrency,
-        paymentTerms: Math.max(0, Math.round(toNumber(body.paymentTerms, 30))),
-        openingBalance: round2(toNumber(body.openingBalance, 0)),
-        openingBalanceDate: body.openingBalanceDate
-          ? new Date(String(body.openingBalanceDate))
-          : null,
-        bankName: cleanOptionalString(body.bankName),
-        accountName: cleanOptionalString(body.accountName),
-        accountNumber: cleanOptionalString(body.accountNumber),
-        iban: cleanOptionalString(body.iban),
-        swiftCode: cleanOptionalString(body.swiftCode),
-        attachments: Array.isArray(body.attachments) ? body.attachments : undefined,
-        notes: cleanOptionalString(body.notes),
-        isActive: body.isActive !== false,
-      },
-    });
+    const supplier = await createWithAutoCodeRetry(
+      manualCode,
+      () => generateNextSupplierCode(workspace.id),
+      (supplierCode) =>
+        prisma.supplier.create({
+          data: {
+            workspaceId: workspace.id,
+            supplierCode,
+            type: body.type === "INDIVIDUAL" ? "INDIVIDUAL" : "BUSINESS",
+            name,
+            nameAr: cleanOptionalString(body.nameAr),
+            contactPerson: cleanOptionalString(body.contactPerson),
+            email: cleanOptionalString(body.email),
+            phone: cleanOptionalString(body.phone),
+            vatNumber: cleanOptionalString(body.vatNumber),
+            crNumber: cleanOptionalString(body.crNumber),
+            address: cleanOptionalString(body.address),
+            city: cleanOptionalString(body.city),
+            country: cleanOptionalString(body.country) ?? "SA",
+            currency: cleanOptionalString(body.currency) ?? workspace.defaultCurrency,
+            paymentTerms: Math.max(0, Math.round(toNumber(body.paymentTerms, 30))),
+            openingBalance: round2(toNumber(body.openingBalance, 0)),
+            openingBalanceDate: body.openingBalanceDate
+              ? new Date(String(body.openingBalanceDate))
+              : null,
+            bankName: cleanOptionalString(body.bankName),
+            accountName: cleanOptionalString(body.accountName),
+            accountNumber: cleanOptionalString(body.accountNumber),
+            iban: cleanOptionalString(body.iban),
+            swiftCode: cleanOptionalString(body.swiftCode),
+            attachments: Array.isArray(body.attachments) ? body.attachments : undefined,
+            notes: cleanOptionalString(body.notes),
+            isActive: body.isActive !== false,
+          },
+        })
+    );
 
     const linkedAcc = await syncSupplierCreated(workspace.id, {
       id: supplier.id,
