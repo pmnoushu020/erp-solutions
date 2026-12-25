@@ -105,8 +105,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
+  const [clickedTab, setClickedTab] = useState<string | null>(null);
+  const [clickedSubHref, setClickedSubHref] = useState<string | null>(null);
 
   useEffect(() => {
+    setClickedTab(null);
+    setClickedSubHref(null);
     if (pathname.startsWith("/ai-assistant")) {
       setDashboardOpen(false);
       setSalesOpen(false);
@@ -626,6 +630,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const handleAiTabClick = () => {
+    setClickedTab("ai");
     if (aiOpen) {
       setAiOpen(false);
     } else {
@@ -634,6 +639,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const handleDashboardTabClick = () => {
+    setClickedTab("dashboard");
     if (dashboardOpen) {
       setDashboardOpen(false);
     } else {
@@ -642,6 +648,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const handleSalesTabClick = () => {
+    setClickedTab("sales");
     if (salesOpen) {
       setSalesOpen(false);
     } else {
@@ -650,6 +657,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const handleClientsTabClick = () => {
+    setClickedTab("clients");
     if (clientsOpen) {
       setClientsOpen(false);
     } else {
@@ -658,6 +666,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const handleInventoryTabClick = () => {
+    setClickedTab("inventory");
     if (inventoryOpen) {
       setInventoryOpen(false);
     } else {
@@ -666,6 +675,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const handlePurchasesTabClick = () => {
+    setClickedTab("purchases");
     if (purchasesOpen) {
       setPurchasesOpen(false);
     } else {
@@ -674,6 +684,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const handleFinanceTabClick = () => {
+    setClickedTab("finance");
     if (financeOpen) {
       setFinanceOpen(false);
     } else {
@@ -682,6 +693,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const handleAccountingTabClick = () => {
+    setClickedTab("accounting");
     if (accountingOpen) {
       setAccountingOpen(false);
     } else {
@@ -690,6 +702,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const handleEmployeesTabClick = () => {
+    setClickedTab("employees");
     if (employeesOpen) {
       setEmployeesOpen(false);
     } else {
@@ -698,6 +711,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const handleReportsTabClick = () => {
+    setClickedTab("reports");
     if (reportsOpen) {
       setReportsOpen(false);
     } else {
@@ -706,6 +720,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const handleTemplatesTabClick = () => {
+    setClickedTab("templates");
     if (templatesOpen) {
       setTemplatesOpen(false);
     } else {
@@ -714,11 +729,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const handleSettingsTabClick = () => {
+    setClickedTab("settings");
     if (settingsOpen) {
       setSettingsOpen(false);
     } else {
       closeAllMenus("settings");
     }
+  };
+
+  const handleSubItemClick = (href: string) => {
+    setClickedSubHref(href);
+    if (href.startsWith("/ai-assistant")) {
+      setClickedTab("ai");
+    } else {
+      const mod = pathToModuleKey(href);
+      if (mod) setClickedTab(mod);
+    }
+    setMobileOpen(false);
   };
 
   const connected = isOnline && dbConnected;
@@ -777,23 +804,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     (typeof businessObj.logoDataUrl === "string" && businessObj.logoDataUrl) ||
     "";
   const showLogoInSidebar = brandingObj.showLogoInSidebar !== false;
-  const navTabCls = (isExact: boolean, isSection: boolean) =>
-    `flex flex-1 items-center justify-between rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors ${
-      isExact
-        ? "border-s-2 border-emerald-600 bg-white font-semibold text-black shadow-2xs"
-        : isSection
-          ? "bg-[#e5e7eb] font-semibold text-black"
-          : "text-black hover:bg-black/[0.05] hover:text-black"
+  const navTabCls = (tabKey: string, isSection: boolean) => {
+    const highlighted = clickedTab ? clickedTab === tabKey : isSection;
+    return `flex flex-1 items-center justify-between rounded-md px-2.5 py-1.5 text-[13px] transition-colors ${
+      highlighted
+        ? "bg-[#dbeafe] font-semibold text-black"
+        : "font-medium text-black hover:bg-[#e5e7eb] hover:text-black"
     }`;
+  };
   const navChevronCls =
     "rounded-xs p-1.5 text-slate-600 transition hover:bg-black/[0.06] hover:text-black";
   const subListCls = "mt-1 space-y-0.5 border-s border-slate-300 ps-2 ms-3";
-  const subItemCls = (isActive: boolean, justifyBetween = false) =>
-    `flex items-center ${justifyBetween ? "justify-between " : ""}gap-2 rounded-md px-2.5 py-1.5 text-[12.5px] transition-colors ${
-      isActive
-        ? "border-s-2 border-emerald-600 bg-white font-semibold text-black shadow-2xs"
-        : "font-normal text-black hover:bg-black/[0.05] hover:text-black"
+  const subItemCls = (href: string, isActive: boolean, justifyBetween = false) => {
+    const highlighted = clickedSubHref ? clickedSubHref === href : isActive;
+    return `flex items-center ${justifyBetween ? "justify-between " : ""}gap-2 rounded-md px-2.5 py-1.5 text-[12.5px] transition-colors ${
+      highlighted
+        ? "bg-[#dbeafe] font-semibold text-black"
+        : "font-normal text-black hover:bg-[#e5e7eb] hover:text-black"
     }`;
+  };
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-[#F3F4F6] text-black select-none">
@@ -827,7 +856,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={handleDashboardTabClick}
-            className={navTabCls(pathname === "/dashboard", pathname.startsWith("/dashboard"))}
+            className={navTabCls("dashboard", pathname.startsWith("/dashboard"))}
           >
             <span className="flex items-center gap-2.5">
               <Home className="h-4 w-4 shrink-0" />
@@ -857,8 +886,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    onClick={() => setMobileOpen(false)}
-                    className={subItemCls(item.isActive)}
+                    onClick={() => handleSubItemClick(item.href)}
+                    className={subItemCls(item.href, item.isActive)}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{item.label}</span>
@@ -878,7 +907,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={handleSalesTabClick}
-            className={navTabCls(pathname === "/sales", pathname.startsWith("/sales"))}
+            className={navTabCls("sales", pathname.startsWith("/sales"))}
           >
             <span className="flex items-center gap-2.5">
               <Briefcase className="h-4 w-4 shrink-0" />
@@ -909,8 +938,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    onClick={() => setMobileOpen(false)}
-                    className={subItemCls(item.isActive)}
+                    onClick={() => handleSubItemClick(item.href)}
+                    className={subItemCls(item.href, item.isActive)}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{item.label}</span>
@@ -930,7 +959,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={handleClientsTabClick}
-            className={navTabCls(pathname === "/clients", pathname.startsWith("/clients"))}
+            className={navTabCls("clients", pathname.startsWith("/clients"))}
           >
             <span className="flex items-center gap-2.5">
               <Users className="h-4 w-4 shrink-0" />
@@ -961,8 +990,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    onClick={() => setMobileOpen(false)}
-                    className={subItemCls(item.isActive)}
+                    onClick={() => handleSubItemClick(item.href)}
+                    className={subItemCls(item.href, item.isActive)}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{item.label}</span>
@@ -982,7 +1011,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={handleInventoryTabClick}
-            className={navTabCls(pathname === "/inventory", pathname.startsWith("/inventory"))}
+            className={navTabCls("inventory", pathname.startsWith("/inventory"))}
           >
             <span className="flex items-center gap-2.5">
               <Package className="h-4 w-4 shrink-0" />
@@ -1015,8 +1044,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    onClick={() => setMobileOpen(false)}
-                    className={subItemCls(item.isActive)}
+                    onClick={() => handleSubItemClick(item.href)}
+                    className={subItemCls(item.href, item.isActive)}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{item.label}</span>
@@ -1036,7 +1065,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={handlePurchasesTabClick}
-            className={navTabCls(pathname === "/purchases", pathname.startsWith("/purchases"))}
+            className={navTabCls("purchases", pathname.startsWith("/purchases"))}
           >
             <span className="flex items-center gap-2.5">
               <Truck className="h-4 w-4 shrink-0" />
@@ -1069,8 +1098,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    onClick={() => setMobileOpen(false)}
-                    className={subItemCls(item.isActive)}
+                    onClick={() => handleSubItemClick(item.href)}
+                    className={subItemCls(item.href, item.isActive)}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{item.label}</span>
@@ -1090,7 +1119,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={handleFinanceTabClick}
-            className={navTabCls(false, pathname.startsWith("/finance"))}
+            className={navTabCls("finance", pathname.startsWith("/finance"))}
           >
             <span className="flex items-center gap-2.5">
               <Landmark className="h-4 w-4 shrink-0" />
@@ -1121,8 +1150,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    onClick={() => setMobileOpen(false)}
-                    className={subItemCls(item.isActive)}
+                    onClick={() => handleSubItemClick(item.href)}
+                    className={subItemCls(item.href, item.isActive)}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{item.label}</span>
@@ -1142,7 +1171,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={handleAccountingTabClick}
-            className={navTabCls(pathname === "/accounting", pathname.startsWith("/accounting"))}
+            className={navTabCls("accounting", pathname.startsWith("/accounting"))}
           >
             <span className="flex items-center gap-2.5">
               <Banknote className="h-4 w-4 shrink-0" />
@@ -1175,8 +1204,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    onClick={() => setMobileOpen(false)}
-                    className={subItemCls(item.isActive)}
+                    onClick={() => handleSubItemClick(item.href)}
+                    className={subItemCls(item.href, item.isActive)}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{item.label}</span>
@@ -1196,7 +1225,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={handleEmployeesTabClick}
-            className={navTabCls(false, pathname.startsWith("/employees"))}
+            className={navTabCls("employees", pathname.startsWith("/employees"))}
           >
             <span className="flex items-center gap-2.5">
               <UserCog className="h-4 w-4 shrink-0" />
@@ -1229,8 +1258,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    onClick={() => setMobileOpen(false)}
-                    className={subItemCls(item.isActive)}
+                    onClick={() => handleSubItemClick(item.href)}
+                    className={subItemCls(item.href, item.isActive)}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{item.label}</span>
@@ -1250,7 +1279,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={handleReportsTabClick}
-            className={navTabCls(false, pathname.startsWith("/reports"))}
+            className={navTabCls("reports", pathname.startsWith("/reports"))}
           >
             <span className="flex items-center gap-2.5">
               <BarChart3 className="h-4 w-4 shrink-0" />
@@ -1281,8 +1310,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    onClick={() => setMobileOpen(false)}
-                    className={subItemCls(item.isActive, true)}
+                    onClick={() => handleSubItemClick(item.href)}
+                    className={subItemCls(item.href, item.isActive, true)}
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
                       <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -1307,7 +1336,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={handleTemplatesTabClick}
-            className={navTabCls(false, pathname.startsWith("/templates"))}
+            className={navTabCls("templates", pathname.startsWith("/templates"))}
           >
             <span className="flex items-center gap-2.5">
               <FileText className="h-4 w-4 shrink-0" />
@@ -1340,8 +1369,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    onClick={() => setMobileOpen(false)}
-                    className={subItemCls(item.isActive)}
+                    onClick={() => handleSubItemClick(item.href)}
+                    className={subItemCls(item.href, item.isActive)}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{item.label}</span>
@@ -1361,7 +1390,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={handleSettingsTabClick}
-            className={navTabCls(false, pathname.startsWith("/settings"))}
+            className={navTabCls("settings", pathname.startsWith("/settings"))}
           >
             <span className="flex items-center gap-2.5">
               <Settings className="h-4 w-4 shrink-0" />
@@ -1394,8 +1423,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    onClick={() => setMobileOpen(false)}
-                    className={subItemCls(item.isActive, true)}
+                    onClick={() => handleSubItemClick(item.href)}
+                    className={subItemCls(item.href, item.isActive, true)}
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
                       <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -1420,7 +1449,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={handleAiTabClick}
-                className={navTabCls(pathname === "/ai-assistant", pathname.startsWith("/ai-assistant"))}
+                className={navTabCls("ai", pathname.startsWith("/ai-assistant"))}
               >
                 <span className="flex items-center gap-2.5">
                   <Sparkles className="h-4.5 w-4.5 shrink-0 text-emerald-600" />
@@ -1450,8 +1479,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <li key={item.href}>
                       <Link
                         href={item.href}
-                        onClick={() => setMobileOpen(false)}
-                        className={subItemCls(item.isActive)}
+                        onClick={() => handleSubItemClick(item.href)}
+                        className={subItemCls(item.href, item.isActive)}
                       >
                         <Icon className="h-3.5 w-3.5 shrink-0" />
                         <span className="truncate">{item.label}</span>
