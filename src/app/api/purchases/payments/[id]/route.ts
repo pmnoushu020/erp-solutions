@@ -6,6 +6,7 @@ import { requireAuthorizedUser } from "@/lib/auth";
 import {
   deleteSupplierPaymentJournal,
   readPurchaseJournalLinks,
+  syncPurchaseInvoiceJournal,
   syncSupplierPaymentJournal,
 } from "@/lib/purchase-journal";
 import { recalcAccountBalance } from "@/lib/finance";
@@ -23,7 +24,7 @@ async function recalcInvoicePaidAmount(purchaseInvoiceId: string) {
   const paid = round2(Number(agg._sum.amount ?? 0));
   const inv = await prisma.purchaseInvoice.findUnique({
     where: { id: purchaseInvoiceId },
-    select: { total: true, status: true },
+    select: { workspaceId: true, total: true, status: true },
   });
   if (!inv) return;
   const total = Number(inv.total);
@@ -32,6 +33,7 @@ async function recalcInvoicePaidAmount(purchaseInvoiceId: string) {
     where: { id: purchaseInvoiceId },
     data: { paidAmount: paid, status: nextStatus },
   });
+  await syncPurchaseInvoiceJournal(inv.workspaceId, purchaseInvoiceId);
 }
 
 export async function PATCH(request: NextRequest, context: RouteContext) {

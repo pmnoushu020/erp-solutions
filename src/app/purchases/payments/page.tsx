@@ -13,12 +13,17 @@ import {
   LineChart,
   PieChart,
   SlidersHorizontal,
+  Printer,
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
+import {
+  SupplierPaymentReceiptModal,
+  type ReceiptPaymentData,
+} from "@/components/purchases/SupplierPaymentReceiptModal";
 
-interface SupplierOption { id: string; name: string; nameAr: string | null; }
+interface SupplierOption { id: string; name: string; nameAr: string | null; supplierCode?: string | null; phone?: string | null; vatNumber?: string | null; address?: string | null; city?: string | null; }
 interface InvoiceOption { id: string; invoiceNumber: string; supplierId: string; total: string | number; paidAmount: string | number; }
 interface TreasuryOption { id: string; accountCode: string; name: string; nameAr: string | null; type: string; currentBalance: string | number; }
 interface PaymentRecord {
@@ -94,6 +99,7 @@ export default function SuppliersPaymentsPage() {
   const [referenceNo, setReferenceNo] = useState("");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const [viewingPayment, setViewingPayment] = useState<ReceiptPaymentData | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -229,8 +235,9 @@ export default function SuppliersPaymentsPage() {
   const totalPaid = filtered.reduce((sum, p) => sum + Number(p.amount), 0);
 
   return (
-    <div className="space-y-4">
-      {/* Top Bar matching screenshot */}
+    <div>
+      <div className={viewingPayment ? "no-print space-y-4" : "space-y-4"}>
+        {/* Top Bar matching screenshot */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-lg font-bold text-slate-900">
           {isAr ? "المدفوعات" : "Payments"}
@@ -506,6 +513,14 @@ export default function SuppliersPaymentsPage() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setViewingPayment(p)}
+                        title={isAr ? "طباعة إيصال الصرف" : "View / Print Payment Receipt"}
+                        className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-50"
+                      >
+                        <Printer className="h-4 w-4" />
+                      </button>
                       <button type="button" onClick={() => openEdit(p)} className="rounded-lg border border-slate-200 p-1.5 text-slate-600"><Pencil className="h-4 w-4" /></button>
                       <button type="button" onClick={() => void handleDelete(p.id)} className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600"><Trash2 className="h-4 w-4" /></button>
                     </div>
@@ -599,6 +614,13 @@ export default function SuppliersPaymentsPage() {
           </form>
         </div>
       )}
+      </div>
+
+      <SupplierPaymentReceiptModal
+        payment={viewingPayment}
+        treasuries={treasuries}
+        onClose={() => setViewingPayment(null)}
+      />
     </div>
   );
 }

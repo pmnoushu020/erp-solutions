@@ -2,15 +2,20 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Plus, Pencil, Trash2, X, Loader2, CheckCircle2, AlertCircle, CloudUpload, Paperclip, ExternalLink } from "lucide-react";
+import { Plus, Pencil, Trash2, X, Loader2, CheckCircle2, AlertCircle, CloudUpload, Paperclip, ExternalLink, Eye, Wallet } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
 import { SupplierFormModal } from "@/components/purchases/SupplierFormModal";
 import { ProductFormModal } from "@/components/inventory/ProductFormModal";
+import {
+  PurchaseInvoiceVoucherModal,
+  type VoucherInvoiceData,
+} from "@/components/purchases/PurchaseInvoiceVoucherModal";
 
 interface InvoiceAttachment { name: string; url: string; size: number; type: string; }
-interface SupplierOption { id: string; name: string; nameAr: string | null; supplierCode: string; paymentTerms?: number; accountCode?: string | null; }
+interface SupplierOption { id: string; name: string; nameAr: string | null; supplierCode: string; paymentTerms?: number; accountCode?: string | null; phone?: string | null; vatNumber?: string | null; address?: string | null; city?: string | null; }
+interface TreasuryOption { id: string; accountCode: string; name: string; nameAr: string | null; type: string; }
 interface ProductOption { id: string; code: string; name: string; nameAr: string | null; unit: string; costPrice: string | number; taxRate: string | number; }
 interface WarehouseOption { id: string; name: string; nameAr: string | null; }
 interface InvoiceItem {
@@ -79,6 +84,7 @@ export default function PurchaseInvoicesPage() {
   const [suppliers, setSuppliers] = useState<SupplierOption[]>([]);
   const [products, setProducts] = useState<ProductOption[]>([]);
   const [warehouses, setWarehouses] = useState<WarehouseOption[]>([]);
+  const [treasuries, setTreasuries] = useState<TreasuryOption[]>([]);
   const [keyword, setKeyword] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -113,6 +119,71 @@ export default function PurchaseInvoicesPage() {
   const [showSupplierModal, setShowSupplierModal] = useState(false);
   const [showProductModal, setShowProductModal] = useState(false);
 
+  // Printable Voucher Preview + 1-Click Quick Pay state
+  const [viewingInvoice, setViewingInvoice] = useState<VoucherInvoiceData | null>(null);
+  const [payingInvoice, setPayingInvoice] = useState<PurchaseInvoiceRecord | null>(null);
+  const [payAmount, setPayAmount] = useState("0");
+  const [payMethod, setPayMethod] = useState("BANK_TRANSFER");
+  const [payTreasuryId, setPayTreasuryId] = useState("");
+  const [payDate, setPayDate] = useState(new Date().toISOString().slice(0, 10));
+  const [payRef, setPayRef] = useState("");
+  const [payNotes, setPayNotes] = useState("");
+  const [savingPay, setSavingPay] = useState(false);
+  const [payError, setPayError] = useState<string | null>(null);
+
+  const openQuickPay = (inv: PurchaseInvoiceRecord) => {
+    const remaining = Math.max(0, Number(inv.total) - Number(inv.paidAmount));
+    setPayingInvoice(inv);
+    setPayAmount(remaining.toFixed(2));
+    setPayMethod("BANK_TRANSFER");
+    setPayTreasuryId(treasuries[0]?.id ?? "");
+    setPayDate(new Date().toISOString().slice(0, 10));
+    setPayRef("");
+    setPayNotes("");
+    setPayError(null);
+  };
+
+  const handleQuickPaySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!payingInvoice) return;
+    setSavingPay(true);
+    setPayError(null);
+    try {
+      const res = await fetch("/api/purchases/payments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          supplierId: payingInvoice.supplierId,
+          purchaseInvoiceId: payingInvoice.id,
+          treasuryAccountId: payTreasuryId || null,
+          amount: Number(payAmount) || 0,
+          paymentMethod: payMethod,
+          status: "COMPLETED",
+          paymentDate: payDate,
+          referenceNo: payRef.trim() || null,
+          notes: payNotes.trim() || null,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setPayError(json.error || (isAr ? "فشل تسجيل الدفعة" : "Failed to record payment."));
+        return;
+      }
+      setPayingInvoice(null);
+      await loadData();
+      setNotice(
+        isAr
+          ? `تم تسجيل الدفعة ${json.payment?.paymentNumber ?? ""} بنجاح.`
+          : `Payment ${json.payment?.paymentNumber ?? ""} recorded.`
+      );
+      setTimeout(() => setNotice(null), 3500);
+    } catch {
+      setPayError(isAr ? "حدث خطأ في الاتصال" : "Network error recording payment.");
+    } finally {
+      setSavingPay(false);
+    }
+  };
+
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -127,6 +198,7 @@ export default function PurchaseInvoicesPage() {
       setSuppliers(Array.isArray(data.suppliers) ? data.suppliers : []);
       setProducts(Array.isArray(data.products) ? data.products : []);
       setWarehouses(Array.isArray(data.warehouses) ? data.warehouses : []);
+      setTreasuries(Array.isArray(data.treasuryAccounts) ? data.treasuryAccounts : []);
     } catch {
       setError("Network error while loading purchase invoices.");
     } finally {
@@ -339,8 +411,9 @@ export default function PurchaseInvoicesPage() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <div className={viewingInvoice ? "no-print space-y-4" : "space-y-4"}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="text-sm font-medium text-slate-700">
           {filtered.length} {isAr ? "فاتورة" : "invoice(s)"}
         </span>
@@ -440,6 +513,25 @@ export default function PurchaseInvoicesPage() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setViewingInvoice(inv)}
+                        title={isAr ? "معاينة / طباعة الفاتورة والإيصال" : "View / Print Voucher & Receipt"}
+                        className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50"
+                      >
+                        <Eye className="h-4 w-4" />
+                      </button>
+                      {inv.status !== "CANCELLED" &&
+                        Number(inv.total) - Number(inv.paidAmount) > 0.005 && (
+                          <button
+                            type="button"
+                            onClick={() => openQuickPay(inv)}
+                            title={isAr ? "دفع سريع للمورد" : "Quick Pay Supplier"}
+                            className="rounded-lg border border-emerald-200 bg-emerald-50 p-1.5 text-emerald-700 hover:bg-emerald-100"
+                          >
+                            <Wallet className="h-4 w-4" />
+                          </button>
+                        )}
                       <button type="button" onClick={() => openEdit(inv)} className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50"><Pencil className="h-4 w-4" /></button>
                       <button type="button" onClick={() => void handleDelete(inv.id)} className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"><Trash2 className="h-4 w-4" /></button>
                     </div>
@@ -867,6 +959,86 @@ export default function PurchaseInvoicesPage() {
           });
         }}
       />
+      </div>
+
+      <PurchaseInvoiceVoucherModal
+        invoice={viewingInvoice}
+        onClose={() => setViewingInvoice(null)}
+        onQuickPay={(vInv) => {
+          const matched = invoices.find((i) => i.id === vInv.id);
+          if (matched) openQuickPay(matched);
+        }}
+      />
+
+      {payingInvoice && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-4">
+          <form onSubmit={handleQuickPaySubmit} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  {isAr ? "تسجيل دفعة مورد" : "Quick Pay Supplier"}
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  {payingInvoice.invoiceNumber} — {isAr && payingInvoice.supplier.nameAr ? payingInvoice.supplier.nameAr : payingInvoice.supplier.name}
+                </p>
+              </div>
+              <button type="button" onClick={() => setPayingInvoice(null)} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
+            </div>
+            {payError && <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">{payError}</div>}
+            <div className="mt-4 space-y-3">
+              <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-xs">
+                <span className="text-slate-600">{isAr ? "المتبقي المستحق:" : "Balance Due:"}</span>
+                <span className="font-mono font-bold text-slate-900">
+                  {formatCurrency(Math.max(0, Number(payingInvoice.total) - Number(payingInvoice.paidAmount)), currency, locale)}
+                </span>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "المبلغ" : "Amount"} *</label>
+                <input type="number" min={0.01} step="0.01" required value={payAmount} onChange={(e) => setPayAmount(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm" />
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "طريقة الدفع" : "Method"}</label>
+                  <select value={payMethod} onChange={(e) => setPayMethod(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                    <option value="BANK_TRANSFER">{isAr ? "تحويل بنكي" : "Bank Transfer"}</option>
+                    <option value="CASH">{isAr ? "نقدي" : "Cash"}</option>
+                    <option value="CARD">{isAr ? "بطاقة" : "Card"}</option>
+                    <option value="CHEQUE">{isAr ? "شيك" : "Cheque"}</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "تاريخ الدفع" : "Date"}</label>
+                  <input type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "الدفع من (الخزينة / البنك)" : "Paid From (Treasury / Bank)"}</label>
+                <select value={payTreasuryId} onChange={(e) => setPayTreasuryId(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                  <option value="">{isAr ? "-- تلقائي حسب الطريقة --" : "-- Auto (by Method) --"}</option>
+                  {treasuries.map((tr) => (
+                    <option key={tr.id} value={tr.id}>{tr.accountCode} — {isAr && tr.nameAr ? tr.nameAr : tr.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "رقم المرجع" : "Reference No."}</label>
+                <input type="text" value={payRef} onChange={(e) => setPayRef(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "ملاحظات" : "Notes"}</label>
+                <input type="text" value={payNotes} onChange={(e) => setPayNotes(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              </div>
+            </div>
+            <div className="mt-5 flex justify-end gap-2 border-t border-slate-200 pt-4">
+              <button type="button" onClick={() => setPayingInvoice(null)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700">{t.common.cancel}</button>
+              <button type="submit" disabled={savingPay} className="inline-flex items-center gap-2 rounded-lg bg-[#5cb071] px-5 py-2 text-sm font-semibold text-white hover:bg-[#4ea063] disabled:opacity-60">
+                {savingPay && <Loader2 className="h-4 w-4 animate-spin" />}
+                <span>{isAr ? "حفظ الدفعة" : "Record Payment"}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

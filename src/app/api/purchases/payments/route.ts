@@ -10,6 +10,7 @@ import {
 } from "@/lib/code-generator";
 import {
   getPurchaseJournalSummaryMaps,
+  syncPurchaseInvoiceJournal,
   syncSupplierPaymentJournal,
 } from "@/lib/purchase-journal";
 import { recalcAccountBalance } from "@/lib/finance";
@@ -35,7 +36,7 @@ async function recalcInvoicePaidAmount(purchaseInvoiceId: string) {
   const paid = round2(Number(agg._sum.amount ?? 0));
   const inv = await prisma.purchaseInvoice.findUnique({
     where: { id: purchaseInvoiceId },
-    select: { total: true, status: true },
+    select: { workspaceId: true, total: true, status: true },
   });
   if (!inv) return;
   const total = Number(inv.total);
@@ -46,6 +47,7 @@ async function recalcInvoicePaidAmount(purchaseInvoiceId: string) {
     where: { id: purchaseInvoiceId },
     data: { paidAmount: paid, status: nextStatus },
   });
+  await syncPurchaseInvoiceJournal(inv.workspaceId, purchaseInvoiceId);
 }
 
 export async function GET() {
@@ -60,7 +62,18 @@ export async function GET() {
         where: { workspaceId: workspace.id },
         orderBy: [{ createdAt: "desc" }],
         include: {
-          supplier: { select: { id: true, name: true, nameAr: true } },
+          supplier: {
+            select: {
+              id: true,
+              name: true,
+              nameAr: true,
+              supplierCode: true,
+              phone: true,
+              vatNumber: true,
+              address: true,
+              city: true,
+            },
+          },
           purchaseInvoice: { select: { id: true, invoiceNumber: true, total: true } },
         },
       }),

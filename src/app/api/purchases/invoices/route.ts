@@ -33,14 +33,25 @@ export async function GET() {
     if (auth.errorResponse) return auth.errorResponse;
 
     const workspace = await getOrCreateDefaultWorkspace();
-    const [accountCodes, journalMaps, invoices, suppliers, products, warehouses] = await Promise.all([
+    const [accountCodes, journalMaps, invoices, suppliers, products, warehouses, treasuryAccounts] = await Promise.all([
       syncAllSuppliersAndPayableAccounts(workspace.id),
       getPurchaseJournalSummaryMaps(workspace.id),
       prisma.purchaseInvoice.findMany({
         where: { workspaceId: workspace.id },
         orderBy: [{ createdAt: "desc" }],
         include: {
-          supplier: { select: { id: true, name: true, nameAr: true, supplierCode: true } },
+          supplier: {
+            select: {
+              id: true,
+              name: true,
+              nameAr: true,
+              supplierCode: true,
+              phone: true,
+              vatNumber: true,
+              address: true,
+              city: true,
+            },
+          },
           items: true,
         },
       }),
@@ -59,11 +70,20 @@ export async function GET() {
         orderBy: [{ isPrimary: "desc" }, { name: "asc" }],
         select: { id: true, name: true, nameAr: true },
       }),
+      prisma.treasuryAccount.findMany({
+        where: { workspaceId: workspace.id, isActive: true },
+        orderBy: [{ isDefault: "desc" }, { name: "asc" }],
+        select: { id: true, accountCode: true, name: true, nameAr: true, type: true },
+      }),
     ]);
 
     return NextResponse.json({
       invoices: invoices.map((inv) => ({
         ...inv,
+        supplier: {
+          ...inv.supplier,
+          accountCode: accountCodes[inv.supplierId] ?? null,
+        },
         journalEntry: journalMaps.invoiceJournals[inv.id] ?? null,
       })),
       suppliers: suppliers.map((s) => ({
@@ -72,6 +92,7 @@ export async function GET() {
       })),
       products,
       warehouses,
+      treasuryAccounts,
     });
   } catch (error) {
     return handleApiError(error, "Failed to load purchase invoices");
