@@ -2111,38 +2111,40 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             )}
 
             {/* Dynamic Language Switcher */}
-            {activeLanguages.length <= 2 ? (
-              <button
-                type="button"
-                onClick={() => {
-                  const next =
-                    activeLanguages.find((l) => l.code !== languageCode)
-                      ?.code ?? (languageCode === "ar" ? "en" : "ar");
-                  setLocale(next);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xs border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
-              >
-                <Languages className="h-4 w-4 text-emerald-600" />
-                <span>
-                  {activeLanguages.find((l) => l.code !== languageCode)
-                    ?.nativeName ?? t.common.languageLabel}
-                </span>
-              </button>
-            ) : (
-              <div className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700">
-                <Languages className="h-4 w-4 text-emerald-600" />
-                <select
-                  value={languageCode}
-                  onChange={(e) => setLocale(e.target.value)}
-                  className="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none"
+            {activeLanguages.length > 1 && (
+              activeLanguages.length === 2 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next =
+                      activeLanguages.find((l) => l.code !== languageCode)
+                        ?.code ?? (languageCode === "ar" ? "en" : "ar");
+                    setLocale(next);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xs border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
                 >
-                  {activeLanguages.map((lang) => (
-                    <option key={lang.code} value={lang.code}>
-                      {lang.nativeName}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                  <Languages className="h-4 w-4 text-emerald-600" />
+                  <span>
+                    {activeLanguages.find((l) => l.code !== languageCode)
+                      ?.nativeName ?? t.common.languageLabel}
+                  </span>
+                </button>
+              ) : (
+                <div className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700">
+                  <Languages className="h-4 w-4 text-emerald-600" />
+                  <select
+                    value={languageCode}
+                    onChange={(e) => setLocale(e.target.value)}
+                    className="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none"
+                  >
+                    {activeLanguages.map((lang) => (
+                      <option key={lang.code} value={lang.code}>
+                        {lang.nativeName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )
             )}
 
             {/* Signed-in User Menu & Access Control */}

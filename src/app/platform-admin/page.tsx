@@ -973,9 +973,11 @@ export default function PlatformAdminPage() {
             )}
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div>
+              <div className={getCountryPreset(cCountryCode).arabicEnabled ? "" : "sm:col-span-2"}>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Company Name (EN) *
+                  {getCountryPreset(cCountryCode).arabicEnabled
+                    ? "Company Name (EN) *"
+                    : "Company Name *"}
                 </label>
                 <input
                   type="text"
@@ -986,18 +988,20 @@ export default function PlatformAdminPage() {
                   className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
                 />
               </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Company Name (AR)
-                </label>
-                <input
-                  type="text"
-                  dir="rtl"
-                  value={cNameAr}
-                  onChange={(e) => setCNameAr(e.target.value)}
-                  className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
-                />
-              </div>
+              {getCountryPreset(cCountryCode).arabicEnabled && (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Company Name (AR)
+                  </label>
+                  <input
+                    type="text"
+                    dir="rtl"
+                    value={cNameAr}
+                    onChange={(e) => setCNameAr(e.target.value)}
+                    className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
+                  />
+                </div>
+              )}
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   Company Code / Slug (auto if blank)

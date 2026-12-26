@@ -11,6 +11,7 @@ import {
   Lock,
   Unlock,
 } from "lucide-react";
+import { useWorkspace } from "@/components/WorkspaceProvider";
 import type {
   ClosedPeriodType,
   FinancialPeriodDuration,
@@ -87,6 +88,7 @@ export function FinancialPeriodsManager({
   saving: boolean;
   onSaveAll: (next: FinancialPeriodItem[]) => Promise<void>;
 }) {
+  const { arabicEnabled } = useWorkspace();
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -303,7 +305,7 @@ export function FinancialPeriodsManager({
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-700">
-                {isAr ? "اسم الفترة (إنجليزي)" : "Period Name (EN)"} *
+                {arabicEnabled ? (isAr ? "اسم الفترة (إنجليزي)" : "Period Name (EN)") : "Period Name"} *
               </label>
               <input
                 type="text"
@@ -314,18 +316,20 @@ export function FinancialPeriodsManager({
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">
-                {isAr ? "اسم الفترة (عربي)" : "Period Name (AR)"}
-              </label>
-              <input
-                type="text"
-                dir="rtl"
-                value={nameAr}
-                onChange={(e) => setNameAr(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
+            {arabicEnabled && (
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  {isAr ? "اسم الفترة (عربي)" : "Period Name (AR)"}
+                </label>
+                <input
+                  type="text"
+                  dir="rtl"
+                  value={nameAr}
+                  onChange={(e) => setNameAr(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+            )}
             <div>
               <label className="mb-1.5 block text-xs font-medium text-slate-700">
                 {isAr ? "مدة الفترة" : "Period Duration"}
@@ -961,6 +965,7 @@ export function PhysicalLocationsManager({
   saving: boolean;
   onSaveAll: (next: PhysicalLocationItem[]) => Promise<void>;
 }) {
+  const { arabicEnabled } = useWorkspace();
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [code, setCode] = useState("");
@@ -1160,29 +1165,33 @@ export function PhysicalLocationsManager({
                 />
               </div>
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">
-                {isAr ? "الاسم (إنجليزي)" : "Name (EN)"} *
-              </label>
-              <input
-                type="text"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">
-                {isAr ? "الاسم (عربي)" : "Name (AR)"}
-              </label>
-              <input
-                type="text"
-                dir="rtl"
-                value={nameAr}
-                onChange={(e) => setNameAr(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
+            <div className={`grid grid-cols-1 gap-3 ${arabicEnabled ? "sm:grid-cols-2" : ""}`}>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  {arabicEnabled ? (isAr ? "الاسم (إنجليزي)" : "Name (EN)") : "Location Name"} *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              {arabicEnabled && (
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    {isAr ? "الاسم (عربي)" : "Name (AR)"}
+                  </label>
+                  <input
+                    type="text"
+                    dir="rtl"
+                    value={nameAr}
+                    onChange={(e) => setNameAr(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -1254,6 +1263,7 @@ export function StoragesManager({
   saving: boolean;
   onSaveAll: (next: StorageItem[]) => Promise<void>;
 }) {
+  const { arabicEnabled } = useWorkspace();
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [code, setCode] = useState("");
@@ -1460,7 +1470,7 @@ export function StoragesManager({
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-700">
-                {isAr ? "الاسم (إنجليزي)" : "Name (EN)"} *
+                {arabicEnabled ? (isAr ? "الاسم (إنجليزي)" : "Name (EN)") : "Storage Name"} *
               </label>
               <input
                 type="text"
@@ -1470,18 +1480,20 @@ export function StoragesManager({
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">
-                {isAr ? "الاسم (عربي)" : "Name (AR)"}
-              </label>
-              <input
-                type="text"
-                dir="rtl"
-                value={nameAr}
-                onChange={(e) => setNameAr(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
+            {arabicEnabled && (
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  {isAr ? "الاسم (عربي)" : "Name (AR)"}
+                </label>
+                <input
+                  type="text"
+                  dir="rtl"
+                  value={nameAr}
+                  onChange={(e) => setNameAr(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+            )}
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-700">
                 {isAr ? "الموقع الفعلي المرتبط" : "Physical Location"}

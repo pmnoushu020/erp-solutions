@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { useAuth } from "@/components/AuthProvider";
+import { useWorkspace } from "@/components/WorkspaceProvider";
 import {
   buildEmptyPermissions,
   PERMISSION_ACTIONS,
@@ -69,6 +70,7 @@ interface UserRow {
 export default function UsersAccessPage() {
   const { locale, t } = useLanguage();
   const { user: currentUser, refreshAuth } = useAuth();
+  const { arabicEnabled } = useWorkspace();
   const isAr = locale === "ar";
 
   const [users, setUsers] = useState<UserRow[]>([]);
@@ -604,10 +606,10 @@ export default function UsersAccessPage() {
                 </select>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className={`grid grid-cols-1 gap-3 ${arabicEnabled ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    {isAr ? "الاسم الكامل (EN)" : "Full Name (EN)"} *
+                    {arabicEnabled ? (isAr ? "الاسم الكامل (EN)" : "Full Name (EN)") : "Full Name"} *
                   </label>
                   <input
                     type="text"
@@ -617,18 +619,20 @@ export default function UsersAccessPage() {
                     className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
                   />
                 </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    {isAr ? "الاسم (عربي)" : "Full Name (AR)"}
-                  </label>
-                  <input
-                    type="text"
-                    dir="rtl"
-                    value={fullNameAr}
-                    onChange={(e) => setFullNameAr(e.target.value)}
-                    className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
-                  />
-                </div>
+                {arabicEnabled && (
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      {isAr ? "الاسم (عربي)" : "Full Name (AR)"}
+                    </label>
+                    <input
+                      type="text"
+                      dir="rtl"
+                      value={fullNameAr}
+                      onChange={(e) => setFullNameAr(e.target.value)}
+                      className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
+                    />
+                  </div>
+                )}
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     {isAr ? "اسم المستخدم للدخول" : "Login Username"} *

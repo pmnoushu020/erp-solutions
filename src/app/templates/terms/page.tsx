@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Loader2, Pencil, Plus, Scale, Trash2, X } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
+import { useWorkspace } from "@/components/WorkspaceProvider";
 import type { TermsTemplateItem } from "@/lib/templates";
 
 const MOD_LABELS: Record<TermsTemplateItem["module"], { en: string; ar: string }> = {
@@ -15,6 +16,7 @@ const MOD_LABELS: Record<TermsTemplateItem["module"], { en: string; ar: string }
 
 export default function TermsAndConditionsPage() {
   const { locale, t } = useLanguage();
+  const { arabicEnabled } = useWorkspace();
   const isAr = locale === "ar";
 
   const [items, setItems] = useState<TermsTemplateItem[]>([]);
@@ -208,7 +210,7 @@ export default function TermsAndConditionsPage() {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {isAr ? "العنوان (EN)" : "Title (EN)"} *
+                  {arabicEnabled ? (isAr ? "العنوان (EN)" : "Title (EN)") : "Title"} *
                 </label>
                 <input
                   type="text"
@@ -218,18 +220,20 @@ export default function TermsAndConditionsPage() {
                   className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
                 />
               </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {isAr ? "العنوان (AR)" : "Title (AR)"}
-                </label>
-                <input
-                  type="text"
-                  dir="rtl"
-                  value={titleAr}
-                  onChange={(e) => setTitleAr(e.target.value)}
-                  className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
-                />
-              </div>
+              {arabicEnabled && (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    {isAr ? "العنوان (AR)" : "Title (AR)"}
+                  </label>
+                  <input
+                    type="text"
+                    dir="rtl"
+                    value={titleAr}
+                    onChange={(e) => setTitleAr(e.target.value)}
+                    className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
+                  />
+                </div>
+              )}
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   {isAr ? "المستند المرتبط" : "Document Type"}
@@ -250,7 +254,7 @@ export default function TermsAndConditionsPage() {
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700">
-                {isAr ? "نص الشروط (EN)" : "Terms Text (EN)"} *
+                {arabicEnabled ? (isAr ? "نص الشروط (EN)" : "Terms Text (EN)") : "Terms Text"} *
               </label>
               <textarea
                 rows={4}
@@ -261,18 +265,20 @@ export default function TermsAndConditionsPage() {
               />
             </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                {isAr ? "نص الشروط (AR)" : "Terms Text (AR)"}
-              </label>
-              <textarea
-                rows={4}
-                dir="rtl"
-                value={contentAr}
-                onChange={(e) => setContentAr(e.target.value)}
-                className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
-              />
-            </div>
+            {arabicEnabled && (
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  {isAr ? "نص الشروط (AR)" : "Terms Text (AR)"}
+                </label>
+                <textarea
+                  rows={4}
+                  dir="rtl"
+                  value={contentAr}
+                  onChange={(e) => setContentAr(e.target.value)}
+                  className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
+                />
+              </div>
+            )}
 
             <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
               <input

@@ -42,7 +42,7 @@ const PAGE_SIZE = 10;
 
 export default function ProductsAndServicesPage() {
   const { t, locale } = useLanguage();
-  const { workspace } = useWorkspace();
+  const { workspace, arabicEnabled } = useWorkspace();
   const isAr = locale === "ar";
   const currency = workspace.defaultCurrency || "SAR";
 
@@ -1023,17 +1023,19 @@ export default function ProductsAndServicesPage() {
                 required
                 value={groupName}
                 onChange={(e) => setGroupName(e.target.value)}
-                placeholder={isAr ? "اسم المجموعة (EN)" : "Group name (EN)"}
+                placeholder={arabicEnabled ? (isAr ? "اسم المجموعة (EN)" : "Group name (EN)") : "Group name"}
                 className="min-w-[140px] flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
-              <input
-                type="text"
-                dir="rtl"
-                value={groupNameAr}
-                onChange={(e) => setGroupNameAr(e.target.value)}
-                placeholder={isAr ? "الاسم (عربي)" : "Name (AR)"}
-                className="min-w-[120px] flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
+              {arabicEnabled && (
+                <input
+                  type="text"
+                  dir="rtl"
+                  value={groupNameAr}
+                  onChange={(e) => setGroupNameAr(e.target.value)}
+                  placeholder={isAr ? "الاسم (عربي)" : "Name (AR)"}
+                  className="min-w-[120px] flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              )}
               <button
                 type="submit"
                 disabled={savingGroup}

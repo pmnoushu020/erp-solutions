@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Loader2, Mail, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
+import { useWorkspace } from "@/components/WorkspaceProvider";
 import type { EmailTemplateItem } from "@/lib/templates";
 
 const MERGE_TAGS = [
@@ -18,6 +19,7 @@ const MERGE_TAGS = [
 
 export default function EmailTemplatesPage() {
   const { locale, t } = useLanguage();
+  const { arabicEnabled } = useWorkspace();
   const isAr = locale === "ar";
 
   const [items, setItems] = useState<EmailTemplateItem[]>([]);
@@ -223,7 +225,7 @@ export default function EmailTemplatesPage() {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {isAr ? "اسم القالب (EN)" : "Template Name (EN)"} *
+                  {arabicEnabled ? (isAr ? "اسم القالب (EN)" : "Template Name (EN)") : "Template Name"} *
                 </label>
                 <input
                   type="text"
@@ -233,18 +235,20 @@ export default function EmailTemplatesPage() {
                   className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
                 />
               </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {isAr ? "اسم القالب (AR)" : "Template Name (AR)"}
-                </label>
-                <input
-                  type="text"
-                  dir="rtl"
-                  value={nameAr}
-                  onChange={(e) => setNameAr(e.target.value)}
-                  className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
-                />
-              </div>
+              {arabicEnabled && (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    {isAr ? "اسم القالب (AR)" : "Template Name (AR)"}
+                  </label>
+                  <input
+                    type="text"
+                    dir="rtl"
+                    value={nameAr}
+                    onChange={(e) => setNameAr(e.target.value)}
+                    className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
+                  />
+                </div>
+              )}
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   {isAr ? "الحدث المرتبط" : "Event"}
@@ -282,10 +286,10 @@ export default function EmailTemplatesPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className={`grid grid-cols-1 gap-3 ${arabicEnabled ? "sm:grid-cols-2" : ""}`}>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {isAr ? "الموضوع (EN)" : "Subject (EN)"} *
+                  {arabicEnabled ? (isAr ? "الموضوع (EN)" : "Subject (EN)") : "Subject"} *
                 </label>
                 <input
                   type="text"
@@ -295,24 +299,26 @@ export default function EmailTemplatesPage() {
                   className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
                 />
               </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {isAr ? "الموضوع (AR)" : "Subject (AR)"}
-                </label>
-                <input
-                  type="text"
-                  dir="rtl"
-                  value={subjectAr}
-                  onChange={(e) => setSubjectAr(e.target.value)}
-                  className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
-                />
-              </div>
+              {arabicEnabled && (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    {isAr ? "الموضوع (AR)" : "Subject (AR)"}
+                  </label>
+                  <input
+                    type="text"
+                    dir="rtl"
+                    value={subjectAr}
+                    onChange={(e) => setSubjectAr(e.target.value)}
+                    className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
+                  />
+                </div>
+              )}
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className={`grid grid-cols-1 gap-3 ${arabicEnabled ? "sm:grid-cols-2" : ""}`}>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {isAr ? "النص (EN)" : "Body (EN)"}
+                  {arabicEnabled ? (isAr ? "النص (EN)" : "Body (EN)") : "Body"}
                 </label>
                 <textarea
                   rows={5}
@@ -321,18 +327,20 @@ export default function EmailTemplatesPage() {
                   className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
                 />
               </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {isAr ? "النص (AR)" : "Body (AR)"}
-                </label>
-                <textarea
-                  rows={5}
-                  dir="rtl"
-                  value={bodyAr}
-                  onChange={(e) => setBodyAr(e.target.value)}
-                  className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
-                />
-              </div>
+              {arabicEnabled && (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    {isAr ? "النص (AR)" : "Body (AR)"}
+                  </label>
+                  <textarea
+                    rows={5}
+                    dir="rtl"
+                    value={bodyAr}
+                    onChange={(e) => setBodyAr(e.target.value)}
+                    className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
+                  />
+                </div>
+              )}
             </div>
 
             <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">

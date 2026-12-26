@@ -327,7 +327,7 @@ export function PrintableTemplateEditor({
   backHref: string;
 }) {
   const { locale, t } = useLanguage();
-  const { workspace } = useWorkspace();
+  const { workspace, arabicEnabled } = useWorkspace();
   const isAr = locale === "ar";
   const currency = workspace.defaultCurrency || "SAR";
 
@@ -666,9 +666,9 @@ export function PrintableTemplateEditor({
                 {isAr ? "العناوين والتذييل" : "Header & Footer Text"}
               </h2>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
+                <div className={arabicEnabled ? "" : "sm:col-span-2"}>
                   <label className="mb-1 block text-xs font-medium text-slate-700">
-                    {isAr ? "العنوان (إنجليزي)" : "Header Title (EN)"}
+                    {arabicEnabled ? (isAr ? "العنوان (إنجليزي)" : "Header Title (EN)") : "Header Title"}
                   </label>
                   <input
                     type="text"
@@ -677,21 +677,23 @@ export function PrintableTemplateEditor({
                     className="w-full rounded-xs border border-slate-200 px-3 py-2 text-sm"
                   />
                 </div>
-                <div>
+                {arabicEnabled && (
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">
+                      {isAr ? "العنوان (عربي)" : "Header Title (AR)"}
+                    </label>
+                    <input
+                      type="text"
+                      dir="rtl"
+                      value={config.headerTitleAr}
+                      onChange={(e) => updateField("headerTitleAr", e.target.value)}
+                      className="w-full rounded-xs border border-slate-200 px-3 py-2 text-sm"
+                    />
+                  </div>
+                )}
+                <div className={arabicEnabled ? "" : "sm:col-span-2"}>
                   <label className="mb-1 block text-xs font-medium text-slate-700">
-                    {isAr ? "العنوان (عربي)" : "Header Title (AR)"}
-                  </label>
-                  <input
-                    type="text"
-                    dir="rtl"
-                    value={config.headerTitleAr}
-                    onChange={(e) => updateField("headerTitleAr", e.target.value)}
-                    className="w-full rounded-xs border border-slate-200 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    {isAr ? "العنوان الفرعي (EN)" : "Subtitle (EN)"}
+                    {arabicEnabled ? (isAr ? "العنوان الفرعي (EN)" : "Subtitle (EN)") : "Subtitle"}
                   </label>
                   <input
                     type="text"
@@ -700,21 +702,23 @@ export function PrintableTemplateEditor({
                     className="w-full rounded-xs border border-slate-200 px-3 py-2 text-sm"
                   />
                 </div>
-                <div>
+                {arabicEnabled && (
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">
+                      {isAr ? "العنوان الفرعي (AR)" : "Subtitle (AR)"}
+                    </label>
+                    <input
+                      type="text"
+                      dir="rtl"
+                      value={config.subTitleAr}
+                      onChange={(e) => updateField("subTitleAr", e.target.value)}
+                      className="w-full rounded-xs border border-slate-200 px-3 py-2 text-sm"
+                    />
+                  </div>
+                )}
+                <div className={arabicEnabled ? "" : "sm:col-span-2"}>
                   <label className="mb-1 block text-xs font-medium text-slate-700">
-                    {isAr ? "العنوان الفرعي (AR)" : "Subtitle (AR)"}
-                  </label>
-                  <input
-                    type="text"
-                    dir="rtl"
-                    value={config.subTitleAr}
-                    onChange={(e) => updateField("subTitleAr", e.target.value)}
-                    className="w-full rounded-xs border border-slate-200 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    {isAr ? "تذييل الصفحة (EN)" : "Footer Note (EN)"}
+                    {arabicEnabled ? (isAr ? "تذييل الصفحة (EN)" : "Footer Note (EN)") : "Footer Note"}
                   </label>
                   <input
                     type="text"
@@ -723,18 +727,20 @@ export function PrintableTemplateEditor({
                     className="w-full rounded-xs border border-slate-200 px-3 py-2 text-sm"
                   />
                 </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    {isAr ? "تذييل الصفحة (AR)" : "Footer Note (AR)"}
-                  </label>
-                  <input
-                    type="text"
-                    dir="rtl"
-                    value={config.footerNoteAr}
-                    onChange={(e) => updateField("footerNoteAr", e.target.value)}
-                    className="w-full rounded-xs border border-slate-200 px-3 py-2 text-sm"
-                  />
-                </div>
+                {arabicEnabled && (
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">
+                      {isAr ? "تذييل الصفحة (AR)" : "Footer Note (AR)"}
+                    </label>
+                    <input
+                      type="text"
+                      dir="rtl"
+                      value={config.footerNoteAr}
+                      onChange={(e) => updateField("footerNoteAr", e.target.value)}
+                      className="w-full rounded-xs border border-slate-200 px-3 py-2 text-sm"
+                    />
+                  </div>
+                )}
               </div>
             </div>
 

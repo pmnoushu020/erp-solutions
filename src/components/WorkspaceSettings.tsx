@@ -17,7 +17,7 @@ import { SAAS_MODULE_REGISTRY } from "@/lib/modules";
 
 export function WorkspaceSettings() {
   const { t, locale } = useLanguage();
-  const { workspace, refreshWorkspace } = useWorkspace();
+  const { workspace, refreshWorkspace, arabicEnabled } = useWorkspace();
   const { user } = useAuth();
   const isPlatformOwner = Boolean(user?.isPlatformOwner);
 
@@ -249,7 +249,7 @@ export function WorkspaceSettings() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div>
             <label className="mb-1.5 block text-sm font-medium text-slate-700">
-              {t.settings.orgNameEn}
+              {arabicEnabled ? t.settings.orgNameEn : "Organization Name"}
             </label>
             <input
               type="text"
@@ -258,18 +258,20 @@ export function WorkspaceSettings() {
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
           </div>
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">
-              {t.settings.orgNameAr}
-            </label>
-            <input
-              type="text"
-              dir="rtl"
-              value={orgNameAr}
-              onChange={(e) => setOrgNameAr(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
-          </div>
+          {arabicEnabled && (
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                {t.settings.orgNameAr}
+              </label>
+              <input
+                type="text"
+                dir="rtl"
+                value={orgNameAr}
+                onChange={(e) => setOrgNameAr(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+          )}
           <div>
             <label className="mb-1.5 block text-sm font-medium text-slate-700">
               {t.settings.defaultTaxRate}

@@ -18,6 +18,7 @@ import {
   FolderTree,
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
+import { useWorkspace } from "@/components/WorkspaceProvider";
 
 interface CategoryRecord {
   id: string;
@@ -37,6 +38,7 @@ const PAGE_SIZE = 10;
 
 export default function ClientCategoriesPage() {
   const { t, locale } = useLanguage();
+  const { arabicEnabled } = useWorkspace();
   const isAr = locale === "ar";
 
   const [categories, setCategories] = useState<CategoryRecord[]>([]);
@@ -673,7 +675,7 @@ export default function ClientCategoriesPage() {
             <div className="mt-4 space-y-4">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {isAr ? "الاسم (إنجليزي)" : "Name (EN)"}{" "}
+                  {arabicEnabled ? (isAr ? "الاسم (إنجليزي)" : "Name (EN)") : "Category Name"}{" "}
                   <span className="text-rose-500">*</span>
                 </label>
                 <input
@@ -687,19 +689,21 @@ export default function ClientCategoriesPage() {
                 />
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {isAr ? "الاسم (عربي)" : "Name (AR)"}
-                </label>
-                <input
-                  type="text"
-                  dir="rtl"
-                  value={formNameAr}
-                  onChange={(e) => setFormNameAr(e.target.value)}
-                  placeholder="مثال: شركات كبرى"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-                />
-              </div>
+              {arabicEnabled && (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    {isAr ? "الاسم (عربي)" : "Name (AR)"}
+                  </label>
+                  <input
+                    type="text"
+                    dir="rtl"
+                    value={formNameAr}
+                    onChange={(e) => setFormNameAr(e.target.value)}
+                    placeholder="مثال: شركات كبرى"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+              )}
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">

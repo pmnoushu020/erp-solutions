@@ -148,7 +148,7 @@ const STATUS_BADGE: Record<string, { en: string; ar: string; cls: string }> = {
 
 export default function ManageEmployeesPage() {
   const { locale, t } = useLanguage();
-  const { activeCurrencies, workspace } = useWorkspace();
+  const { activeCurrencies, workspace, arabicEnabled } = useWorkspace();
   const isAr = locale === "ar";
   const defaultCurrency = workspace.defaultCurrency || "SAR";
 
@@ -1205,19 +1205,21 @@ export default function ManageEmployeesPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {isAr ? "الاسم الكامل (AR)" : "Full Name (AR)"}
-                </label>
-                <input
-                  type="text"
-                  dir="rtl"
-                  value={fullNameAr}
-                  onChange={(e) => setFullNameAr(e.target.value)}
-                  className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
-                />
-              </div>
+            <div className={`grid grid-cols-1 gap-4 ${arabicEnabled ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
+              {arabicEnabled && (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    {isAr ? "الاسم الكامل (AR)" : "Full Name (AR)"}
+                  </label>
+                  <input
+                    type="text"
+                    dir="rtl"
+                    value={fullNameAr}
+                    onChange={(e) => setFullNameAr(e.target.value)}
+                    className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
+                  />
+                </div>
+              )}
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   {isAr ? "اسم الأب" : "Father Name"}

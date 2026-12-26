@@ -14,6 +14,7 @@ import {
   Warehouse,
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
+import { useWorkspace } from "@/components/WorkspaceProvider";
 import type { SystemSettingsRoot } from "@/lib/system-settings";
 
 interface AccountInfoPayload {
@@ -48,6 +49,7 @@ interface AccountInfoPayload {
 
 export default function AccountInformationPage() {
   const { locale } = useLanguage();
+  const { arabicEnabled } = useWorkspace();
   const isAr = locale === "ar";
 
   const [data, setData] = useState<AccountInfoPayload | null>(null);
@@ -168,14 +170,18 @@ export default function AccountInformationPage() {
           </div>
 
           <div className="grid grid-cols-2 gap-3 text-xs">
-            <div>
-              <p className="text-slate-400">{isAr ? "الاسم التجاري (EN)" : "Business Name (EN)"}</p>
+            <div className={arabicEnabled ? "" : "col-span-2"}>
+              <p className="text-slate-400">
+                {arabicEnabled ? (isAr ? "الاسم التجاري (EN)" : "Business Name (EN)") : "Business Name"}
+              </p>
               <p className="mt-0.5 font-semibold text-slate-900">{bd.name || workspace.name}</p>
             </div>
-            <div>
-              <p className="text-slate-400">{isAr ? "الاسم التجاري (AR)" : "Business Name (AR)"}</p>
-              <p className="mt-0.5 font-semibold text-slate-900">{bd.nameAr || workspace.nameAr || "—"}</p>
-            </div>
+            {arabicEnabled && (
+              <div>
+                <p className="text-slate-400">{isAr ? "الاسم التجاري (AR)" : "Business Name (AR)"}</p>
+                <p className="mt-0.5 font-semibold text-slate-900">{bd.nameAr || workspace.nameAr || "—"}</p>
+              </div>
+            )}
             <div>
               <p className="text-slate-400">{isAr ? "الرقم الضريبي" : "VAT Number"}</p>
               <p className="mt-0.5 font-mono text-slate-800">{bd.vatNumber || "—"}</p>

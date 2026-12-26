@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Plus, Pencil, Trash2, X, Loader2, Save, ScanBarcode } from "lucide-react";
+import { useWorkspace } from "@/components/WorkspaceProvider";
 
 interface WarehouseOption {
   id: string;
@@ -563,6 +564,7 @@ export function InventoryCustomFieldsManager({
   saving: boolean;
   onSaveAll: (next: InventoryCustomFieldItem[]) => Promise<void>;
 }) {
+  const { arabicEnabled } = useWorkspace();
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [label, setLabel] = useState("");
@@ -719,7 +721,7 @@ export function InventoryCustomFieldsManager({
             <div className="mt-4 space-y-3">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {isAr ? "الاسم (إنجليزي)" : "Label (EN)"} *
+                  {arabicEnabled ? (isAr ? "الاسم (إنجليزي)" : "Label (EN)") : "Field Label"} *
                 </label>
                 <input
                   type="text"
@@ -729,18 +731,20 @@ export function InventoryCustomFieldsManager({
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {isAr ? "الاسم (عربي)" : "Label (AR)"}
-                </label>
-                <input
-                  type="text"
-                  dir="rtl"
-                  value={labelAr}
-                  onChange={(e) => setLabelAr(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
+              {arabicEnabled && (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    {isAr ? "الاسم (عربي)" : "Label (AR)"}
+                  </label>
+                  <input
+                    type="text"
+                    dir="rtl"
+                    value={labelAr}
+                    onChange={(e) => setLabelAr(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+              )}
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   {isAr ? "نوع الحقل" : "Field Type"}
@@ -831,6 +835,7 @@ export function PrintableTemplatesManager({
   saving: boolean;
   onSave: (next: PrintableTemplatesData) => Promise<void>;
 }) {
+  const { arabicEnabled } = useWorkspace();
   const [templates, setTemplates] = useState<PrintableTemplatesData>(initial);
 
   return (
@@ -846,10 +851,10 @@ export function PrintableTemplatesManager({
         <h3 className="mb-3 text-sm font-bold text-slate-900">
           {isAr ? "قالب كشف الجرد" : "Stocktaking Sheet Template"}
         </h3>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className={`grid grid-cols-1 gap-3 ${arabicEnabled ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-700">
-              {isAr ? "العنوان (إنجليزي)" : "Title (EN)"}
+              {arabicEnabled ? (isAr ? "العنوان (إنجليزي)" : "Title (EN)") : "Sheet Title"}
             </label>
             <input
               type="text"
@@ -863,23 +868,25 @@ export function PrintableTemplatesManager({
               className="w-full rounded-xs border border-slate-200 px-3 py-2 text-sm"
             />
           </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-700">
-              {isAr ? "العنوان (عربي)" : "Title (AR)"}
-            </label>
-            <input
-              type="text"
-              dir="rtl"
-              value={templates.stocktaking.titleAr}
-              onChange={(e) =>
-                setTemplates((prev) => ({
-                  ...prev,
-                  stocktaking: { ...prev.stocktaking, titleAr: e.target.value },
-                }))
-              }
-              className="w-full rounded-xs border border-slate-200 px-3 py-2 text-sm"
-            />
-          </div>
+          {arabicEnabled && (
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-700">
+                {isAr ? "العنوان (عربي)" : "Title (AR)"}
+              </label>
+              <input
+                type="text"
+                dir="rtl"
+                value={templates.stocktaking.titleAr}
+                onChange={(e) =>
+                  setTemplates((prev) => ({
+                    ...prev,
+                    stocktaking: { ...prev.stocktaking, titleAr: e.target.value },
+                  }))
+                }
+                className="w-full rounded-xs border border-slate-200 px-3 py-2 text-sm"
+              />
+            </div>
+          )}
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-700">
               {isAr ? "حجم الورق" : "Paper Size"}
@@ -973,10 +980,10 @@ export function PrintableTemplatesManager({
         <h3 className="mb-3 text-sm font-bold text-slate-900">
           {isAr ? "قالب إذن الصرف / الإضافة" : "Stock Requisition Template"}
         </h3>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className={`grid grid-cols-1 gap-3 ${arabicEnabled ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-700">
-              {isAr ? "العنوان (إنجليزي)" : "Title (EN)"}
+              {arabicEnabled ? (isAr ? "العنوان (إنجليزي)" : "Title (EN)") : "Document Title"}
             </label>
             <input
               type="text"
@@ -990,23 +997,25 @@ export function PrintableTemplatesManager({
               className="w-full rounded-xs border border-slate-200 px-3 py-2 text-sm"
             />
           </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-700">
-              {isAr ? "العنوان (عربي)" : "Title (AR)"}
-            </label>
-            <input
-              type="text"
-              dir="rtl"
-              value={templates.requisition.titleAr}
-              onChange={(e) =>
-                setTemplates((prev) => ({
-                  ...prev,
-                  requisition: { ...prev.requisition, titleAr: e.target.value },
-                }))
-              }
-              className="w-full rounded-xs border border-slate-200 px-3 py-2 text-sm"
-            />
-          </div>
+          {arabicEnabled && (
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-700">
+                {isAr ? "العنوان (عربي)" : "Title (AR)"}
+              </label>
+              <input
+                type="text"
+                dir="rtl"
+                value={templates.requisition.titleAr}
+                onChange={(e) =>
+                  setTemplates((prev) => ({
+                    ...prev,
+                    requisition: { ...prev.requisition, titleAr: e.target.value },
+                  }))
+                }
+                className="w-full rounded-xs border border-slate-200 px-3 py-2 text-sm"
+              />
+            </div>
+          )}
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-700">
               {isAr ? "حجم الورق" : "Paper Size"}

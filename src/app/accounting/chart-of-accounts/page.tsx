@@ -13,6 +13,7 @@ import {
   FolderPlus,
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
+import { useWorkspace } from "@/components/WorkspaceProvider";
 
 interface ChartAccountRecord {
   id: string;
@@ -85,6 +86,7 @@ function suggestNextChildCode(
 
 export default function ChartOfAccountsPage() {
   const { locale, t } = useLanguage();
+  const { arabicEnabled } = useWorkspace();
   const isAr = locale === "ar";
 
   const [accounts, setAccounts] = useState<ChartAccountRecord[]>([]);
@@ -918,7 +920,7 @@ export default function ChartOfAccountsPage() {
 
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-700">
-                {isAr ? "الاسم (إنجليزي)" : "Name (English)"} *
+                {arabicEnabled ? (isAr ? "الاسم (إنجليزي)" : "Name (English)") : "Account Name"} *
               </label>
               <input
                 type="text"
@@ -929,18 +931,20 @@ export default function ChartOfAccountsPage() {
               />
             </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">
-                {isAr ? "الاسم (عربي)" : "Name (Arabic)"}
-              </label>
-              <input
-                type="text"
-                dir="rtl"
-                value={nameAr}
-                onChange={(e) => setNameAr(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
+            {arabicEnabled && (
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  {isAr ? "الاسم (عربي)" : "Name (Arabic)"}
+                </label>
+                <input
+                  type="text"
+                  dir="rtl"
+                  value={nameAr}
+                  onChange={(e) => setNameAr(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+            )}
 
             <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
               <button

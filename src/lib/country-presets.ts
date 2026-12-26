@@ -33,6 +33,7 @@ export interface CountryZonePreset {
   crNumberLabel: string;
   crNumberLabelAr: string;
   defaultBankCountry: "SA" | "IN" | "AE" | "OTHER";
+  arabicEnabled: boolean;
   summaryEn: string;
   summaryAr: string;
   taxCodes: CountryTaxCodePreset[];
@@ -58,6 +59,7 @@ export const COUNTRY_ZONE_PRESETS: CountryZonePreset[] = [
     crNumberLabel: "CR #",
     crNumberLabelAr: "السجل التجاري",
     defaultBankCountry: "SA",
+    arabicEnabled: true,
     summaryEn: "SAR · 15% VAT (ZATCA) · Mada / STC Pay / Bank Transfer · Jan–Dec FY · SAMA Bank Code",
     summaryAr: "ر.س · ضريبة 15% · مدى / STC Pay / تحويل بنكي · السنة من يناير",
     taxCodes: [
@@ -91,6 +93,7 @@ export const COUNTRY_ZONE_PRESETS: CountryZonePreset[] = [
     crNumberLabel: "CIN / Udyam #",
     crNumberLabelAr: "رقم السجل (CIN / Udyam)",
     defaultBankCountry: "IN",
+    arabicEnabled: false,
     summaryEn: "INR (₹) · 18% GST + 5%/12%/28% slabs · UPI / NEFT / RTGS / IMPS · Apr–Mar FY · IFSC Code",
     summaryAr: "روبية (INR) · ضريبة GST 18% · UPI / NEFT / RTGS · السنة من أبريل · رمز IFSC",
     taxCodes: [
@@ -126,6 +129,7 @@ export const COUNTRY_ZONE_PRESETS: CountryZonePreset[] = [
     crNumberLabel: "Trade License #",
     crNumberLabelAr: "رقم الرخصة التجارية",
     defaultBankCountry: "AE",
+    arabicEnabled: true,
     summaryEn: "AED · 5% UAE VAT (FTA) · Bank Transfer / Card / Cash · Jan–Dec FY · UAE Routing",
     summaryAr: "درهم إماراتي · ضريبة 5% · تحويل بنكي / بطاقة · السنة من يناير",
     taxCodes: [
@@ -158,6 +162,7 @@ export const COUNTRY_ZONE_PRESETS: CountryZonePreset[] = [
     crNumberLabel: "CR #",
     crNumberLabelAr: "السجل التجاري",
     defaultBankCountry: "OTHER",
+    arabicEnabled: true,
     summaryEn: "BHD · 10% Bahrain VAT · BenefitPay / Bank Transfer / Card · Jan–Dec FY",
     summaryAr: "دينار بحريني · ضريبة 10% · بنفت باي / تحويل بنكي · السنة من يناير",
     taxCodes: [
@@ -190,6 +195,7 @@ export const COUNTRY_ZONE_PRESETS: CountryZonePreset[] = [
     crNumberLabel: "CR #",
     crNumberLabelAr: "السجل التجاري",
     defaultBankCountry: "OTHER",
+    arabicEnabled: true,
     summaryEn: "OMR · 5% Oman VAT · Bank Transfer / Card / Cash · Jan–Dec FY",
     summaryAr: "ريال عماني · ضريبة 5% · تحويل بنكي / بطاقة · السنة من يناير",
     taxCodes: [
@@ -221,6 +227,7 @@ export const COUNTRY_ZONE_PRESETS: CountryZonePreset[] = [
     crNumberLabel: "CR #",
     crNumberLabelAr: "السجل التجاري",
     defaultBankCountry: "OTHER",
+    arabicEnabled: true,
     summaryEn: "QAR · 0% Default Tax · Bank Transfer / Card / Cash · Jan–Dec FY",
     summaryAr: "ريال قطري · 0% ضريبة افتراضية · تحويل بنكي / بطاقة · السنة من يناير",
     taxCodes: [
@@ -251,6 +258,7 @@ export const COUNTRY_ZONE_PRESETS: CountryZonePreset[] = [
     crNumberLabel: "License / CR #",
     crNumberLabelAr: "الترخيص / السجل",
     defaultBankCountry: "OTHER",
+    arabicEnabled: true,
     summaryEn: "KWD · 0% Default Tax · KNET / Bank Transfer / Cash · Jan–Dec FY",
     summaryAr: "دينار كويتي · 0% ضريبة افتراضية · كي نت / تحويل بنكي · السنة من يناير",
     taxCodes: [
@@ -281,6 +289,7 @@ export const COUNTRY_ZONE_PRESETS: CountryZonePreset[] = [
     crNumberLabel: "Company #",
     crNumberLabelAr: "رقم الشركة",
     defaultBankCountry: "OTHER",
+    arabicEnabled: false,
     summaryEn: "GBP (£) · 20% UK VAT (+5% Reduced) · Faster Payments / BACS / Card · Apr–Mar FY",
     summaryAr: "جنيه إسترليني · ضريبة 20% · تحويل بنكي / بطاقة · السنة من أبريل",
     taxCodes: [
@@ -313,6 +322,7 @@ export const COUNTRY_ZONE_PRESETS: CountryZonePreset[] = [
     crNumberLabel: "State Reg #",
     crNumberLabelAr: "رقم التسجيل",
     defaultBankCountry: "OTHER",
+    arabicEnabled: false,
     summaryEn: "USD ($) · US Sales Tax · ACH / Wire / Card / Check · MM/DD/YYYY · Jan–Dec FY",
     summaryAr: "دولار أمريكي · ضريبة المبيعات · ACH / Wire / بطاقة",
     taxCodes: [
@@ -343,6 +353,7 @@ export const COUNTRY_ZONE_PRESETS: CountryZonePreset[] = [
     crNumberLabel: "Reg #",
     crNumberLabelAr: "رقم التسجيل",
     defaultBankCountry: "OTHER",
+    arabicEnabled: false,
     summaryEn: "EUR (€) · 20% VAT · SEPA Transfer / Card / Cash · Jan–Dec FY",
     summaryAr: "يورو · ضريبة 20% · تحويل SEPA / بطاقة",
     taxCodes: [
@@ -373,7 +384,10 @@ export function inferCountryFromCurrency(currency?: string | null): CountryZoneP
   );
 }
 
-export function readWorkspaceCountryProfile(rawSystem: unknown): CountryZonePreset {
+export function readWorkspaceCountryProfile(
+  rawSystem: unknown,
+  fallbackCurrency?: string | null
+): CountryZonePreset {
   const root =
     rawSystem && typeof rawSystem === "object" && !Array.isArray(rawSystem)
       ? (rawSystem as Record<string, unknown>)
@@ -391,10 +405,27 @@ export function readWorkspaceCountryProfile(rawSystem: unknown): CountryZonePres
       ? (root.countryProfile as Record<string, unknown>)
       : {};
 
-  const code =
-    (typeof cp.countryCode === "string" && cp.countryCode) ||
-    (typeof sub.countryCode === "string" && sub.countryCode) ||
-    (typeof bd.country === "string" && bd.country) ||
-    "SA";
-  return getCountryPreset(code);
+  const explicitCode =
+    (typeof cp.countryCode === "string" && cp.countryCode.trim()) ||
+    (typeof bd.country === "string" && bd.country.trim()) ||
+    (typeof sub.countryCode === "string" && sub.countryCode.trim()) ||
+    "";
+
+  if (explicitCode) {
+    if (
+      !cp.countryCode &&
+      !bd.country &&
+      fallbackCurrency &&
+      fallbackCurrency.trim().toUpperCase() === "INR"
+    ) {
+      return getCountryPreset("IN");
+    }
+    return getCountryPreset(explicitCode);
+  }
+
+  if (fallbackCurrency) {
+    return inferCountryFromCurrency(fallbackCurrency);
+  }
+
+  return getCountryPreset("SA");
 }

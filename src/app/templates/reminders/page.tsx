@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { BellRing, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
+import { useWorkspace } from "@/components/WorkspaceProvider";
 import type { AutoReminderRuleItem, EmailTemplateItem } from "@/lib/templates";
 
 const TRIGGER_LABELS: Record<
@@ -19,6 +20,7 @@ const TRIGGER_LABELS: Record<
 
 export default function AutoReminderRulesPage() {
   const { locale, t } = useLanguage();
+  const { arabicEnabled } = useWorkspace();
   const isAr = locale === "ar";
 
   const [items, setItems] = useState<AutoReminderRuleItem[]>([]);
@@ -257,9 +259,9 @@ export default function AutoReminderRulesPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
+              <div className={arabicEnabled ? "" : "sm:col-span-2"}>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {isAr ? "اسم القاعدة (EN)" : "Rule Name (EN)"} *
+                  {arabicEnabled ? (isAr ? "اسم القاعدة (EN)" : "Rule Name (EN)") : "Rule Name"} *
                 </label>
                 <input
                   type="text"
@@ -269,18 +271,20 @@ export default function AutoReminderRulesPage() {
                   className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
                 />
               </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {isAr ? "اسم القاعدة (AR)" : "Rule Name (AR)"}
-                </label>
-                <input
-                  type="text"
-                  dir="rtl"
-                  value={nameAr}
-                  onChange={(e) => setNameAr(e.target.value)}
-                  className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
-                />
-              </div>
+              {arabicEnabled && (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    {isAr ? "اسم القاعدة (AR)" : "Rule Name (AR)"}
+                  </label>
+                  <input
+                    type="text"
+                    dir="rtl"
+                    value={nameAr}
+                    onChange={(e) => setNameAr(e.target.value)}
+                    className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
+                  />
+                </div>
+              )}
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   {isAr ? "الحدث" : "Trigger Event"}

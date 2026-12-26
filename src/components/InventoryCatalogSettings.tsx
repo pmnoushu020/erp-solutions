@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Plus, Pencil, Trash2, X, Loader2 } from "lucide-react";
+import { useWorkspace } from "@/components/WorkspaceProvider";
 
 interface NamedItem {
   id: string;
@@ -38,6 +39,7 @@ export function SimpleListManager({
   saving: boolean;
   onSaveAll: (next: NamedItem[]) => Promise<void>;
 }) {
+  const { arabicEnabled } = useWorkspace();
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -216,7 +218,7 @@ export function SimpleListManager({
             <div className="mt-4 space-y-3">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {isAr ? "الاسم (إنجليزي)" : "Name (EN)"} *
+                  {arabicEnabled ? (isAr ? "الاسم (إنجليزي)" : "Name (EN)") : `${singularEn} Name`} *
                 </label>
                 <input
                   type="text"
@@ -227,18 +229,20 @@ export function SimpleListManager({
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
                 />
               </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {isAr ? "الاسم (عربي)" : "Name (AR)"}
-                </label>
-                <input
-                  type="text"
-                  dir="rtl"
-                  value={nameAr}
-                  onChange={(e) => setNameAr(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-                />
-              </div>
+              {arabicEnabled && (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    {isAr ? "الاسم (عربي)" : "Name (AR)"}
+                  </label>
+                  <input
+                    type="text"
+                    dir="rtl"
+                    value={nameAr}
+                    onChange={(e) => setNameAr(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+              )}
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   {isAr ? "الوصف" : "Description"}
@@ -295,6 +299,7 @@ export function UnitTemplatesManager({
   saving: boolean;
   onSaveAll: (next: UnitTemplateItem[]) => Promise<void>;
 }) {
+  const { arabicEnabled } = useWorkspace();
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -462,9 +467,9 @@ export function UnitTemplatesManager({
               </button>
             </div>
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
+              <div className={arabicEnabled ? "" : "sm:col-span-2"}>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {isAr ? "الاسم (إنجليزي)" : "Name (EN)"} *
+                  {arabicEnabled ? (isAr ? "الاسم (إنجليزي)" : "Name (EN)") : "Unit Name"} *
                 </label>
                 <input
                   type="text"
@@ -475,19 +480,21 @@ export function UnitTemplatesManager({
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {isAr ? "الاسم (عربي)" : "Name (AR)"}
-                </label>
-                <input
-                  type="text"
-                  dir="rtl"
-                  value={nameAr}
-                  onChange={(e) => setNameAr(e.target.value)}
-                  placeholder="كرتون"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
+              {arabicEnabled && (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    {isAr ? "الاسم (عربي)" : "Name (AR)"}
+                  </label>
+                  <input
+                    type="text"
+                    dir="rtl"
+                    value={nameAr}
+                    onChange={(e) => setNameAr(e.target.value)}
+                    placeholder="كرتون"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+              )}
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   {isAr ? "الرمز" : "Symbol"} *

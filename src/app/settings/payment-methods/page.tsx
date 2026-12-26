@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Check, CreditCard, Loader2, Plus, Trash2, X } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
+import { useWorkspace } from "@/components/WorkspaceProvider";
 import type { PaymentMethodItem } from "@/lib/system-settings";
 
 interface TreasuryOpt {
@@ -14,6 +15,7 @@ interface TreasuryOpt {
 
 export default function PaymentMethodsSettingsPage() {
   const { locale, t } = useLanguage();
+  const { arabicEnabled } = useWorkspace();
   const isAr = locale === "ar";
 
   const [methods, setMethods] = useState<PaymentMethodItem[]>([]);
@@ -223,8 +225,10 @@ export default function PaymentMethodsSettingsPage() {
               </button>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Name (EN) *</label>
+              <div className={arabicEnabled ? "" : "col-span-2"}>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  {arabicEnabled ? "Name (EN) *" : "Payment Method Name *"}
+                </label>
                 <input
                   type="text"
                   required
@@ -233,16 +237,18 @@ export default function PaymentMethodsSettingsPage() {
                   className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
                 />
               </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Name (AR)</label>
-                <input
-                  type="text"
-                  dir="rtl"
-                  value={newNameAr}
-                  onChange={(e) => setNewNameAr(e.target.value)}
-                  className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
-                />
-              </div>
+              {arabicEnabled && (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Name (AR)</label>
+                  <input
+                    type="text"
+                    dir="rtl"
+                    value={newNameAr}
+                    onChange={(e) => setNewNameAr(e.target.value)}
+                    className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
+                  />
+                </div>
+              )}
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">Code</label>
                 <input

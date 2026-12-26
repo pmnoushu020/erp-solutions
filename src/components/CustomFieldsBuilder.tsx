@@ -39,6 +39,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useLanguage } from "./LanguageProvider";
+import { useWorkspace } from "./WorkspaceProvider";
 import {
   CUSTOM_FIELD_TYPES,
   getCustomFieldMeta,
@@ -126,6 +127,7 @@ export function CustomFieldsBuilder({
   savedMessageAr = "تم حفظ الحقول المخصصة للفاتورة بنجاح.",
 }: CustomFieldsBuilderProps = {}) {
   const { locale, t } = useLanguage();
+  const { arabicEnabled } = useWorkspace();
   const isAr = locale === "ar";
 
   const [sectionTitle, setSectionTitle] = useState(defaultTitle);
@@ -584,17 +586,19 @@ export function CustomFieldsBuilder({
                   className="rounded-md border border-blue-400 px-2.5 py-1 text-base font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                   autoFocus
                 />
-                <input
-                  type="text"
-                  dir="rtl"
-                  value={sectionTitleAr}
-                  onChange={(e) => {
-                    setSectionTitleAr(e.target.value);
-                    setSaved(false);
-                  }}
-                  placeholder="عنوان القسم بالعربي"
-                  className="rounded-md border border-slate-300 px-2.5 py-1 text-sm text-slate-800 focus:border-blue-400 focus:outline-none"
-                />
+                {arabicEnabled && (
+                  <input
+                    type="text"
+                    dir="rtl"
+                    value={sectionTitleAr}
+                    onChange={(e) => {
+                      setSectionTitleAr(e.target.value);
+                      setSaved(false);
+                    }}
+                    placeholder="عنوان القسم بالعربي"
+                    className="rounded-md border border-slate-300 px-2.5 py-1 text-sm text-slate-800 focus:border-blue-400 focus:outline-none"
+                  />
+                )}
                 <button
                   type="button"
                   onClick={() => setEditingTitle(false)}
@@ -802,7 +806,7 @@ export function CustomFieldsBuilder({
                           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>
                               <label className="mb-1 block font-semibold text-slate-700">
-                                {isAr ? "التسمية (إنجليزي)" : "Field Label (EN)"}
+                                {arabicEnabled ? (isAr ? "التسمية (إنجليزي)" : "Field Label (EN)") : "Field Label"}
                               </label>
                               <input
                                 type="text"
@@ -815,22 +819,24 @@ export function CustomFieldsBuilder({
                                 className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
                               />
                             </div>
-                            <div>
-                              <label className="mb-1 block font-semibold text-slate-700">
-                                {isAr ? "التسمية (عربي)" : "Field Label (AR)"}
-                              </label>
-                              <input
-                                type="text"
-                                dir="rtl"
-                                value={field.labelAr ?? ""}
-                                onChange={(e) =>
-                                  updateField(field.localId, {
-                                    labelAr: e.target.value,
-                                  })
-                                }
-                                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
-                              />
-                            </div>
+                            {arabicEnabled && (
+                              <div>
+                                <label className="mb-1 block font-semibold text-slate-700">
+                                  {isAr ? "التسمية (عربي)" : "Field Label (AR)"}
+                                </label>
+                                <input
+                                  type="text"
+                                  dir="rtl"
+                                  value={field.labelAr ?? ""}
+                                  onChange={(e) =>
+                                    updateField(field.localId, {
+                                      labelAr: e.target.value,
+                                    })
+                                  }
+                                  className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                                />
+                              </div>
+                            )}
                             <div>
                               <label className="mb-1 block font-semibold text-slate-700">
                                 {isAr ? "النص التوضيحي" : "Placeholder"}

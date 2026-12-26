@@ -19,6 +19,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
+import { useWorkspace } from "@/components/WorkspaceProvider";
 
 type CostCenterType =
   | "DEPARTMENT"
@@ -186,6 +187,7 @@ function suggestNextCostCenterCode(list: CostCenterRecord[]): string {
 
 export default function CostCentersPage() {
   const { locale, t } = useLanguage();
+  const { arabicEnabled } = useWorkspace();
   const isAr = locale === "ar";
 
   const [costCenters, setCostCenters] = useState<CostCenterRecord[]>([]);
@@ -963,33 +965,35 @@ export default function CostCentersPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className={`grid grid-cols-1 gap-3 ${arabicEnabled ? "sm:grid-cols-2" : ""}`}>
                   <div>
                     <label className="mb-1 block text-xs font-medium text-slate-700">
-                      {isAr ? "الاسم (إنجليزي)" : "Name (English)"} *
+                      {arabicEnabled ? (isAr ? "الاسم (إنجليزي)" : "Name (English)") : "Cost Center Name"} *
                     </label>
                     <input
                       type="text"
                       required
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      placeholder="e.g. Riyadh Main Branch"
+                      placeholder="e.g. Mumbai Head Office"
                       className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                   </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">
-                      {isAr ? "الاسم (عربي)" : "Name (Arabic)"}
-                    </label>
-                    <input
-                      type="text"
-                      dir="rtl"
-                      value={nameAr}
-                      onChange={(e) => setNameAr(e.target.value)}
-                      placeholder="مثال: فرع الرياض الرئيسي"
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
-                  </div>
+                  {arabicEnabled && (
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-slate-700">
+                        {isAr ? "الاسم (عربي)" : "Name (Arabic)"}
+                      </label>
+                      <input
+                        type="text"
+                        dir="rtl"
+                        value={nameAr}
+                        onChange={(e) => setNameAr(e.target.value)}
+                        placeholder="مثال: فرع الرياض الرئيسي"
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                      />
+                    </div>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

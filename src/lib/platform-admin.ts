@@ -190,6 +190,7 @@ export function buildCountrySettingsBlock(
       taxIdLabel: preset.taxIdLabel,
       crNumberLabel: preset.crNumberLabel,
       defaultBankCountry: preset.defaultBankCountry,
+      arabicEnabled: preset.arabicEnabled,
       timezone: preset.timezone,
     },
     businessDetails: {
@@ -307,9 +308,26 @@ export async function applyCountryPresetToWorkspace(
     data: {
       defaultCurrency: preset.currency,
       defaultTaxRate: preset.defaultTaxRate,
+      ...(!preset.arabicEnabled && ws.defaultLanguage === "ar"
+        ? { defaultLanguage: "en" }
+        : {}),
       systemSettings: nextSettings as never,
     },
   });
+
+  await prisma.languageConfig.updateMany({
+    where: { workspaceId, code: "ar" },
+    data: {
+      isActive: preset.arabicEnabled,
+      ...(!preset.arabicEnabled ? { isDefault: false } : {}),
+    },
+  });
+  if (!preset.arabicEnabled) {
+    await prisma.languageConfig.updateMany({
+      where: { workspaceId, code: "en" },
+      data: { isActive: true, isDefault: true },
+    });
+  }
 
   if (options?.replaceTaxCodes !== false) {
     await prisma.zatcaTaxCode.deleteMany({ where: { workspaceId } });
@@ -337,7 +355,9 @@ export async function provisionCompanyWorkspace(input: ProvisionCompanyInput) {
     ? getCountryPreset(input.countryCode)
     : inferCountryFromCurrency(input.defaultCurrency);
   const currency = (input.defaultCurrency || preset.currency || "SAR").toUpperCase();
-  const language = input.defaultLanguage || "en";
+  const language = !preset.arabicEnabled
+    ? "en"
+    : input.defaultLanguage || "en";
   const defaultTaxRate =
     input.defaultTaxRate !== undefined && Number.isFinite(Number(input.defaultTaxRate))
       ? Number(input.defaultTaxRate)
@@ -407,6 +427,7 @@ export async function provisionCompanyWorkspace(input: ProvisionCompanyInput) {
       languages: {
         create: DEFAULT_LANGUAGES.map((l) => ({
           ...l,
+          isActive: l.code === "ar" ? preset.arabicEnabled : l.isActive,
           isDefault: l.code === language,
         })),
       },

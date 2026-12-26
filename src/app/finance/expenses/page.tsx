@@ -109,7 +109,7 @@ const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
 
 export default function ExpensesPage() {
   const { t, locale } = useLanguage();
-  const { workspace, activeCurrencies } = useWorkspace();
+  const { workspace, activeCurrencies, arabicEnabled } = useWorkspace();
   const isAr = locale === "ar";
   const defaultCurrency = workspace.defaultCurrency || "SAR";
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -861,22 +861,30 @@ export default function ExpensesPage() {
                         <X className="h-4 w-4" />
                       </button>
                     </div>
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                    <div className={`grid grid-cols-1 gap-2.5 ${arabicEnabled ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
                       <input
                         type="text"
                         value={newSupName}
                         onChange={(e) => setNewSupName(e.target.value)}
-                        placeholder={isAr ? "اسم المورد (EN) *" : "Supplier Name (EN) *"}
+                        placeholder={
+                          arabicEnabled
+                            ? isAr
+                              ? "اسم المورد (EN) *"
+                              : "Supplier Name (EN) *"
+                            : "Supplier Name *"
+                        }
                         className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
                       />
-                      <input
-                        type="text"
-                        dir="rtl"
-                        value={newSupNameAr}
-                        onChange={(e) => setNewSupNameAr(e.target.value)}
-                        placeholder={isAr ? "اسم المورد (عربي)" : "Name (AR)"}
-                        className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
-                      />
+                      {arabicEnabled && (
+                        <input
+                          type="text"
+                          dir="rtl"
+                          value={newSupNameAr}
+                          onChange={(e) => setNewSupNameAr(e.target.value)}
+                          placeholder={isAr ? "اسم المورد (عربي)" : "Name (AR)"}
+                          className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
+                        />
+                      )}
                       <select
                         value={newSupType}
                         onChange={(e) =>

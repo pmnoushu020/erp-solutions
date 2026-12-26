@@ -9,6 +9,10 @@ import React, {
   useState,
 } from "react";
 import { offlineDb } from "@/lib/offline-db";
+import {
+  readWorkspaceCountryProfile,
+  type CountryZonePreset,
+} from "@/lib/country-presets";
 
 export interface CurrencyConfigItem {
   id: string;
@@ -99,6 +103,9 @@ const FALLBACK_WORKSPACE: WorkspaceData = {
 
 interface WorkspaceContextValue {
   workspace: WorkspaceData;
+  countryProfile: CountryZonePreset;
+  arabicEnabled: boolean;
+  taxLabel: string;
   activeCurrencies: CurrencyConfigItem[];
   activeLanguages: LanguageConfigItem[];
   loading: boolean;
@@ -141,20 +148,44 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("erp:synced", onSync);
   }, [refreshWorkspace]);
 
+  const countryProfile = useMemo(
+    () =>
+      readWorkspaceCountryProfile(
+        workspace.systemSettings,
+        workspace.defaultCurrency
+      ),
+    [workspace.systemSettings, workspace.defaultCurrency]
+  );
+
+  const arabicEnabled = countryProfile.arabicEnabled;
+
+  const taxLabel = useMemo(() => {
+    const sys = countryProfile.taxSystemName.toUpperCase();
+    if (sys.includes("GST")) return "GST";
+    if (sys.includes("SALES TAX")) return "Tax";
+    return "VAT";
+  }, [countryProfile.taxSystemName]);
+
   const activeCurrencies = useMemo(
     () => workspace.currencies.filter((c) => c.isActive),
     [workspace.currencies]
   );
 
   const activeLanguages = useMemo(
-    () => workspace.languages.filter((l) => l.isActive),
-    [workspace.languages]
+    () =>
+      workspace.languages.filter(
+        (l) => l.isActive && (arabicEnabled || l.code !== "ar")
+      ),
+    [workspace.languages, arabicEnabled]
   );
 
   return (
     <WorkspaceContext.Provider
       value={{
         workspace,
+        countryProfile,
+        arabicEnabled,
+        taxLabel,
         activeCurrencies,
         activeLanguages,
         loading,

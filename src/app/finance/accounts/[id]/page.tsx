@@ -65,7 +65,7 @@ export default function AccountDetailPage() {
   const id = params?.id ?? "";
   const router = useRouter();
   const { locale, t } = useLanguage();
-  const { workspace, activeCurrencies } = useWorkspace();
+  const { workspace, activeCurrencies, arabicEnabled } = useWorkspace();
   const isAr = locale === "ar";
   const defaultCurrency = workspace.defaultCurrency || "SAR";
 
@@ -881,14 +881,16 @@ export default function AccountDetailPage() {
               <button type="button" onClick={() => setShowEditModal(false)} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "الاسم (EN)" : "Name (EN)"} *</label>
+              <div className={arabicEnabled ? "" : "sm:col-span-2"}>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">{arabicEnabled ? (isAr ? "الاسم (EN)" : "Name (EN)") : "Account Name"} *</label>
                 <input type="text" required value={editName} onChange={(e) => setEditName(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
               </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "الاسم (AR)" : "Name (AR)"}</label>
-                <input type="text" dir="rtl" value={editNameAr} onChange={(e) => setEditNameAr(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-              </div>
+              {arabicEnabled && (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "الاسم (AR)" : "Name (AR)"}</label>
+                  <input type="text" dir="rtl" value={editNameAr} onChange={(e) => setEditNameAr(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                </div>
+              )}
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "العملة" : "Currency"}</label>
                 <select value={editCurrency} onChange={(e) => setEditCurrency(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">

@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Plus, Pencil, Trash2, X, Loader2, Save } from "lucide-react";
+import { useWorkspace } from "@/components/WorkspaceProvider";
 
 export interface FinanceCategoryItem {
   id: string;
@@ -63,6 +64,7 @@ export function FinanceCategoriesManager({
   saving: boolean;
   onSaveAll: (next: FinanceCategoryItem[]) => Promise<void>;
 }) {
+  const { arabicEnabled } = useWorkspace();
   const [search, setSearch] = useState("");
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -253,7 +255,7 @@ export function FinanceCategoriesManager({
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-700">
-                {isAr ? "الاسم (إنجليزي)" : "Name (English)"} *
+                {arabicEnabled ? (isAr ? "الاسم (إنجليزي)" : "Name (English)") : "Category Name"} *
               </label>
               <input
                 type="text"
@@ -263,18 +265,20 @@ export function FinanceCategoriesManager({
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">
-                {isAr ? "الاسم (عربي)" : "Name (Arabic)"}
-              </label>
-              <input
-                type="text"
-                dir="rtl"
-                value={nameAr}
-                onChange={(e) => setNameAr(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
+            {arabicEnabled && (
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  {isAr ? "الاسم (عربي)" : "Name (Arabic)"}
+                </label>
+                <input
+                  type="text"
+                  dir="rtl"
+                  value={nameAr}
+                  onChange={(e) => setNameAr(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+            )}
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-700">
                 {isAr ? "الوصف" : "Description"}

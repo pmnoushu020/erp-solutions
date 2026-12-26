@@ -51,7 +51,7 @@ export function ClientForm({
 }: ClientFormProps) {
   const router = useRouter();
   const { t, locale } = useLanguage();
-  const { workspace, activeCurrencies } = useWorkspace();
+  const { workspace, activeCurrencies, arabicEnabled } = useWorkspace();
   const { isOnline, dbConnected, enqueueMutation } = useSync();
 
   const initialType: ClientTypeValue =
@@ -273,11 +273,15 @@ export function ClientForm({
 
         {/* Dynamic Fields Arranged for Individual vs Business */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
+          <div className={arabicEnabled ? "" : "sm:col-span-2"}>
             <label className="mb-1.5 block text-sm font-medium text-slate-700">
-              {isIndividual
-                ? t.clients.fullNameEn
-                : t.clients.businessNameEn}{" "}
+              {arabicEnabled
+                ? isIndividual
+                  ? t.clients.fullNameEn
+                  : t.clients.businessNameEn
+                : isIndividual
+                  ? "Full Name"
+                  : "Business / Client Name"}{" "}
               <span className="text-rose-500">*</span>
             </label>
             <input
@@ -287,30 +291,32 @@ export function ClientForm({
               onChange={(e) => setName(e.target.value)}
               placeholder={
                 isIndividual
-                  ? "e.g. Abdullah Mohammed"
-                  : "e.g. Al-Noor Trading Co."
+                  ? "e.g. Rajesh Kumar"
+                  : "e.g. Acme Trading Pvt. Ltd."
               }
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
           </div>
 
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">
-              {isIndividual ? t.clients.fullNameAr : t.clients.businessNameAr}
-            </label>
-            <input
-              type="text"
-              dir="rtl"
-              value={nameAr}
-              onChange={(e) => setNameAr(e.target.value)}
-              placeholder={
-                isIndividual
-                  ? "مثال: عبدالله محمد"
-                  : "مثال: شركة النور للتجارة"
-              }
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-            />
-          </div>
+          {arabicEnabled && (
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                {isIndividual ? t.clients.fullNameAr : t.clients.businessNameAr}
+              </label>
+              <input
+                type="text"
+                dir="rtl"
+                value={nameAr}
+                onChange={(e) => setNameAr(e.target.value)}
+                placeholder={
+                  isIndividual
+                    ? "مثال: عبدالله محمد"
+                    : "مثال: شركة النور للتجارة"
+                }
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              />
+            </div>
+          )}
 
           {isIndividual ? (
             <div>

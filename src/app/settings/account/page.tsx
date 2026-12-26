@@ -169,9 +169,14 @@ export default function AccountSettingsPage() {
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div>
+          <div className={getCountryPreset(business.country).arabicEnabled ? "" : "sm:col-span-2"}>
             <label className="mb-1 block text-xs font-semibold text-slate-600">
-              {isAr ? "اسم النشاط (EN)" : "Business Name (EN)"} *
+              {getCountryPreset(business.country).arabicEnabled
+                ? isAr
+                  ? "اسم النشاط (EN)"
+                  : "Business Name (EN)"
+                : "Business Name"}{" "}
+              *
             </label>
             <input
               type="text"
@@ -181,18 +186,20 @@ export default function AccountSettingsPage() {
               className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
             />
           </div>
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600">
-              {isAr ? "اسم النشاط (AR)" : "Business Name (AR)"}
-            </label>
-            <input
-              type="text"
-              dir="rtl"
-              value={business.nameAr}
-              onChange={(e) => setBusiness({ ...business, nameAr: e.target.value })}
-              className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
-            />
-          </div>
+          {getCountryPreset(business.country).arabicEnabled && (
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">
+                {isAr ? "اسم النشاط (AR)" : "Business Name (AR)"}
+              </label>
+              <input
+                type="text"
+                dir="rtl"
+                value={business.nameAr}
+                onChange={(e) => setBusiness({ ...business, nameAr: e.target.value })}
+                className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
+              />
+            </div>
+          )}
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-600">
               {isAr ? "النشاط / القطاع" : "Industry"}

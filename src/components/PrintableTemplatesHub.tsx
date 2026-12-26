@@ -23,6 +23,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
+import { useWorkspace } from "@/components/WorkspaceProvider";
 import {
   PRINTABLE_TEMPLATES,
   type PrintableTemplateKey,
@@ -60,6 +61,7 @@ export function PrintableTemplatesHub({
   headingTag?: "h1" | "h2";
 }) {
   const { locale, t } = useLanguage();
+  const { arabicEnabled } = useWorkspace();
   const isAr = locale === "ar";
   const Heading = headingTag;
 
@@ -274,9 +276,9 @@ export function PrintableTemplatesHub({
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
+              <div className={arabicEnabled ? "" : "sm:col-span-2"}>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {isAr ? "اسم القالب (EN)" : "Template Title (EN)"} *
+                  {arabicEnabled ? (isAr ? "اسم القالب (EN)" : "Template Title (EN)") : "Template Title"} *
                 </label>
                 <input
                   type="text"
@@ -287,19 +289,21 @@ export function PrintableTemplatesHub({
                   className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
                 />
               </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {isAr ? "اسم القالب (AR)" : "Template Title (AR)"}
-                </label>
-                <input
-                  type="text"
-                  dir="rtl"
-                  value={titleAr}
-                  onChange={(e) => setTitleAr(e.target.value)}
-                  placeholder="سند عهدة نثرية"
-                  className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
-                />
-              </div>
+              {arabicEnabled && (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    {isAr ? "اسم القالب (AR)" : "Template Title (AR)"}
+                  </label>
+                  <input
+                    type="text"
+                    dir="rtl"
+                    value={titleAr}
+                    onChange={(e) => setTitleAr(e.target.value)}
+                    placeholder="سند عهدة نثرية"
+                    className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
+                  />
+                </div>
+              )}
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   {isAr ? "القسم المرتبط" : "Connected Module"}

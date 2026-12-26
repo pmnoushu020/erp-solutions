@@ -26,7 +26,7 @@ interface ItemNoteRecord {
 
 export default function ItemNotesSettingsPage() {
   const { t, locale } = useLanguage();
-  const { workspace, refreshWorkspace } = useWorkspace();
+  const { workspace, refreshWorkspace, arabicEnabled } = useWorkspace();
   const isAr = locale === "ar";
 
   const [enableItemNotes, setEnableItemNotes] = useState(
@@ -366,7 +366,7 @@ export default function ItemNotesSettingsPage() {
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700">
-                {isAr ? "النص (إنجليزي)" : "Content (EN)"} *
+                {arabicEnabled ? (isAr ? "النص (إنجليزي)" : "Content (EN)") : "Note Content"} *
               </label>
               <input
                 type="text"
@@ -377,19 +377,21 @@ export default function ItemNotesSettingsPage() {
               />
             </div>
           </div>
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              {isAr ? "النص (عربي - اختياري)" : "Content (AR - Optional)"}
-            </label>
-            <input
-              type="text"
-              dir="rtl"
-              value={contentAr}
-              onChange={(e) => setContentAr(e.target.value)}
-              placeholder="يشمل ضمان قياسي لمدة 12 شهراً"
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none"
-            />
-          </div>
+          {arabicEnabled && (
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                {isAr ? "النص (عربي - اختياري)" : "Content (AR - Optional)"}
+              </label>
+              <input
+                type="text"
+                dir="rtl"
+                value={contentAr}
+                onChange={(e) => setContentAr(e.target.value)}
+                placeholder="يشمل ضمان قياسي لمدة 12 شهراً"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none"
+              />
+            </div>
+          )}
           <div className="flex flex-wrap justify-end gap-2">
             {editingId && (
               <button

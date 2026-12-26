@@ -22,6 +22,7 @@ import {
   Download,
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
+import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatDepartmentWithCode } from "@/lib/employees";
 import {
   BANK_COUNTRIES,
@@ -108,6 +109,7 @@ export function HrPayrollWorkspace({
   activeSection: HrPayrollSection;
 }) {
   const { locale } = useLanguage();
+  const { arabicEnabled } = useWorkspace();
   const isAr = locale === "ar";
 
   const [state, setState] = useState<HrPayrollState>({
@@ -2321,7 +2323,7 @@ export function HrPayrollWorkspace({
               </div>
 
               {/* Identity */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className={`grid grid-cols-1 gap-3 ${arabicEnabled ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
                 <div>
                   <label className="mb-1 block text-xs font-medium text-slate-700">Beneficiary Name *</label>
                   <input
@@ -2332,16 +2334,18 @@ export function HrPayrollWorkspace({
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   />
                 </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">Name (Arabic)</label>
-                  <input
-                    type="text"
-                    dir="rtl"
-                    value={benNameAr}
-                    onChange={(e) => setBenNameAr(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
+                {arabicEnabled && (
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">Name (Arabic)</label>
+                    <input
+                      type="text"
+                      dir="rtl"
+                      value={benNameAr}
+                      onChange={(e) => setBenNameAr(e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+                )}
                 <div>
                   <label className="mb-1 block text-xs font-medium text-slate-700">Relationship</label>
                   <select

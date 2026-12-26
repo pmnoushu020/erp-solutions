@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Save, Loader2, CheckCircle2, Plus, Trash2 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
+import { useWorkspace } from "@/components/WorkspaceProvider";
 
 const META: Record<string, { title: string; titleAr: string; desc: string; descAr: string }> = {
   invoicing: {
@@ -49,6 +50,7 @@ interface RelatedFormItem {
 
 export default function PurchaseSettingsSectionPage() {
   const { locale, t } = useLanguage();
+  const { arabicEnabled } = useWorkspace();
   const isAr = locale === "ar";
   const params = useParams<{ section: string }>();
   const section = params?.section ?? "";
@@ -377,15 +379,19 @@ export default function PurchaseSettingsSectionPage() {
             return (
               <div key={key} className="rounded-xs border border-slate-200 bg-white p-5 shadow-2xs space-y-3">
                 <h3 className="text-sm font-bold text-slate-900">{heading}</h3>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className={`grid grid-cols-1 gap-3 ${arabicEnabled ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">{isAr ? "العنوان (إنجليزي)" : "Title (EN)"}</label>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">
+                      {arabicEnabled ? (isAr ? "العنوان (إنجليزي)" : "Title (EN)") : "Document Title"}
+                    </label>
                     <input type="text" value={String(tpl.title ?? "")} onChange={(e) => updateTpl("title", e.target.value)} className="w-full rounded-xs border border-slate-200 px-3 py-2 text-sm" />
                   </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">{isAr ? "العنوان (عربي)" : "Title (AR)"}</label>
-                    <input type="text" dir="rtl" value={String(tpl.titleAr ?? "")} onChange={(e) => updateTpl("titleAr", e.target.value)} className="w-full rounded-xs border border-slate-200 px-3 py-2 text-sm" />
-                  </div>
+                  {arabicEnabled && (
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-slate-700">{isAr ? "العنوان (عربي)" : "Title (AR)"}</label>
+                      <input type="text" dir="rtl" value={String(tpl.titleAr ?? "")} onChange={(e) => updateTpl("titleAr", e.target.value)} className="w-full rounded-xs border border-slate-200 px-3 py-2 text-sm" />
+                    </div>
+                  )}
                   <div>
                     <label className="mb-1 block text-xs font-medium text-slate-700">{isAr ? "حجم الورق" : "Paper Size"}</label>
                     <select value={String(tpl.paperSize ?? "A4")} onChange={(e) => updateTpl("paperSize", e.target.value)} className="w-full rounded-xs border border-slate-200 bg-white px-3 py-2 text-sm">

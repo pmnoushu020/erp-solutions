@@ -59,7 +59,7 @@ const BUILTIN_TAX_PRESETS = [
 
 export default function ShippingDeliverySettingsPage() {
   const { t, locale } = useLanguage();
-  const { workspace } = useWorkspace();
+  const { workspace, arabicEnabled } = useWorkspace();
   const isAr = locale === "ar";
   const currency = workspace.defaultCurrency || "SAR";
 
@@ -748,10 +748,10 @@ export default function ShippingDeliverySettingsPage() {
             </div>
 
             <div className="mt-4 space-y-4">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className={`grid grid-cols-1 gap-3 ${arabicEnabled ? "sm:grid-cols-2" : ""}`}>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    {isAr ? "الاسم (إنجليزي)" : "Name (EN)"}{" "}
+                    {arabicEnabled ? (isAr ? "الاسم (إنجليزي)" : "Name (EN)") : "Option Name"}{" "}
                     <span className="text-rose-500">*</span>
                   </label>
                   <input
@@ -764,19 +764,21 @@ export default function ShippingDeliverySettingsPage() {
                     autoFocus
                   />
                 </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    {isAr ? "الاسم (عربي)" : "Name (AR)"}
-                  </label>
-                  <input
-                    type="text"
-                    dir="rtl"
-                    value={optNameAr}
-                    onChange={(e) => setOptNameAr(e.target.value)}
-                    placeholder="مثال: توصيل سريع"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-                  />
-                </div>
+                {arabicEnabled && (
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      {isAr ? "الاسم (عربي)" : "Name (AR)"}
+                    </label>
+                    <input
+                      type="text"
+                      dir="rtl"
+                      value={optNameAr}
+                      onChange={(e) => setOptNameAr(e.target.value)}
+                      placeholder="مثال: توصيل سريع"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

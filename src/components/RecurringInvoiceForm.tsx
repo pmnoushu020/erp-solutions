@@ -45,7 +45,7 @@ function createEmptyLine(defaultTaxRate: string): LineRow {
 export function RecurringInvoiceForm() {
   const router = useRouter();
   const { t, locale } = useLanguage();
-  const { workspace, activeCurrencies } = useWorkspace();
+  const { workspace, activeCurrencies, arabicEnabled, taxLabel } = useWorkspace();
   const { isOnline, dbConnected, enqueueMutation } = useSync();
 
   const [clients, setClients] = useState<ClientRecord[]>([]);
@@ -528,11 +528,13 @@ export function RecurringInvoiceForm() {
             <thead>
               <tr className="border-b border-slate-200 text-sm font-semibold uppercase tracking-wider text-slate-600">
                 <th className="pb-2.5 pe-2 text-start">
-                  {t.invoices.descriptionEn}
+                  {arabicEnabled ? t.invoices.descriptionEn : "Description"}
                 </th>
-                <th className="pb-2.5 px-2 text-start">
-                  {t.invoices.descriptionAr}
-                </th>
+                {arabicEnabled && (
+                  <th className="pb-2.5 px-2 text-start">
+                    {t.invoices.descriptionAr}
+                  </th>
+                )}
                 <th className="w-24 pb-2.5 px-2 text-end">{t.invoices.qty}</th>
                 <th className="w-32 pb-2.5 px-2 text-end">
                   {t.invoices.unitPrice}
@@ -541,7 +543,7 @@ export function RecurringInvoiceForm() {
                   {t.invoices.discount}
                 </th>
                 <th className="w-24 pb-2.5 px-2 text-end">
-                  {t.invoices.vatPct}
+                  {taxLabel === "VAT" ? t.invoices.vatPct : `${taxLabel} %`}
                 </th>
                 <th className="w-36 pb-2.5 px-2 text-end">
                   {t.invoices.lineTotal}
@@ -565,18 +567,20 @@ export function RecurringInvoiceForm() {
                         className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm"
                       />
                     </td>
-                    <td className="py-2.5 px-2">
-                      <input
-                        type="text"
-                        dir="rtl"
-                        value={row.descriptionAr}
-                        onChange={(e) =>
-                          updateRow(row.key, "descriptionAr", e.target.value)
-                        }
-                        placeholder="الوصف بالعربي"
-                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm"
-                      />
-                    </td>
+                    {arabicEnabled && (
+                      <td className="py-2.5 px-2">
+                        <input
+                          type="text"
+                          dir="rtl"
+                          value={row.descriptionAr}
+                          onChange={(e) =>
+                            updateRow(row.key, "descriptionAr", e.target.value)
+                          }
+                          placeholder="الوصف بالعربي"
+                          className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm"
+                        />
+                      </td>
+                    )}
                     <td className="py-2.5 px-2">
                       <input
                         type="number"
@@ -712,7 +716,7 @@ export function RecurringInvoiceForm() {
             </div>
 
             <div className="flex items-center justify-between text-slate-600">
-              <span>{t.invoices.vatTotal}</span>
+              <span>{taxLabel === "VAT" ? t.invoices.vatTotal : `${taxLabel} Total`}</span>
               <span className="font-medium text-slate-900">
                 {formatCurrency(totals.taxAmount, currency, locale)}
               </span>
