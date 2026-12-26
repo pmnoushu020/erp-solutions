@@ -209,6 +209,188 @@ export function formatDepartmentWithCode(
   return code ? `${code} — ${name}` : name;
 }
 
+export interface EmployeeChildDetail {
+  name: string;
+  dob: string;
+  gender: string;
+}
+
+export interface EmployeeProfileExtra {
+  passportNumber: string;
+  fatherName: string;
+  dateOfBirth: string;
+  gender: "" | "MALE" | "FEMALE";
+  maritalStatus: "SINGLE" | "MARRIED";
+  permanentAddress: string;
+  permanentCity: string;
+  permanentState: string;
+  permanentZipCode: string;
+  permanentContact1: string;
+  permanentContact2: string;
+  basicSalary: number;
+  housingAllowance: number;
+  travelAllowance: number;
+  otherAllowances: number;
+  spouseName: string;
+  spouseDob: string;
+  spouseMobile: string;
+  kids: EmployeeChildDetail[];
+}
+
+export const EMPTY_KIDS: EmployeeChildDetail[] = [
+  { name: "", dob: "", gender: "" },
+  { name: "", dob: "", gender: "" },
+  { name: "", dob: "", gender: "" },
+];
+
+export const DEFAULT_EMPLOYEE_PROFILE_EXTRA: EmployeeProfileExtra = {
+  passportNumber: "",
+  fatherName: "",
+  dateOfBirth: "",
+  gender: "",
+  maritalStatus: "SINGLE",
+  permanentAddress: "",
+  permanentCity: "",
+  permanentState: "",
+  permanentZipCode: "",
+  permanentContact1: "",
+  permanentContact2: "",
+  basicSalary: 0,
+  housingAllowance: 0,
+  travelAllowance: 0,
+  otherAllowances: 0,
+  spouseName: "",
+  spouseDob: "",
+  spouseMobile: "",
+  kids: EMPTY_KIDS.map((k) => ({ ...k })),
+};
+
+export function normalizeEmployeeProfileExtra(raw: unknown): EmployeeProfileExtra {
+  const o =
+    raw && typeof raw === "object" && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : {};
+  const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  const num = (v: unknown) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : 0;
+  };
+  const rawGender = str(o.gender).toUpperCase();
+  const gender: "" | "MALE" | "FEMALE" =
+    rawGender === "MALE" || rawGender === "FEMALE" ? rawGender : "";
+  const rawMarital = str(o.maritalStatus).toUpperCase();
+  const maritalStatus: "SINGLE" | "MARRIED" =
+    rawMarital === "MARRIED" ? "MARRIED" : "SINGLE";
+
+  const rawKids = Array.isArray(o.kids) ? o.kids : [];
+  const kids: EmployeeChildDetail[] = [0, 1, 2].map((idx) => {
+    const item =
+      rawKids[idx] && typeof rawKids[idx] === "object" && !Array.isArray(rawKids[idx])
+        ? (rawKids[idx] as Record<string, unknown>)
+        : {};
+    return {
+      name: str(item.name),
+      dob: str(item.dob),
+      gender: str(item.gender),
+    };
+  });
+
+  return {
+    passportNumber: str(o.passportNumber),
+    fatherName: str(o.fatherName),
+    dateOfBirth: str(o.dateOfBirth),
+    gender,
+    maritalStatus,
+    permanentAddress: str(o.permanentAddress),
+    permanentCity: str(o.permanentCity),
+    permanentState: str(o.permanentState),
+    permanentZipCode: str(o.permanentZipCode),
+    permanentContact1: str(o.permanentContact1),
+    permanentContact2: str(o.permanentContact2),
+    basicSalary: num(o.basicSalary),
+    housingAllowance: num(o.housingAllowance),
+    travelAllowance: num(o.travelAllowance),
+    otherAllowances: num(o.otherAllowances),
+    spouseName: str(o.spouseName),
+    spouseDob: str(o.spouseDob),
+    spouseMobile: str(o.spouseMobile),
+    kids,
+  };
+}
+
+export function readEmployeeProfileExtras(
+  employeeSettings: unknown
+): Record<string, EmployeeProfileExtra> {
+  const root =
+    employeeSettings &&
+    typeof employeeSettings === "object" &&
+    !Array.isArray(employeeSettings)
+      ? (employeeSettings as Record<string, unknown>)
+      : {};
+  const map =
+    root.employeeProfiles &&
+    typeof root.employeeProfiles === "object" &&
+    !Array.isArray(root.employeeProfiles)
+      ? (root.employeeProfiles as Record<string, unknown>)
+      : {};
+  const out: Record<string, EmployeeProfileExtra> = {};
+  for (const [id, val] of Object.entries(map)) {
+    if (id.trim()) {
+      out[id] = normalizeEmployeeProfileExtra(val);
+    }
+  }
+  return out;
+}
+
+export function writeEmployeeProfileExtra(
+  employeeSettings: unknown,
+  employeeId: string,
+  extra: Partial<EmployeeProfileExtra>
+): Record<string, unknown> {
+  const root =
+    employeeSettings &&
+    typeof employeeSettings === "object" &&
+    !Array.isArray(employeeSettings)
+      ? { ...(employeeSettings as Record<string, unknown>) }
+      : {};
+  const currentMap =
+    root.employeeProfiles &&
+    typeof root.employeeProfiles === "object" &&
+    !Array.isArray(root.employeeProfiles)
+      ? { ...(root.employeeProfiles as Record<string, unknown>) }
+      : {};
+  const existing = normalizeEmployeeProfileExtra(currentMap[employeeId]);
+  const next = normalizeEmployeeProfileExtra({ ...existing, ...extra });
+  currentMap[employeeId] = next;
+  return {
+    ...root,
+    employeeProfiles: currentMap,
+  };
+}
+
+export function removeEmployeeProfileExtra(
+  employeeSettings: unknown,
+  employeeId: string
+): Record<string, unknown> {
+  const root =
+    employeeSettings &&
+    typeof employeeSettings === "object" &&
+    !Array.isArray(employeeSettings)
+      ? { ...(employeeSettings as Record<string, unknown>) }
+      : {};
+  const currentMap =
+    root.employeeProfiles &&
+    typeof root.employeeProfiles === "object" &&
+    !Array.isArray(root.employeeProfiles)
+      ? { ...(root.employeeProfiles as Record<string, unknown>) }
+      : {};
+  delete currentMap[employeeId];
+  return {
+    ...root,
+    employeeProfiles: currentMap,
+  };
+}
+
 export async function ensureDefaultRoles(workspaceId: string) {
   const existing = await prisma.employeeRole.findMany({
     where: { workspaceId },

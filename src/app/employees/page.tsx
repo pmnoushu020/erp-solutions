@@ -27,7 +27,12 @@ import {
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
-import { formatDepartmentWithCode } from "@/lib/employees";
+import {
+  EMPTY_KIDS,
+  formatDepartmentWithCode,
+  type EmployeeChildDetail,
+  type EmployeeProfileExtra,
+} from "@/lib/employees";
 import { BANK_COUNTRIES, getRoutingCodeMeta } from "@/lib/hr-payroll";
 
 interface RoleItem {
@@ -82,6 +87,7 @@ interface EmployeeRecord {
   bankCountry?: string;
   bankBranchName?: string;
   routingCode?: string;
+  profileExtra?: EmployeeProfileExtra;
   notes: string | null;
   roleId: string | null;
   role: RoleItem | null;
@@ -194,8 +200,29 @@ export default function ManageEmployeesPage() {
   const [employmentType, setEmploymentType] = useState("FULL_TIME");
   const [status, setStatus] = useState("ACTIVE");
   const [hireDate, setHireDate] = useState("");
-  const [salary, setSalary] = useState("0");
   const [currency, setCurrency] = useState(defaultCurrency);
+  const [passportNumber, setPassportNumber] = useState("");
+  const [fatherName, setFatherName] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [gender, setGender] = useState<"" | "MALE" | "FEMALE">("");
+  const [maritalStatus, setMaritalStatus] = useState<"SINGLE" | "MARRIED">("SINGLE");
+  const [permanentAddress, setPermanentAddress] = useState("");
+  const [permanentCity, setPermanentCity] = useState("");
+  const [permanentState, setPermanentState] = useState("");
+  const [permanentZipCode, setPermanentZipCode] = useState("");
+  const [permanentContact1, setPermanentContact1] = useState("");
+  const [permanentContact2, setPermanentContact2] = useState("");
+  const [basicSalary, setBasicSalary] = useState("0");
+  const [housingAllowance, setHousingAllowance] = useState("0");
+  const [travelAllowance, setTravelAllowance] = useState("0");
+  const [otherAllowances, setOtherAllowances] = useState("0");
+  const [showFamilyDetails, setShowFamilyDetails] = useState(true);
+  const [spouseName, setSpouseName] = useState("");
+  const [spouseDob, setSpouseDob] = useState("");
+  const [spouseMobile, setSpouseMobile] = useState("");
+  const [kids, setKids] = useState<EmployeeChildDetail[]>(() =>
+    EMPTY_KIDS.map((k) => ({ ...k }))
+  );
   const [roleId, setRoleId] = useState("");
   const [defaultTreasuryId, setDefaultTreasuryId] = useState("");
   const [defaultWarehouseId, setDefaultWarehouseId] = useState("");
@@ -377,8 +404,27 @@ export default function ManageEmployeesPage() {
     setEmploymentType(settingsMeta.defaultEmploymentType || "FULL_TIME");
     setStatus("ACTIVE");
     setHireDate(new Date().toISOString().slice(0, 10));
-    setSalary("0");
     setCurrency(settingsMeta.defaultCurrency || defaultCurrency);
+    setPassportNumber("");
+    setFatherName("");
+    setDateOfBirth("");
+    setGender("");
+    setMaritalStatus("SINGLE");
+    setPermanentAddress("");
+    setPermanentCity("");
+    setPermanentState("");
+    setPermanentZipCode("");
+    setPermanentContact1("");
+    setPermanentContact2("");
+    setBasicSalary("0");
+    setHousingAllowance("0");
+    setTravelAllowance("0");
+    setOtherAllowances("0");
+    setShowFamilyDetails(true);
+    setSpouseName("");
+    setSpouseDob("");
+    setSpouseMobile("");
+    setKids(EMPTY_KIDS.map((k) => ({ ...k })));
     setRoleId(settingsMeta.defaultRoleId || roles[0]?.id || "");
     setDefaultTreasuryId(treasuries[0]?.id ?? "");
     setDefaultWarehouseId(warehouses[0]?.id ?? "");
@@ -419,7 +465,41 @@ export default function ManageEmployeesPage() {
     setEmploymentType(emp.employmentType || "FULL_TIME");
     setStatus(emp.status || "ACTIVE");
     setHireDate(emp.hireDate ? emp.hireDate.slice(0, 10) : "");
-    setSalary(String(Number(emp.salary || 0)));
+    const px = emp.profileExtra;
+    const rawCompSum =
+      (px?.basicSalary ?? 0) +
+      (px?.housingAllowance ?? 0) +
+      (px?.travelAllowance ?? 0) +
+      (px?.otherAllowances ?? 0);
+    const fallbackBasic = rawCompSum === 0 && Number(emp.salary || 0) > 0
+      ? Number(emp.salary)
+      : (px?.basicSalary ?? 0);
+    setPassportNumber(px?.passportNumber ?? "");
+    setFatherName(px?.fatherName ?? "");
+    setDateOfBirth(px?.dateOfBirth ?? "");
+    setGender(px?.gender ?? "");
+    setMaritalStatus(px?.maritalStatus === "MARRIED" ? "MARRIED" : "SINGLE");
+    setPermanentAddress(px?.permanentAddress ?? "");
+    setPermanentCity(px?.permanentCity ?? "");
+    setPermanentState(px?.permanentState ?? "");
+    setPermanentZipCode(px?.permanentZipCode ?? "");
+    setPermanentContact1(px?.permanentContact1 ?? "");
+    setPermanentContact2(px?.permanentContact2 ?? "");
+    setBasicSalary(String(fallbackBasic));
+    setHousingAllowance(String(px?.housingAllowance ?? 0));
+    setTravelAllowance(String(px?.travelAllowance ?? 0));
+    setOtherAllowances(String(px?.otherAllowances ?? 0));
+    setShowFamilyDetails(true);
+    setSpouseName(px?.spouseName ?? "");
+    setSpouseDob(px?.spouseDob ?? "");
+    setSpouseMobile(px?.spouseMobile ?? "");
+    setKids(
+      [0, 1, 2].map((idx) => ({
+        name: px?.kids?.[idx]?.name ?? "",
+        dob: px?.kids?.[idx]?.dob ?? "",
+        gender: px?.kids?.[idx]?.gender ?? "",
+      }))
+    );
     setCurrency(emp.currency || defaultCurrency);
     setRoleId(emp.roleId ?? "");
     setDefaultTreasuryId(emp.defaultTreasuryId ?? "");
@@ -473,6 +553,14 @@ export default function ManageEmployeesPage() {
     }
   };
 
+  const calculatedTotalPackage = useMemo(() => {
+    const basic = Math.max(0, Number(basicSalary) || 0);
+    const housing = Math.max(0, Number(housingAllowance) || 0);
+    const travel = Math.max(0, Number(travelAllowance) || 0);
+    const other = Math.max(0, Number(otherAllowances) || 0);
+    return Math.round((basic + housing + travel + other) * 100) / 100;
+  }, [basicSalary, housingAllowance, travelAllowance, otherAllowances]);
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     const combinedFullName = [firstName.trim(), surname.trim(), lastName.trim()]
@@ -485,6 +573,37 @@ export default function ManageEmployeesPage() {
     setSubmitting(true);
     setError(null);
     try {
+      const cleanNum = (val: string) =>
+        Math.round(Math.max(0, Number(val) || 0) * 100) / 100;
+      const profileExtra: EmployeeProfileExtra = {
+        passportNumber: passportNumber.trim(),
+        fatherName: fatherName.trim(),
+        dateOfBirth,
+        gender,
+        maritalStatus,
+        permanentAddress: permanentAddress.trim(),
+        permanentCity: permanentCity.trim(),
+        permanentState: permanentState.trim(),
+        permanentZipCode: permanentZipCode.trim(),
+        permanentContact1: permanentContact1.trim(),
+        permanentContact2: permanentContact2.trim(),
+        basicSalary: cleanNum(basicSalary),
+        housingAllowance: cleanNum(housingAllowance),
+        travelAllowance: cleanNum(travelAllowance),
+        otherAllowances: cleanNum(otherAllowances),
+        spouseName: maritalStatus === "MARRIED" ? spouseName.trim() : "",
+        spouseDob: maritalStatus === "MARRIED" ? spouseDob : "",
+        spouseMobile: maritalStatus === "MARRIED" ? spouseMobile.trim() : "",
+        kids:
+          maritalStatus === "MARRIED"
+            ? kids.map((k) => ({
+                name: k.name.trim(),
+                dob: k.dob,
+                gender: k.gender,
+              }))
+            : EMPTY_KIDS.map((k) => ({ ...k })),
+      };
+
       const payload = {
         employeeCode: employeeCode.trim() || undefined,
         photoUrl: photoUrl.trim() || null,
@@ -502,8 +621,9 @@ export default function ManageEmployeesPage() {
         employmentType,
         status,
         hireDate: hireDate || null,
-        salary: Number(salary) || 0,
+        salary: calculatedTotalPackage,
         currency,
+        profileExtra,
         roleId: roleId || null,
         defaultTreasuryId: defaultTreasuryId || null,
         defaultWarehouseId: defaultWarehouseId || null,
@@ -576,8 +696,19 @@ export default function ManageEmployeesPage() {
       "Surname",
       "Last Name",
       "Full Name",
+      "Father Name",
+      "Date of Birth",
+      "Gender",
+      "Marital Status",
       "ID Number",
-      "Address",
+      "Passport No.",
+      "Current Address",
+      "Permanent Address",
+      "Permanent City",
+      "Permanent State",
+      "Zip / PIN",
+      "Permanent Contact 1",
+      "Permanent Contact 2",
       "Department Code",
       "Department",
       "Job Title",
@@ -589,8 +720,13 @@ export default function ManageEmployeesPage() {
       "Bank Name",
       "Account Number",
       "IBAN",
-      "Salary",
+      "Basic Salary",
+      "Housing Allowance",
+      "Travelling Allowance",
+      "Other Allowances",
+      "Total Package",
       "Currency",
+      "Spouse Name",
       "Status",
     ];
     const rows = filtered.map((e) => [
@@ -599,8 +735,19 @@ export default function ManageEmployeesPage() {
       e.surname ?? "",
       e.lastName ?? "",
       e.fullName,
+      e.profileExtra?.fatherName ?? "",
+      e.profileExtra?.dateOfBirth ?? "",
+      e.profileExtra?.gender ?? "",
+      e.profileExtra?.maritalStatus ?? "SINGLE",
       e.nationalId ?? "",
+      e.profileExtra?.passportNumber ?? "",
       e.address ?? "",
+      e.profileExtra?.permanentAddress ?? "",
+      e.profileExtra?.permanentCity ?? "",
+      e.profileExtra?.permanentState ?? "",
+      e.profileExtra?.permanentZipCode ?? "",
+      e.profileExtra?.permanentContact1 ?? "",
+      e.profileExtra?.permanentContact2 ?? "",
       e.department ? (settingsMeta.departmentCodes?.[e.department] ?? "") : "",
       e.department ?? "",
       e.jobTitle ?? "",
@@ -612,8 +759,13 @@ export default function ManageEmployeesPage() {
       e.bankName ?? "",
       e.bankAccountNumber ?? "",
       e.bankIban ?? "",
+      String((e.profileExtra?.basicSalary ?? Number(e.salary || 0)).toFixed(2)),
+      String((e.profileExtra?.housingAllowance ?? 0).toFixed(2)),
+      String((e.profileExtra?.travelAllowance ?? 0).toFixed(2)),
+      String((e.profileExtra?.otherAllowances ?? 0).toFixed(2)),
       String(Number(e.salary || 0).toFixed(2)),
       e.currency,
+      e.profileExtra?.spouseName ?? "",
       e.status,
     ]);
     const csv = [headers.map(esc).join(","), ...rows.map((r) => r.map(esc).join(","))].join("\n");
@@ -935,7 +1087,7 @@ export default function ManageEmployeesPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
           <form
             onSubmit={handleSave}
-            className="max-h-[92vh] w-full max-w-3xl space-y-5 overflow-y-auto rounded-lg bg-white p-6 shadow-2xl"
+            className="max-h-[92vh] w-full max-w-4xl space-y-5 overflow-y-auto rounded-lg bg-white p-6 shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <h2 className="text-base font-bold text-slate-900">
@@ -1050,7 +1202,7 @@ export default function ManageEmployeesPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   {isAr ? "الاسم الكامل (AR)" : "Full Name (AR)"}
@@ -1065,19 +1217,85 @@ export default function ManageEmployeesPage() {
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  {isAr ? "اسم الأب" : "Father Name"}
+                </label>
+                <input
+                  type="text"
+                  value={fatherName}
+                  onChange={(e) => setFatherName(e.target.value)}
+                  className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
                   {isAr ? "رقم الهوية / الإقامة" : "ID Number"}
                 </label>
                 <input
                   type="text"
                   value={nationalId}
                   onChange={(e) => setNationalId(e.target.value)}
-                  placeholder={isAr ? "مثال: 10xxxxxxxx" : "National ID / Iqama / Passport"}
+                  placeholder={isAr ? "مثال: 10xxxxxxxx" : "National ID / Iqama"}
                   className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs font-mono"
                 />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {isAr ? "العنوان" : "Address"}
+                  {isAr ? "رقم الجواز" : "Passport No."}
+                </label>
+                <input
+                  type="text"
+                  value={passportNumber}
+                  onChange={(e) => setPassportNumber(e.target.value)}
+                  placeholder={isAr ? "رقم جواز السفر" : "Passport No."}
+                  className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs font-mono"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  {isAr ? "تاريخ الميلاد" : "Date of Birth"}
+                </label>
+                <input
+                  type="date"
+                  value={dateOfBirth}
+                  onChange={(e) => setDateOfBirth(e.target.value)}
+                  className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  {isAr ? "الجنس" : "Gender"}
+                </label>
+                <select
+                  value={gender}
+                  onChange={(e) => setGender(e.target.value as "" | "MALE" | "FEMALE")}
+                  className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
+                >
+                  <option value="">{isAr ? "— اختر —" : "— Select —"}</option>
+                  <option value="MALE">{isAr ? "ذكر" : "Male"}</option>
+                  <option value="FEMALE">{isAr ? "أنثى" : "Female"}</option>
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  {isAr ? "الحالة الاجتماعية" : "Marital Status"}
+                </label>
+                <select
+                  value={maritalStatus}
+                  onChange={(e) =>
+                    setMaritalStatus(e.target.value === "MARRIED" ? "MARRIED" : "SINGLE")
+                  }
+                  className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
+                >
+                  <option value="SINGLE">{isAr ? "أعزب / عزباء" : "Single"}</option>
+                  <option value="MARRIED">{isAr ? "متزوج / متزوجة" : "Married"}</option>
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  {isAr ? "العنوان الحالي" : "Current Address"}
                 </label>
                 <input
                   type="text"
@@ -1088,6 +1306,209 @@ export default function ManageEmployeesPage() {
                 />
               </div>
             </div>
+
+            {/* Permanent Address Section */}
+            <div className="space-y-3 rounded-xs border border-slate-200 bg-slate-50/60 p-4">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase text-slate-700">
+                <MapPin className="h-3.5 w-3.5 text-[#2b58c8]" />
+                <span>{isAr ? "العنوان الدائم" : "Permanent Address Details"}</span>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="sm:col-span-3">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    {isAr ? "العنوان الدائم" : "Permanent Address"}
+                  </label>
+                  <input
+                    type="text"
+                    value={permanentAddress}
+                    onChange={(e) => setPermanentAddress(e.target.value)}
+                    placeholder={isAr ? "رقم المنزل، الشارع، المنطقة" : "House No., Street, Locality"}
+                    className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    {isAr ? "المدينة" : "City"}
+                  </label>
+                  <input
+                    type="text"
+                    value={permanentCity}
+                    onChange={(e) => setPermanentCity(e.target.value)}
+                    className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    {isAr ? "الولاية / المنطقة" : "State / Province"}
+                  </label>
+                  <input
+                    type="text"
+                    value={permanentState}
+                    onChange={(e) => setPermanentState(e.target.value)}
+                    className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    {isAr ? "الرمز البريدي / PIN" : "Zip Code / PIN"}
+                  </label>
+                  <input
+                    type="text"
+                    value={permanentZipCode}
+                    onChange={(e) => setPermanentZipCode(e.target.value)}
+                    className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 font-mono text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    {isAr ? "رقم التواصل الدائم 1" : "Contact Number 1 (Permanent)"}
+                  </label>
+                  <input
+                    type="text"
+                    value={permanentContact1}
+                    onChange={(e) => setPermanentContact1(e.target.value)}
+                    className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    {isAr ? "رقم التواصل الدائم 2" : "Contact Number 2 (Permanent)"}
+                  </label>
+                  <input
+                    type="text"
+                    value={permanentContact2}
+                    onChange={(e) => setPermanentContact2(e.target.value)}
+                    className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Family Details (Shown when Married) */}
+            {maritalStatus === "MARRIED" && (
+              <div className="space-y-3 rounded-xs border border-blue-200 bg-blue-50/40 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase text-blue-900">
+                    <Users className="h-3.5 w-3.5 text-[#2b58c8]" />
+                    <span>{isAr ? "بيانات العائلة (للمتزوجين)" : "Family Details (Married)"}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowFamilyDetails((v) => !v)}
+                    className="text-xs font-semibold text-[#2b58c8] hover:underline"
+                  >
+                    {showFamilyDetails
+                      ? isAr
+                        ? "إخفاء"
+                        : "Hide"
+                      : isAr
+                        ? "+ إضافة بيانات العائلة"
+                        : "+ Add Family Details"}
+                  </button>
+                </div>
+                {showFamilyDetails && (
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-slate-700">
+                          {isAr ? "اسم الزوج / الزوجة" : "Spouse Name"}
+                        </label>
+                        <input
+                          type="text"
+                          value={spouseName}
+                          onChange={(e) => setSpouseName(e.target.value)}
+                          className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-slate-700">
+                          {isAr ? "تاريخ ميلاد الزوج/الزوجة" : "Spouse Date of Birth"}
+                        </label>
+                        <input
+                          type="date"
+                          value={spouseDob}
+                          onChange={(e) => setSpouseDob(e.target.value)}
+                          className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-slate-700">
+                          {isAr ? "رقم جوال الزوج/الزوجة" : "Spouse Mobile Number"}
+                        </label>
+                        <input
+                          type="text"
+                          value={spouseMobile}
+                          onChange={(e) => setSpouseMobile(e.target.value)}
+                          className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-2 border-t border-blue-200/80 pt-3">
+                      <p className="text-[11px] font-bold uppercase text-slate-700">
+                        {isAr ? "بيانات الأبناء (حتى 3 أبناء)" : "Kids Details (Up to 3 Children)"}
+                      </p>
+                      {[0, 1, 2].map((idx) => (
+                        <div
+                          key={idx}
+                          className="grid grid-cols-1 gap-2 rounded-xs border border-slate-200 bg-white p-2.5 sm:grid-cols-12 sm:items-center"
+                        >
+                          <div className="sm:col-span-2 text-xs font-bold text-slate-500">
+                            {isAr ? `الطفل ${idx + 1}` : `Kid ${idx + 1}`}
+                          </div>
+                          <div className="sm:col-span-4">
+                            <input
+                              type="text"
+                              value={kids[idx]?.name ?? ""}
+                              onChange={(e) =>
+                                setKids((prev) =>
+                                  prev.map((row, i) =>
+                                    i === idx ? { ...row, name: e.target.value } : row
+                                  )
+                                )
+                              }
+                              placeholder={isAr ? "الاسم" : "Child Name"}
+                              className="w-full rounded-xs border border-slate-300 px-2.5 py-1.5 text-xs"
+                            />
+                          </div>
+                          <div className="sm:col-span-3">
+                            <input
+                              type="date"
+                              value={kids[idx]?.dob ?? ""}
+                              onChange={(e) =>
+                                setKids((prev) =>
+                                  prev.map((row, i) =>
+                                    i === idx ? { ...row, dob: e.target.value } : row
+                                  )
+                                )
+                              }
+                              className="w-full rounded-xs border border-slate-300 px-2.5 py-1.5 text-xs"
+                            />
+                          </div>
+                          <div className="sm:col-span-3">
+                            <select
+                              value={kids[idx]?.gender ?? ""}
+                              onChange={(e) =>
+                                setKids((prev) =>
+                                  prev.map((row, i) =>
+                                    i === idx ? { ...row, gender: e.target.value } : row
+                                  )
+                                )
+                              }
+                              className="w-full rounded-xs border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                            >
+                              <option value="">{isAr ? "الجنس (اختياري)" : "Gender (Opt.)"}</option>
+                              <option value="MALE">{isAr ? "ذكر" : "Male"}</option>
+                              <option value="FEMALE">{isAr ? "أنثى" : "Female"}</option>
+                            </select>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
 
@@ -1294,29 +1715,19 @@ export default function ManageEmployeesPage() {
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {isAr ? "الراتب الشهري" : "Salary"}
+                  {isAr ? "عملة الراتب" : "Salary Currency"}
                 </label>
-                <div className="flex gap-1.5">
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={salary}
-                    onChange={(e) => setSalary(e.target.value)}
-                    className="w-full rounded-xs border border-slate-300 px-3 py-2 text-end text-xs"
-                  />
-                  <select
-                    value={currency}
-                    onChange={(e) => setCurrency(e.target.value)}
-                    className="rounded-xs border border-slate-300 bg-white px-2 py-2 text-xs"
-                  >
-                    {activeCurrencies.map((c) => (
-                      <option key={c.code} value={c.code}>
-                        {c.code}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <select
+                  value={currency}
+                  onChange={(e) => setCurrency(e.target.value)}
+                  className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
+                >
+                  {activeCurrencies.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.code}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               {/* Connected ERP Resources */}
@@ -1411,6 +1822,86 @@ export default function ManageEmployeesPage() {
                       : "Allow System Access"}
                   </span>
                 </label>
+              </div>
+            </div>
+
+            {/* Salary & Allowances Compensation Section */}
+            <div className="space-y-3 rounded-xs border border-emerald-200 bg-emerald-50/40 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase text-emerald-900">
+                  {isAr ? "تفاصيل الراتب والبدلات" : "Salary & Allowances Package"}
+                </span>
+                <div className="rounded-xs border border-emerald-300 bg-white px-3 py-1 text-xs font-bold text-emerald-800">
+                  {isAr ? "إجمالي الباقة:" : "Total Package:"}{" "}
+                  <span className="font-mono">
+                    {formatCurrency(calculatedTotalPackage, currency, locale)}
+                  </span>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-5">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    {isAr ? "الراتب الأساسي" : "Basic Salary"}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={basicSalary}
+                    onChange={(e) => setBasicSalary(e.target.value)}
+                    className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-end text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    {isAr ? "بدل السكن" : "Housing Allowance"}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={housingAllowance}
+                    onChange={(e) => setHousingAllowance(e.target.value)}
+                    className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-end text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    {isAr ? "بدل النقل / السفر" : "Travelling Allowance"}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={travelAllowance}
+                    onChange={(e) => setTravelAllowance(e.target.value)}
+                    className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-end text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    {isAr ? "بدلات أخرى" : "Other Allowances"}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={otherAllowances}
+                    onChange={(e) => setOtherAllowances(e.target.value)}
+                    className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-end text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-emerald-800">
+                    {isAr ? "الإجمالي المحسوب" : "Total Package"}
+                  </label>
+                  <input
+                    type="text"
+                    readOnly
+                    value={formatCurrency(calculatedTotalPackage, currency, locale)}
+                    className="w-full rounded-xs border border-emerald-300 bg-emerald-100/70 px-3 py-2 text-end text-xs font-bold font-mono text-emerald-900"
+                  />
+                </div>
               </div>
             </div>
 
@@ -1591,6 +2082,12 @@ export default function ManageEmployeesPage() {
                       {isAr ? "رقم الهوية:" : "ID Number:"} {profileDetail.employee.nationalId}
                     </p>
                   )}
+                  {profileDetail.employee.profileExtra?.passportNumber && (
+                    <p className="font-mono text-[11px] text-slate-500">
+                      {isAr ? "رقم الجواز:" : "Passport No.:"}{" "}
+                      {profileDetail.employee.profileExtra.passportNumber}
+                    </p>
+                  )}
                 </div>
               </div>
               <button
@@ -1602,15 +2099,69 @@ export default function ManageEmployeesPage() {
               </button>
             </div>
 
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
+              <div className="rounded-xs border border-slate-200 bg-slate-50 p-2.5">
+                <p className="text-slate-400">{isAr ? "اسم الأب" : "Father Name"}</p>
+                <p className="mt-0.5 font-semibold text-slate-800">
+                  {profileDetail.employee.profileExtra?.fatherName || "—"}
+                </p>
+              </div>
+              <div className="rounded-xs border border-slate-200 bg-slate-50 p-2.5">
+                <p className="text-slate-400">{isAr ? "تاريخ الميلاد" : "Date of Birth"}</p>
+                <p className="mt-0.5 font-mono font-semibold text-slate-800">
+                  {profileDetail.employee.profileExtra?.dateOfBirth || "—"}
+                </p>
+              </div>
+              <div className="rounded-xs border border-slate-200 bg-slate-50 p-2.5">
+                <p className="text-slate-400">{isAr ? "الجنس" : "Gender"}</p>
+                <p className="mt-0.5 font-semibold text-slate-800">
+                  {profileDetail.employee.profileExtra?.gender || "—"}
+                </p>
+              </div>
+              <div className="rounded-xs border border-slate-200 bg-slate-50 p-2.5">
+                <p className="text-slate-400">{isAr ? "الحالة الاجتماعية" : "Marital Status"}</p>
+                <p className="mt-0.5 font-semibold text-slate-800">
+                  {profileDetail.employee.profileExtra?.maritalStatus || "SINGLE"}
+                </p>
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
               <div className="rounded-xs border border-slate-200 bg-slate-50 p-3">
                 <p className="flex items-center gap-1 text-slate-400">
                   <MapPin className="h-3 w-3" />
-                  <span>{isAr ? "العنوان" : "Address"}</span>
+                  <span>{isAr ? "العنوان الدائم والحالي" : "Addresses & Contacts"}</span>
                 </p>
                 <p className="mt-1 font-medium text-slate-800">
                   {profileDetail.employee.address || "—"}
                 </p>
+                {(profileDetail.employee.profileExtra?.permanentAddress ||
+                  profileDetail.employee.profileExtra?.permanentCity) && (
+                  <div className="mt-1.5 border-t border-slate-200 pt-1.5 text-[11px] text-slate-600">
+                    <p className="font-semibold text-slate-700">
+                      {isAr ? "العنوان الدائم:" : "Permanent:"}{" "}
+                      {[
+                        profileDetail.employee.profileExtra.permanentAddress,
+                        profileDetail.employee.profileExtra.permanentCity,
+                        profileDetail.employee.profileExtra.permanentState,
+                        profileDetail.employee.profileExtra.permanentZipCode,
+                      ]
+                        .filter(Boolean)
+                        .join(", ")}
+                    </p>
+                    {(profileDetail.employee.profileExtra.permanentContact1 ||
+                      profileDetail.employee.profileExtra.permanentContact2) && (
+                      <p className="mt-0.5 font-mono">
+                        {[
+                          profileDetail.employee.profileExtra.permanentContact1,
+                          profileDetail.employee.profileExtra.permanentContact2,
+                        ]
+                          .filter(Boolean)
+                          .join(" / ")}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
               <div className="rounded-xs border border-slate-200 bg-slate-50 p-3">
                 <p className="flex items-center gap-1 text-slate-400">
@@ -1632,6 +2183,80 @@ export default function ManageEmployeesPage() {
                 )}
               </div>
             </div>
+
+            <div className="rounded-xs border border-emerald-200 bg-emerald-50/40 p-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-emerald-900">
+                  {isAr ? "تفاصيل باقة الراتب" : "Salary Package Breakdown"}
+                </span>
+                <span className="font-mono font-bold text-emerald-800">
+                  {formatCurrency(profileDetail.employee.salary, profileDetail.employee.currency, locale)}
+                </span>
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 text-[11px]">
+                <div>
+                  <span className="text-slate-500">{isAr ? "الأساسي:" : "Basic:"}</span>{" "}
+                  <strong className="font-mono">
+                    {formatCurrency(profileDetail.employee.profileExtra?.basicSalary ?? Number(profileDetail.employee.salary || 0), profileDetail.employee.currency, locale)}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-slate-500">{isAr ? "السكن:" : "Housing:"}</span>{" "}
+                  <strong className="font-mono">
+                    {formatCurrency(profileDetail.employee.profileExtra?.housingAllowance ?? 0, profileDetail.employee.currency, locale)}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-slate-500">{isAr ? "النقل/السفر:" : "Travel:"}</span>{" "}
+                  <strong className="font-mono">
+                    {formatCurrency(profileDetail.employee.profileExtra?.travelAllowance ?? 0, profileDetail.employee.currency, locale)}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-slate-500">{isAr ? "أخرى:" : "Other:"}</span>{" "}
+                  <strong className="font-mono">
+                    {formatCurrency(profileDetail.employee.profileExtra?.otherAllowances ?? 0, profileDetail.employee.currency, locale)}
+                  </strong>
+                </div>
+              </div>
+            </div>
+
+            {profileDetail.employee.profileExtra?.maritalStatus === "MARRIED" && (
+              <div className="rounded-xs border border-blue-200 bg-blue-50/40 p-3 text-xs">
+                <p className="font-bold text-blue-900">
+                  {isAr ? "بيانات العائلة" : "Family Details"}
+                </p>
+                <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-3 text-[11px]">
+                  <div>
+                    <span className="text-slate-500">{isAr ? "الزوج/الزوجة:" : "Spouse:"}</span>{" "}
+                    <strong>{profileDetail.employee.profileExtra.spouseName || "—"}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">{isAr ? "تاريخ الميلاد:" : "DOB:"}</span>{" "}
+                    <strong className="font-mono">{profileDetail.employee.profileExtra.spouseDob || "—"}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">{isAr ? "الجوال:" : "Mobile:"}</span>{" "}
+                    <strong className="font-mono">{profileDetail.employee.profileExtra.spouseMobile || "—"}</strong>
+                  </div>
+                </div>
+                {profileDetail.employee.profileExtra.kids.some((k) => k.name.trim()) && (
+                  <div className="mt-2 border-t border-blue-200/70 pt-2 text-[11px] space-y-1">
+                    {profileDetail.employee.profileExtra.kids
+                      .filter((k) => k.name.trim())
+                      .map((k, idx) => (
+                        <div key={idx} className="flex flex-wrap gap-3">
+                          <span className="font-semibold text-slate-700">
+                            {isAr ? `الطفل ${idx + 1}:` : `Kid ${idx + 1}:`} {k.name}
+                          </span>
+                          {k.dob && <span className="font-mono text-slate-500">DOB: {k.dob}</span>}
+                          {k.gender && <span className="text-slate-500">{k.gender}</span>}
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-xs border border-slate-200 bg-slate-50 p-3 text-xs">
