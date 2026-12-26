@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { hashPassword } from "@/lib/auth";
-import { requirePlatformOwner } from "@/lib/platform-admin";
+import {
+  applyCountryPresetToWorkspace,
+  requirePlatformOwner,
+} from "@/lib/platform-admin";
+import { readWorkspaceCountryProfile } from "@/lib/country-presets";
 import { logActivity } from "@/lib/employees";
 import {
   readSubscriptionConfig,
@@ -109,20 +113,44 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       },
     });
 
+    const applyCountryCode = cleanOptionalString(body.applyCountryCode);
+    let finalWorkspace = updated;
+    if (applyCountryCode) {
+      const applied = await applyCountryPresetToWorkspace(
+        target.id,
+        applyCountryCode,
+        {
+          replaceTaxCodes: body.replaceTaxCodes !== false,
+          replacePaymentMethods: body.replacePaymentMethods !== false,
+        }
+      );
+      if (applied) {
+        finalWorkspace = applied;
+      }
+    }
+
+    const finalSub = readSubscriptionConfig(
+      readObj(finalWorkspace.systemSettings).subscription
+    );
+    const countryProfile = readWorkspaceCountryProfile(
+      finalWorkspace.systemSettings
+    );
+
     await logActivity({
       workspaceId: target.id,
       module: "PLATFORM",
       action: "UPDATE",
       entityType: "CompanyLicense",
       entityId: target.id,
-      entityLabel: `${updated.name} (${nextSub.status} · ${nextSub.planName})`,
+      entityLabel: `${finalWorkspace.name} (${finalSub.status} · ${finalSub.planName})`,
       actorName: auth.user.fullName,
     });
 
     return NextResponse.json({
       ok: true,
-      company: updated,
-      subscription: nextSub,
+      company: finalWorkspace,
+      subscription: finalSub,
+      countryProfile,
       upgradeRequests: nextRequests,
     });
   } catch (error) {

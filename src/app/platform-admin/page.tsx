@@ -29,6 +29,11 @@ import type {
   UpgradeRequestItem,
 } from "@/lib/system-settings";
 import type { ModuleDefinition } from "@/lib/modules";
+import {
+  COUNTRY_ZONE_PRESETS,
+  getCountryPreset,
+  type CountryZonePreset,
+} from "@/lib/country-presets";
 
 interface CustomerTypeOption {
   value: string;
@@ -69,6 +74,15 @@ interface PlatformCompanyRecord {
   defaultLanguage: string;
   defaultTaxRate: number;
   enabledModules: string[];
+  countryProfile?: {
+    countryCode: string;
+    countryName: string;
+    taxSystemName: string;
+    taxIdLabel: string;
+    crNumberLabel: string;
+    defaultBankCountry: string;
+    timezone: string;
+  };
   subscription: SubscriptionPlanConfig;
   maxUsers: number;
   maxBranches: number;
@@ -88,7 +102,7 @@ interface PlatformCompanyRecord {
   createdAt: string;
 }
 
-const CURRENCIES = ["SAR", "AED", "USD", "INR", "EUR", "GBP"];
+const CURRENCIES = ["SAR", "INR", "AED", "BHD", "OMR", "QAR", "KWD", "GBP", "USD", "EUR"];
 
 function getExpiryMeta(expiresAt: string, status: string) {
   if (status === "SUSPENDED") {
@@ -148,6 +162,9 @@ export default function PlatformAdminPage() {
   const [presets, setPresets] = useState<SubscriptionPreset[]>([]);
   const [customerTypes, setCustomerTypes] = useState<CustomerTypeOption[]>([]);
   const [modulesRegistry, setModulesRegistry] = useState<ModuleDefinition[]>([]);
+  const [countryPresets, setCountryPresets] = useState<CountryZonePreset[]>(
+    COUNTRY_ZONE_PRESETS
+  );
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -163,8 +180,10 @@ export default function PlatformAdminPage() {
   const [cName, setCName] = useState("");
   const [cNameAr, setCNameAr] = useState("");
   const [cSlug, setCSlug] = useState("");
-  const [cCustomerType, setCCustomerType] = useState("TRADING");
+  const [cCustomerType, setCCustomerType] = useState("TRADING_SERVICES");
+  const [cCountryCode, setCCountryCode] = useState("SA");
   const [cCurrency, setCCurrency] = useState("SAR");
+  const [cTaxRate, setCTaxRate] = useState("15");
   const [cVat, setCVat] = useState("");
   const [cCr, setCCr] = useState("");
   const [cContactPerson, setCContactPerson] = useState("");
@@ -203,7 +222,9 @@ export default function PlatformAdminPage() {
   const [mName, setMName] = useState("");
   const [mVat, setMVat] = useState("");
   const [mCr, setMCr] = useState("");
+  const [mCountryCode, setMCountryCode] = useState("SA");
   const [mCurrency, setMCurrency] = useState("SAR");
+  const [mSyncCountryRules, setMSyncCountryRules] = useState(false);
   const [mSub, setMSub] = useState<SubscriptionPlanConfig | null>(null);
   const [mModules, setMModules] = useState<string[]>([]);
   const [resetUserId, setResetUserId] = useState("");
@@ -228,6 +249,9 @@ export default function PlatformAdminPage() {
       setPresets(Array.isArray(data.presets) ? data.presets : []);
       setCustomerTypes(Array.isArray(data.customerTypes) ? data.customerTypes : []);
       setModulesRegistry(Array.isArray(data.modules) ? data.modules : []);
+      if (Array.isArray(data.countryPresets) && data.countryPresets.length > 0) {
+        setCountryPresets(data.countryPresets);
+      }
     } catch {
       setError("Network error while loading companies.");
     } finally {
@@ -252,12 +276,20 @@ export default function PlatformAdminPage() {
     setCBasePrice(String(p.monthlyPrice));
   };
 
+  const applyCreateCountryZone = (code: string) => {
+    setCCountryCode(code);
+    const p =
+      countryPresets.find((item) => item.code === code) ?? getCountryPreset(code);
+    setCCurrency(p.currency);
+    setCTaxRate(String(p.defaultTaxRate));
+  };
+
   const openCreateModal = () => {
     setCName("");
     setCNameAr("");
     setCSlug("");
-    setCCustomerType("TRADING");
-    setCCurrency("SAR");
+    setCCustomerType("TRADING_SERVICES");
+    applyCreateCountryZone("SA");
     setCVat("");
     setCCr("");
     setCContactPerson("");
@@ -294,9 +326,11 @@ export default function PlatformAdminPage() {
           name: cName.trim(),
           nameAr: cNameAr.trim() || null,
           slug: cSlug.trim() || null,
+          countryCode: cCountryCode,
           vatNumber: cVat.trim() || null,
           crNumber: cCr.trim() || null,
           defaultCurrency: cCurrency,
+          defaultTaxRate: Number(cTaxRate) || 0,
           enabledModules: cModules,
           adminFullName: cAdminFullName.trim() || `${cName.trim()} Admin`,
           adminUsername: cAdminUsername.trim(),
@@ -316,6 +350,7 @@ export default function PlatformAdminPage() {
             additionalBranchPrice: preset?.additionalBranchPrice ?? 99,
             status: cStatus,
             expiresAt: cExpiresAt,
+            countryCode: cCountryCode,
             customerType: cCustomerType,
             contactPerson: cContactPerson.trim(),
             contactEmail: cContactEmail.trim(),
@@ -347,7 +382,11 @@ export default function PlatformAdminPage() {
     setMName(comp.name);
     setMVat(comp.vatNumber ?? "");
     setMCr(comp.crNumber ?? "");
+    setMCountryCode(
+      comp.countryProfile?.countryCode || comp.subscription.countryCode || "SA"
+    );
     setMCurrency(comp.defaultCurrency || "SAR");
+    setMSyncCountryRules(false);
     setMSub({ ...comp.subscription });
     setMModules([...comp.enabledModules]);
     setResetUserId("");
@@ -372,7 +411,12 @@ export default function PlatformAdminPage() {
             crNumber: mCr.trim() || null,
             defaultCurrency: mCurrency,
             enabledModules: mModules,
-            subscription: { ...mSub, lockedByProvider: true },
+            subscription: {
+              ...mSub,
+              countryCode: mCountryCode,
+              lockedByProvider: true,
+            },
+            ...(mSyncCountryRules ? { applyCountryCode: mCountryCode } : {}),
           }),
         }
       );
@@ -766,7 +810,10 @@ export default function PlatformAdminPage() {
                     </div>
                     <div className="mt-0.5 font-mono text-[11px] text-slate-500">
                       code: <strong>{c.slug}</strong>
-                      {c.vatNumber ? ` · VAT: ${c.vatNumber}` : ""}
+                      {c.countryProfile
+                        ? ` · ${c.countryProfile.countryCode} (${c.countryProfile.taxSystemName})`
+                        : ""}
+                      {c.vatNumber ? ` · Tax ID: ${c.vatNumber}` : ""}
                       {c.subscription.contactPerson
                         ? ` · ${c.subscription.contactPerson}`
                         : ""}
@@ -981,40 +1028,100 @@ export default function PlatformAdminPage() {
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Currency
+                  Country / Region Zone
                 </label>
                 <select
-                  value={cCurrency}
-                  onChange={(e) => setCCurrency(e.target.value)}
+                  value={cCountryCode}
+                  onChange={(e) => applyCreateCountryZone(e.target.value)}
                   className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
                 >
-                  {CURRENCIES.map((cur) => (
-                    <option key={cur} value={cur}>
-                      {cur}
+                  {countryPresets.map((cp) => (
+                    <option key={cp.code} value={cp.code}>
+                      {cp.name} ({cp.currency} · {cp.taxSystemName})
                     </option>
                   ))}
                 </select>
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  VAT # / CR #
+                  Currency &amp; Default Tax %
+                </label>
+                <div className="flex gap-2">
+                  <select
+                    value={cCurrency}
+                    onChange={(e) => setCCurrency(e.target.value)}
+                    className="w-1/2 rounded-xs border border-slate-300 bg-white px-2.5 py-2 text-xs"
+                  >
+                    {CURRENCIES.map((cur) => (
+                      <option key={cur} value={cur}>
+                        {cur}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    max="100"
+                    value={cTaxRate}
+                    onChange={(e) => setCTaxRate(e.target.value)}
+                    placeholder="Tax %"
+                    className="w-1/2 rounded-xs border border-slate-300 px-2.5 py-2 font-mono text-xs"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  {getCountryPreset(cCountryCode).taxIdLabel} /{" "}
+                  {getCountryPreset(cCountryCode).crNumberLabel}
                 </label>
                 <div className="flex gap-2">
                   <input
                     type="text"
                     value={cVat}
                     onChange={(e) => setCVat(e.target.value)}
-                    placeholder="VAT #"
+                    placeholder={getCountryPreset(cCountryCode).taxIdLabel}
                     className="w-1/2 rounded-xs border border-slate-300 px-2.5 py-2 font-mono text-xs"
                   />
                   <input
                     type="text"
                     value={cCr}
                     onChange={(e) => setCCr(e.target.value)}
-                    placeholder="CR #"
+                    placeholder={getCountryPreset(cCountryCode).crNumberLabel}
                     className="w-1/2 rounded-xs border border-slate-300 px-2.5 py-2 font-mono text-xs"
                   />
                 </div>
+              </div>
+              <div className="sm:col-span-3 rounded-xs border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-[11px] text-emerald-900">
+                {(() => {
+                  const cp = getCountryPreset(cCountryCode);
+                  const monthName =
+                    cp.fiscalYearStartMonth === 4
+                      ? "April (Apr–Mar)"
+                      : cp.fiscalYearStartMonth === 1
+                        ? "January (Jan–Dec)"
+                        : `Month ${cp.fiscalYearStartMonth}`;
+                  return (
+                    <span>
+                      <strong>Auto Country Rules ({cp.name}):</strong> Tax:{" "}
+                      <strong>{cp.taxSystemName}</strong> ({cp.taxCodes.length}{" "}
+                      slabs) · Payments:{" "}
+                      <strong>
+                        {cp.paymentMethods.map((p) => p.name).join(", ")}
+                      </strong>{" "}
+                      · Bank Default:{" "}
+                      <strong>
+                        {cp.defaultBankCountry === "IN"
+                          ? "India (IFSC)"
+                          : cp.defaultBankCountry === "SA"
+                            ? "KSA (IBAN / SAMA)"
+                            : cp.defaultBankCountry}
+                      </strong>{" "}
+                      · Timezone: <strong>{cp.timezone}</strong> · Fiscal Year:{" "}
+                      <strong>{monthName}</strong>
+                    </span>
+                  );
+                })()}
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
@@ -1372,6 +1479,28 @@ export default function PlatformAdminPage() {
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Country / Region Zone
+                      </label>
+                      <select
+                        value={mCountryCode}
+                        onChange={(e) => {
+                          const code = e.target.value;
+                          setMCountryCode(code);
+                          const p = getCountryPreset(code);
+                          setMCurrency(p.currency);
+                          setMSyncCountryRules(true);
+                        }}
+                        className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
+                      >
+                        {countryPresets.map((cp) => (
+                          <option key={cp.code} value={cp.code}>
+                            {cp.name} ({cp.currency} · {cp.taxSystemName})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
                         Currency
                       </label>
                       <select
@@ -1388,7 +1517,7 @@ export default function PlatformAdminPage() {
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-semibold text-slate-700">
-                        VAT #
+                        {getCountryPreset(mCountryCode).taxIdLabel}
                       </label>
                       <input
                         type="text"
@@ -1399,7 +1528,7 @@ export default function PlatformAdminPage() {
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-semibold text-slate-700">
-                        CR #
+                        {getCountryPreset(mCountryCode).crNumberLabel}
                       </label>
                       <input
                         type="text"
@@ -1407,6 +1536,25 @@ export default function PlatformAdminPage() {
                         onChange={(e) => setMCr(e.target.value)}
                         className="w-full rounded-xs border border-slate-300 px-3 py-2 font-mono text-xs"
                       />
+                    </div>
+                    <div className="sm:col-span-3">
+                      <label className="inline-flex cursor-pointer items-center gap-2 rounded-xs border border-blue-200 bg-blue-50/70 px-3 py-2 text-xs font-medium text-blue-900">
+                        <input
+                          type="checkbox"
+                          checked={mSyncCountryRules}
+                          onChange={(e) => setMSyncCountryRules(e.target.checked)}
+                          className="h-3.5 w-3.5 accent-[#2b58c8]"
+                        />
+                        <span>
+                          Apply <strong>{getCountryPreset(mCountryCode).name}</strong>{" "}
+                          country rules on save (replaces Tax Slabs with{" "}
+                          {getCountryPreset(mCountryCode).taxSystemName}, sets{" "}
+                          {getCountryPreset(mCountryCode).paymentMethods
+                            .map((p) => p.name)
+                            .join("/")}
+                          , Timezone &amp; Bank Country default)
+                        </span>
+                      </label>
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-semibold text-slate-700">

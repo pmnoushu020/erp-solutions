@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Check, Loader2, Percent, Plus } from "lucide-react";
+import { Check, Globe2, Loader2, Percent, Plus } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
+import type { CountryZonePreset } from "@/lib/country-presets";
 
 interface TaxCodeItem {
   id: string;
@@ -22,6 +23,9 @@ export default function TaxSettingsPage() {
   const isAr = locale === "ar";
 
   const [defaultRate, setDefaultRate] = useState("15");
+  const [countryProfile, setCountryProfile] = useState<CountryZonePreset | null>(
+    null
+  );
   const [taxCodes, setTaxCodes] = useState<TaxCodeItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -38,6 +42,9 @@ export default function TaxSettingsPage() {
       const data = await res.json();
       if (data.defaultTaxRate !== undefined) {
         setDefaultRate(String(data.defaultTaxRate));
+      }
+      if (data.countryProfile) {
+        setCountryProfile(data.countryProfile);
       }
       setTaxCodes(Array.isArray(data.taxCodes) ? data.taxCodes : []);
     } finally {
@@ -62,6 +69,32 @@ export default function TaxSettingsPage() {
         await refreshWorkspace();
         setNotice(isAr ? "تم حفظ نسبة الضريبة الافتراضية." : "Default tax rate updated.");
         setTimeout(() => setNotice(null), 2500);
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleLoadCountryTaxPreset = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch("/api/settings/tax", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          loadCountryTaxPreset: true,
+          countryCode: countryProfile?.code,
+        }),
+      });
+      if (res.ok) {
+        await refreshWorkspace();
+        await load();
+        setNotice(
+          isAr
+            ? "تم تحميل شرائح الضريبة الافتراضية لبلد المنشأة."
+            : `Loaded ${countryProfile?.name ?? "country"} default ${countryProfile?.taxSystemName ?? "tax"} slabs & rate.`
+        );
+        setTimeout(() => setNotice(null), 3500);
       }
     } finally {
       setSaving(false);
@@ -105,15 +138,25 @@ export default function TaxSettingsPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-bold tracking-tight text-slate-900">
-          {isAr ? "إعدادات الضرائب" : "Tax Settings"}
-        </h1>
-        <p className="mt-0.5 text-xs text-slate-500">
-          {isAr
-            ? "إدارة نسبة ضريبة القيمة المضافة الافتراضية وأكواد الضرائب المرتبطة بالفواتير والمشتريات والمصروفات."
-            : "Configure default VAT rate and ZATCA tax categories synced across Sales, Purchases, Expenses, and Assets."}
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-slate-900">
+            {isAr ? "إعدادات الضرائب" : "Tax Settings"}
+          </h1>
+          <p className="mt-0.5 text-xs text-slate-500">
+            {isAr
+              ? "إدارة نسبة الضريبة الافتراضية وأكواد الضرائب المرتبطة بالفواتير والمشتريات والمصروفات."
+              : "Configure default tax rate and regional tax categories synced across Sales, Purchases, Expenses, and Assets."}
+          </p>
+        </div>
+        {countryProfile && (
+          <div className="inline-flex items-center gap-2 rounded-xs border border-blue-200 bg-blue-50/70 px-3 py-1.5 text-xs font-semibold text-blue-900">
+            <Globe2 className="h-3.5 w-3.5 text-[#2b58c8]" />
+            <span>
+              {countryProfile.name} · {countryProfile.taxSystemName} ({countryProfile.taxIdLabel})
+            </span>
+          </div>
+        )}
       </div>
 
       {notice && (
@@ -153,6 +196,22 @@ export default function TaxSettingsPage() {
           <Check className="h-3.5 w-3.5" />
           <span>{isAr ? "حفظ النسبة" : "Save Rate"}</span>
         </button>
+
+        {countryProfile && (
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void handleLoadCountryTaxPreset()}
+            className="ms-auto inline-flex items-center gap-1.5 rounded-xs border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-semibold text-[#2b58c8] hover:bg-blue-100 disabled:opacity-60"
+          >
+            <Globe2 className="h-3.5 w-3.5" />
+            <span>
+              {isAr
+                ? `استعادة شرائح ضريبة ${countryProfile.name}`
+                : `Load ${countryProfile.name} Default Tax Slabs (${countryProfile.defaultTaxRate}%)`}
+            </span>
+          </button>
+        )}
       </form>
 
       {/* Tax Codes */}

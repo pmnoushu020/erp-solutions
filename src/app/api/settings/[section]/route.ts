@@ -18,6 +18,11 @@ import {
 } from "@/lib/system-settings";
 import { requireAuthorizedUser } from "@/lib/auth";
 import { encryptSecret } from "@/lib/secrets";
+import { applyCountryPresetToWorkspace } from "@/lib/platform-admin";
+import {
+  getCountryPreset,
+  readWorkspaceCountryProfile,
+} from "@/lib/country-presets";
 
 interface RouteContext {
   params: Promise<{ section: string }>;
@@ -106,6 +111,7 @@ export async function GET(_request: NextRequest, context: RouteContext) {
         businessDetails: sys.businessDetails,
         systemConfig: sys.systemConfig,
         adminProfile: sys.adminProfile,
+        countryProfile: readWorkspaceCountryProfile(ws.systemSettings),
         currencies: ws.currencies,
         languages: ws.languages,
       });
@@ -244,6 +250,7 @@ export async function GET(_request: NextRequest, context: RouteContext) {
       ]);
       return NextResponse.json({
         defaultTaxRate: Number(ws.defaultTaxRate),
+        countryProfile: readWorkspaceCountryProfile(ws.systemSettings),
         taxCodes,
         zatca,
       });
@@ -379,9 +386,19 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       const sc = { ...sys.systemConfig, ...(body.systemConfig || {}) };
       const ap = { ...sys.adminProfile, ...(body.adminProfile || {}) };
       const logo = bd.logoDataUrl ?? sys.branding.logoDataUrl;
+      const countryPreset = getCountryPreset(String(bd.country || "SA"));
       const nextSys = {
         ...rawRoot,
         ...sys,
+        countryProfile: {
+          countryCode: countryPreset.code,
+          countryName: countryPreset.name,
+          taxSystemName: countryPreset.taxSystemName,
+          taxIdLabel: countryPreset.taxIdLabel,
+          crNumberLabel: countryPreset.crNumberLabel,
+          defaultBankCountry: countryPreset.defaultBankCountry,
+          timezone: countryPreset.timezone,
+        },
         businessDetails: { ...bd, logoDataUrl: logo },
         systemConfig: sc,
         adminProfile: ap,
@@ -410,6 +427,13 @@ export async function PUT(request: NextRequest, context: RouteContext) {
         },
       });
 
+      if (body.syncCountryRules === true && bd.country) {
+        await applyCountryPresetToWorkspace(ws.id, String(bd.country), {
+          replaceTaxCodes: Boolean(body.syncTaxCodes ?? true),
+          replacePaymentMethods: Boolean(body.syncPaymentMethods ?? true),
+        });
+      }
+
       await logActivity({
         workspaceId: ws.id,
         module: "SETTINGS",
@@ -422,6 +446,7 @@ export async function PUT(request: NextRequest, context: RouteContext) {
         businessDetails: nextSys.businessDetails,
         systemConfig: nextSys.systemConfig,
         adminProfile: nextSys.adminProfile,
+        countryProfile: nextSys.countryProfile,
       });
     }
 
@@ -535,6 +560,18 @@ export async function PUT(request: NextRequest, context: RouteContext) {
     }
 
     if (section === "tax") {
+      if (body.loadCountryTaxPreset) {
+        const currentProfile = readWorkspaceCountryProfile(ws.systemSettings);
+        const targetCode =
+          typeof body.countryCode === "string" && body.countryCode.trim()
+            ? body.countryCode.trim()
+            : currentProfile.code;
+        await applyCountryPresetToWorkspace(ws.id, targetCode, {
+          replaceTaxCodes: true,
+          replacePaymentMethods: false,
+        });
+        return NextResponse.json({ ok: true, appliedCountry: targetCode });
+      }
       if (body.defaultTaxRate !== undefined) {
         await prisma.workspace.update({
           where: { id: ws.id },

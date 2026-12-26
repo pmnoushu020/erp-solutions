@@ -11,8 +11,14 @@ import { ensureStarterChartOfAccounts } from "@/lib/accounting";
 import {
   DEFAULT_SUBSCRIPTION,
   readSubscriptionConfig,
+  type PaymentMethodItem,
   type SubscriptionPlanConfig,
 } from "@/lib/system-settings";
+import {
+  getCountryPreset,
+  inferCountryFromCurrency,
+  type CountryZonePreset,
+} from "@/lib/country-presets";
 import {
   PLATFORM_OWNER_USERNAME,
   type ClientAuthUser,
@@ -144,6 +150,7 @@ export interface ProvisionCompanyInput {
   name: string;
   nameAr?: string | null;
   slug?: string | null;
+  countryCode?: string | null;
   vatNumber?: string | null;
   crNumber?: string | null;
   address?: string | null;
@@ -159,10 +166,182 @@ export interface ProvisionCompanyInput {
   actorName?: string;
 }
 
+export function buildCountrySettingsBlock(
+  preset: CountryZonePreset,
+  companyName: string,
+  companyNameAr?: string | null,
+  vatNumber?: string | null,
+  crNumber?: string | null,
+  address?: string | null,
+  currencyOverride?: string
+) {
+  const paymentMethods: PaymentMethodItem[] = preset.paymentMethods.map((pm) => ({
+    ...pm,
+    treasuryAccountId: "",
+    isOnline: false,
+    isActive: true,
+  }));
+
+  return {
+    countryProfile: {
+      countryCode: preset.code,
+      countryName: preset.name,
+      taxSystemName: preset.taxSystemName,
+      taxIdLabel: preset.taxIdLabel,
+      crNumberLabel: preset.crNumberLabel,
+      defaultBankCountry: preset.defaultBankCountry,
+      timezone: preset.timezone,
+    },
+    businessDetails: {
+      name: companyName,
+      nameAr: companyNameAr || "",
+      vatNumber: vatNumber || "",
+      crNumber: crNumber || "",
+      industry: "Trading & Services",
+      email: "",
+      phone: "",
+      website: "",
+      address: address || "",
+      city: "",
+      country: preset.code,
+      postalCode: "",
+      logoDataUrl: "",
+    },
+    systemConfig: {
+      defaultCurrency: currencyOverride || preset.currency,
+      defaultLanguage: "en",
+      timezone: preset.timezone,
+      dateFormat: preset.dateFormat,
+      fiscalYearStartMonth: preset.fiscalYearStartMonth,
+      defaultPaymentTerms: 30,
+      decimalPlaces: 2,
+      invoicePreviewBeforeSave: true,
+      enableMultiCurrency: true,
+    },
+    paymentMethods,
+  };
+}
+
+export async function applyCountryPresetToWorkspace(
+  workspaceId: string,
+  countryCode: string,
+  options?: { replaceTaxCodes?: boolean; replacePaymentMethods?: boolean }
+) {
+  const preset = getCountryPreset(countryCode);
+  const ws = await prisma.workspace.findUnique({
+    where: { id: workspaceId },
+    include: { currencies: true },
+  });
+  if (!ws) return null;
+
+  const rawRoot =
+    ws.systemSettings &&
+    typeof ws.systemSettings === "object" &&
+    !Array.isArray(ws.systemSettings)
+      ? { ...(ws.systemSettings as Record<string, unknown>) }
+      : {};
+  const existingBd =
+    rawRoot.businessDetails && typeof rawRoot.businessDetails === "object"
+      ? (rawRoot.businessDetails as Record<string, unknown>)
+      : {};
+  const existingSc =
+    rawRoot.systemConfig && typeof rawRoot.systemConfig === "object"
+      ? (rawRoot.systemConfig as Record<string, unknown>)
+      : {};
+  const existingSub = readSubscriptionConfig(rawRoot.subscription);
+  const block = buildCountrySettingsBlock(
+    preset,
+    ws.name,
+    ws.nameAr,
+    ws.vatNumber,
+    ws.crNumber,
+    ws.address,
+    preset.currency
+  );
+
+  // Ensure preset currency exists & becomes default
+  const hasCurrency = ws.currencies.some((c) => c.code === preset.currency);
+  await prisma.currencyConfig.updateMany({
+    where: { workspaceId },
+    data: { isDefault: false },
+  });
+  if (hasCurrency) {
+    await prisma.currencyConfig.updateMany({
+      where: { workspaceId, code: preset.currency },
+      data: { isDefault: true, isActive: true },
+    });
+  } else {
+    await prisma.currencyConfig.create({
+      data: {
+        workspaceId,
+        code: preset.currency,
+        name: preset.currencyName,
+        nameAr: preset.currencyName,
+        symbol: preset.currencySymbol,
+        exchangeRate: 1,
+        isDefault: true,
+        isActive: true,
+      },
+    });
+  }
+
+  const nextSettings = {
+    ...rawRoot,
+    countryProfile: block.countryProfile,
+    businessDetails: { ...existingBd, country: preset.code },
+    systemConfig: {
+      ...existingSc,
+      defaultCurrency: preset.currency,
+      timezone: preset.timezone,
+      dateFormat: preset.dateFormat,
+      fiscalYearStartMonth: preset.fiscalYearStartMonth,
+    },
+    ...(options?.replacePaymentMethods !== false
+      ? { paymentMethods: block.paymentMethods }
+      : {}),
+    subscription: { ...existingSub, countryCode: preset.code },
+  };
+
+  const updatedWs = await prisma.workspace.update({
+    where: { id: workspaceId },
+    data: {
+      defaultCurrency: preset.currency,
+      defaultTaxRate: preset.defaultTaxRate,
+      systemSettings: nextSettings as never,
+    },
+  });
+
+  if (options?.replaceTaxCodes !== false) {
+    await prisma.zatcaTaxCode.deleteMany({ where: { workspaceId } });
+    if (preset.taxCodes.length > 0) {
+      await prisma.zatcaTaxCode.createMany({
+        data: preset.taxCodes.map((tc) => ({
+          workspaceId,
+          taxCategory: tc.taxCategory,
+          name: tc.name,
+          nameAr: tc.nameAr,
+          rate: tc.rate,
+          description: tc.description,
+          isActive: true,
+        })),
+      });
+    }
+  }
+
+  return updatedWs;
+}
+
 export async function provisionCompanyWorkspace(input: ProvisionCompanyInput) {
   const slug = await generateUniqueCompanySlug(input.slug || input.name);
-  const currency = (input.defaultCurrency || "SAR").toUpperCase();
+  const preset = input.countryCode
+    ? getCountryPreset(input.countryCode)
+    : inferCountryFromCurrency(input.defaultCurrency);
+  const currency = (input.defaultCurrency || preset.currency || "SAR").toUpperCase();
   const language = input.defaultLanguage || "en";
+  const defaultTaxRate =
+    input.defaultTaxRate !== undefined && Number.isFinite(Number(input.defaultTaxRate))
+      ? Number(input.defaultTaxRate)
+      : preset.defaultTaxRate;
   const enabledModules =
     Array.isArray(input.enabledModules) && input.enabledModules.length > 0
       ? Array.from(new Set(input.enabledModules))
@@ -170,9 +349,20 @@ export async function provisionCompanyWorkspace(input: ProvisionCompanyInput) {
 
   const subConfig = readSubscriptionConfig({
     ...DEFAULT_SUBSCRIPTION,
+    countryCode: preset.code,
     ...input.subscription,
     lockedByProvider: true,
   });
+
+  const countryBlock = buildCountrySettingsBlock(
+    preset,
+    input.name.trim(),
+    input.nameAr?.trim() || null,
+    input.vatNumber?.trim() || null,
+    input.crNumber?.trim() || null,
+    input.address?.trim() || null,
+    currency
+  );
 
   const currenciesData = DEFAULT_CURRENCIES.some((c) => c.code === currency)
     ? DEFAULT_CURRENCIES.map((c) => ({
@@ -183,9 +373,9 @@ export async function provisionCompanyWorkspace(input: ProvisionCompanyInput) {
     : [
         {
           code: currency,
-          name: currency,
-          nameAr: currency,
-          symbol: currency,
+          name: preset.currency === currency ? preset.currencyName : currency,
+          nameAr: preset.currency === currency ? preset.currencyName : currency,
+          symbol: preset.currency === currency ? preset.currencySymbol : currency,
           exchangeRate: 1,
           isDefault: true,
           isActive: true,
@@ -203,12 +393,11 @@ export async function provisionCompanyWorkspace(input: ProvisionCompanyInput) {
       address: input.address?.trim() || null,
       defaultCurrency: currency,
       defaultLanguage: language,
-      defaultTaxRate: Number.isFinite(Number(input.defaultTaxRate))
-        ? Number(input.defaultTaxRate)
-        : 15,
+      defaultTaxRate,
       enabledModules,
       systemSettings: {
         aiDefaultSeeded: true,
+        ...countryBlock,
         subscription: subConfig,
         upgradeRequests: [],
       } as never,
@@ -223,6 +412,20 @@ export async function provisionCompanyWorkspace(input: ProvisionCompanyInput) {
       },
     },
   });
+
+  if (preset.taxCodes.length > 0) {
+    await prisma.zatcaTaxCode.createMany({
+      data: preset.taxCodes.map((tc) => ({
+        workspaceId: workspace.id,
+        taxCategory: tc.taxCategory,
+        name: tc.name,
+        nameAr: tc.nameAr,
+        rate: tc.rate,
+        description: tc.description,
+        isActive: true,
+      })),
+    });
+  }
 
   const roles = await ensureDefaultRoles(workspace.id);
   const adminRole =

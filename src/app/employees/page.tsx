@@ -34,6 +34,7 @@ import {
   type EmployeeProfileExtra,
 } from "@/lib/employees";
 import { BANK_COUNTRIES, getRoutingCodeMeta } from "@/lib/hr-payroll";
+import { readWorkspaceCountryProfile } from "@/lib/country-presets";
 
 interface RoleItem {
   id: string;
@@ -431,7 +432,9 @@ export default function ManageEmployeesPage() {
     setNationalId("");
     setAddress("");
     setBankName("");
-    setBankCountry("SA");
+    setBankCountry(
+      readWorkspaceCountryProfile(workspace.systemSettings).defaultBankCountry
+    );
     setBankBranchName("");
     setRoutingCode("");
     setBankAccountHolder("");

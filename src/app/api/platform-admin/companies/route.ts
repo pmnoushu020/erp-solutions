@@ -12,6 +12,11 @@ import {
   readUpgradeRequests,
 } from "@/lib/system-settings";
 import { SAAS_MODULE_REGISTRY } from "@/lib/modules";
+import {
+  COUNTRY_ZONE_PRESETS,
+  getCountryPreset,
+  readWorkspaceCountryProfile,
+} from "@/lib/country-presets";
 
 export async function GET() {
   try {
@@ -65,6 +70,7 @@ export async function GET() {
       const pendingRequestsCount = upgradeRequests.filter(
         (r) => r.status === "PENDING"
       ).length;
+      const countryProfile = readWorkspaceCountryProfile(ws.systemSettings);
 
       return {
         id: ws.id,
@@ -79,6 +85,7 @@ export async function GET() {
         defaultLanguage: ws.defaultLanguage,
         defaultTaxRate: Number(ws.defaultTaxRate),
         enabledModules: ws.enabledModules,
+        countryProfile,
         subscription,
         maxUsers,
         maxBranches,
@@ -101,6 +108,7 @@ export async function GET() {
       presets: SUBSCRIPTION_PLAN_PRESETS,
       customerTypes: CUSTOMER_TYPES,
       modules: SAAS_MODULE_REGISTRY,
+      countryPresets: COUNTRY_ZONE_PRESETS,
     });
   } catch (error) {
     return handleApiError(error, "Failed to load platform companies");
@@ -137,17 +145,24 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const countryCode = cleanOptionalString(body.countryCode);
+    const countryPreset = countryCode ? getCountryPreset(countryCode) : null;
+
     const result = await provisionCompanyWorkspace({
       name,
       nameAr: cleanOptionalString(body.nameAr),
       slug: cleanOptionalString(body.slug),
+      countryCode: countryCode ?? undefined,
       vatNumber: cleanOptionalString(body.vatNumber),
       crNumber: cleanOptionalString(body.crNumber),
       address: cleanOptionalString(body.address),
-      defaultCurrency: cleanOptionalString(body.defaultCurrency) ?? "SAR",
+      defaultCurrency:
+        cleanOptionalString(body.defaultCurrency) ?? countryPreset?.currency ?? "SAR",
       defaultLanguage: cleanOptionalString(body.defaultLanguage) ?? "en",
       defaultTaxRate:
-        body.defaultTaxRate !== undefined ? Number(body.defaultTaxRate) : 15,
+        body.defaultTaxRate !== undefined
+          ? Number(body.defaultTaxRate)
+          : countryPreset?.defaultTaxRate ?? 15,
       enabledModules: Array.isArray(body.enabledModules)
         ? body.enabledModules
         : undefined,

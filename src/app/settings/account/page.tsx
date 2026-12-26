@@ -10,6 +10,7 @@ import type {
   BusinessDetailsConfig,
   SystemConfigPayload,
 } from "@/lib/system-settings";
+import { COUNTRY_ZONE_PRESETS, getCountryPreset } from "@/lib/country-presets";
 
 export default function AccountSettingsPage() {
   const { locale } = useLanguage();
@@ -18,6 +19,7 @@ export default function AccountSettingsPage() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [syncCountryRules, setSyncCountryRules] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -83,6 +85,7 @@ export default function AccountSettingsPage() {
           businessDetails: business,
           systemConfig: sysConfig,
           adminProfile: admin,
+          syncCountryRules,
         }),
       });
       const json = await res.json();
@@ -90,6 +93,7 @@ export default function AccountSettingsPage() {
         setError(json.error || "Failed to save Account Settings.");
         return;
       }
+      setSyncCountryRules(false);
       await refreshWorkspace();
       setNotice(
         isAr
@@ -203,25 +207,57 @@ export default function AccountSettingsPage() {
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-600">
-              {isAr ? "الرقم الضريبي (VAT) (اختياري)" : "VAT Number (Optional)"}
+              {isAr ? "الدولة / المنطقة" : "Country / Region Zone"}
+            </label>
+            <select
+              value={business.country}
+              onChange={(e) => {
+                const code = e.target.value;
+                const cp = getCountryPreset(code);
+                setBusiness({ ...business, country: code });
+                setSysConfig((prev) => ({
+                  ...prev,
+                  defaultCurrency: cp.currency,
+                  timezone: cp.timezone,
+                  dateFormat: cp.dateFormat,
+                  fiscalYearStartMonth: cp.fiscalYearStartMonth,
+                }));
+                setSyncCountryRules(true);
+              }}
+              className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
+            >
+              {COUNTRY_ZONE_PRESETS.map((cp) => (
+                <option key={cp.code} value={cp.code}>
+                  {cp.name} ({cp.currency} · {cp.taxSystemName})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-600">
+              {isAr
+                ? `الرقم الضريبي (${getCountryPreset(business.country).taxIdLabel}) (اختياري)`
+                : `${getCountryPreset(business.country).taxIdLabel} (Optional)`}
             </label>
             <input
               type="text"
               value={business.vatNumber}
               onChange={(e) => setBusiness({ ...business, vatNumber: e.target.value })}
-              placeholder={isAr ? "اختياري" : "Optional"}
+              placeholder={isAr ? "اختياري" : getCountryPreset(business.country).taxIdLabel}
               className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs font-mono"
             />
           </div>
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-600">
-              {isAr ? "السجل التجاري (CR) (اختياري)" : "CR Number (Optional)"}
+              {isAr
+                ? `السجل التجاري (${getCountryPreset(business.country).crNumberLabel}) (اختياري)`
+                : `${getCountryPreset(business.country).crNumberLabel} (Optional)`}
             </label>
             <input
               type="text"
               value={business.crNumber}
               onChange={(e) => setBusiness({ ...business, crNumber: e.target.value })}
-              placeholder={isAr ? "اختياري" : "Optional"}
+              placeholder={isAr ? "اختياري" : getCountryPreset(business.country).crNumberLabel}
               className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs font-mono"
             />
           </div>
@@ -293,6 +329,24 @@ export default function AccountSettingsPage() {
               className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
             />
           </div>
+          <div className="sm:col-span-3">
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-xs border border-blue-200 bg-blue-50/70 px-3 py-2 text-xs font-medium text-blue-900">
+              <input
+                type="checkbox"
+                checked={syncCountryRules}
+                onChange={(e) => setSyncCountryRules(e.target.checked)}
+                className="h-3.5 w-3.5 accent-[#2b58c8]"
+              />
+              <span>
+                {(() => {
+                  const cp = getCountryPreset(business.country);
+                  return isAr
+                    ? `تطبيق قواعد دولة ${cp.name} عند الحفظ (تحديث شرائح ${cp.taxSystemName} وطرق الدفع والإعدادات البنكية)`
+                    : `Apply ${cp.name} country rules on Save (loads ${cp.taxSystemName} slabs, regional payment methods & default staff bank country)`;
+                })()}
+              </span>
+            </label>
+          </div>
         </div>
       </section>
 
@@ -354,8 +408,16 @@ export default function AccountSettingsPage() {
               className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
             >
               <option value="Asia/Riyadh">Asia/Riyadh (GMT+3)</option>
+              <option value="Asia/Kolkata">Asia/Kolkata — IST (GMT+5:30)</option>
               <option value="Asia/Dubai">Asia/Dubai (GMT+4)</option>
+              <option value="Asia/Bahrain">Asia/Bahrain (GMT+3)</option>
+              <option value="Asia/Qatar">Asia/Qatar (GMT+3)</option>
+              <option value="Asia/Kuwait">Asia/Kuwait (GMT+3)</option>
+              <option value="Asia/Muscat">Asia/Muscat (GMT+4)</option>
               <option value="Africa/Cairo">Africa/Cairo (GMT+2)</option>
+              <option value="Europe/London">Europe/London (GMT+0)</option>
+              <option value="Europe/Berlin">Europe/Berlin (GMT+1)</option>
+              <option value="America/New_York">America/New_York (EST)</option>
               <option value="UTC">UTC</option>
             </select>
           </div>

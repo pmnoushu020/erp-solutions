@@ -1,3 +1,8 @@
+import {
+  getCountryPreset,
+  readWorkspaceCountryProfile,
+} from "@/lib/country-presets";
+
 export interface BusinessDetailsConfig {
   name: string;
   nameAr: string;
@@ -97,6 +102,7 @@ export interface ApiConfigPayload {
 }
 
 export const CUSTOMER_TYPES = [
+  { value: "TRADING_SERVICES", labelEn: "Trading & Services", labelAr: "تجارة وخدمات" },
   { value: "TRADING", labelEn: "Trading & Distribution", labelAr: "تجارة وتوزيع" },
   { value: "RETAIL", labelEn: "Retail & POS", labelAr: "تجزئة ونقاط بيع" },
   { value: "CONTRACTING", labelEn: "Contracting & Construction", labelAr: "مقاولات وإنشاءات" },
@@ -141,6 +147,7 @@ export interface SubscriptionPlanConfig {
   expiresAt: string;
   notes: string;
   lockedByProvider?: boolean;
+  countryCode?: string;
   customerType?: string;
   contactPerson?: string;
   contactEmail?: string;
@@ -253,6 +260,7 @@ export const DEFAULT_SUBSCRIPTION: SubscriptionPlanConfig = {
   expiresAt: "",
   notes: "",
   lockedByProvider: true,
+  countryCode: "SA",
   customerType: "TRADING",
   contactPerson: "",
   contactEmail: "",
@@ -374,6 +382,26 @@ export function readSystemSettings(
       ? (obj.subscription as Partial<SubscriptionPlanConfig>)
       : {};
 
+  const countryPreset = bd.country
+    ? getCountryPreset(bd.country)
+    : sub.countryCode
+    ? getCountryPreset(sub.countryCode)
+    : readWorkspaceCountryProfile({
+        ...obj,
+        systemConfig: {
+          ...sc,
+          defaultCurrency: sc.defaultCurrency ?? ws.defaultCurrency,
+        },
+      });
+
+  const defaultCountryPaymentMethods: PaymentMethodItem[] =
+    countryPreset.paymentMethods.map((pm) => ({
+      ...pm,
+      treasuryAccountId: "",
+      isOnline: false,
+      isActive: true,
+    }));
+
   const logo = bd.logoDataUrl || br.logoDataUrl || "";
 
   return {
@@ -387,17 +415,18 @@ export function readSystemSettings(
       phone: bd.phone ?? "",
       website: bd.website ?? "",
       address: bd.address ?? ws.address ?? "",
-      city: bd.city ?? "Riyadh",
-      country: bd.country ?? "SA",
+      city: bd.city ?? "",
+      country: bd.country ?? countryPreset.code,
       postalCode: bd.postalCode ?? "",
       logoDataUrl: logo,
     },
     systemConfig: {
       defaultCurrency: sc.defaultCurrency ?? ws.defaultCurrency,
       defaultLanguage: sc.defaultLanguage ?? ws.defaultLanguage,
-      timezone: sc.timezone ?? "Asia/Riyadh",
-      dateFormat: sc.dateFormat ?? "DD/MM/YYYY",
-      fiscalYearStartMonth: sc.fiscalYearStartMonth ?? 1,
+      timezone: sc.timezone ?? countryPreset.timezone,
+      dateFormat: sc.dateFormat ?? countryPreset.dateFormat,
+      fiscalYearStartMonth:
+        sc.fiscalYearStartMonth ?? countryPreset.fiscalYearStartMonth,
       defaultPaymentTerms: sc.defaultPaymentTerms ?? ws.defaultPaymentTerms,
       decimalPlaces: sc.decimalPlaces ?? 2,
       invoicePreviewBeforeSave:
@@ -426,7 +455,7 @@ export function readSystemSettings(
     },
     paymentMethods: Array.isArray(obj.paymentMethods)
       ? (obj.paymentMethods as PaymentMethodItem[])
-      : [...DEFAULT_PAYMENT_METHODS],
+      : defaultCountryPaymentMethods,
     branding: {
       logoDataUrl: logo,
       primaryColor: br.primaryColor ?? DEFAULT_BRANDING.primaryColor,
@@ -492,6 +521,10 @@ export function readSubscriptionConfig(rawSub: unknown): SubscriptionPlanConfig 
     notes: typeof s.notes === "string" ? s.notes : "",
     lockedByProvider:
       typeof s.lockedByProvider === "boolean" ? s.lockedByProvider : true,
+    countryCode:
+      typeof s.countryCode === "string" && s.countryCode.trim()
+        ? s.countryCode.trim().toUpperCase()
+        : "SA",
     customerType:
       typeof s.customerType === "string" && s.customerType.trim()
         ? s.customerType.trim()
