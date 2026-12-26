@@ -96,11 +96,34 @@ export interface ApiConfigPayload {
   keys: ApiKeyItem[];
 }
 
+export const CUSTOMER_TYPES = [
+  { value: "TRADING", labelEn: "Trading & Distribution", labelAr: "تجارة وتوزيع" },
+  { value: "RETAIL", labelEn: "Retail & POS", labelAr: "تجزئة ونقاط بيع" },
+  { value: "CONTRACTING", labelEn: "Contracting & Construction", labelAr: "مقاولات وإنشاءات" },
+  { value: "SERVICES", labelEn: "Services & Consulting", labelAr: "خدمات واستشارات" },
+  { value: "MANUFACTURING", labelEn: "Manufacturing", labelAr: "تصنيع" },
+  { value: "HEALTHCARE", labelEn: "Healthcare & Clinic", labelAr: "رعاية صحية وعيادات" },
+  { value: "HOSPITALITY", labelEn: "Hospitality & F&B", labelAr: "ضيافة ومطاعم" },
+  { value: "ENTERPRISE", labelEn: "Enterprise Group", labelAr: "مجموعة شركات" },
+] as const;
+
 export type PlanTierCode =
   | "SINGLE_PREMIUM"
   | "TEAM_GROWTH"
   | "ENTERPRISE"
   | "CUSTOM";
+
+export interface UpgradeRequestItem {
+  id: string;
+  requestedAt: string;
+  requestedBy: string;
+  requestedPlan: string;
+  requestedUsers: number;
+  requestedBranches: number;
+  requestedModules?: string[];
+  notes?: string;
+  status: "PENDING" | "APPROVED" | "DISMISSED";
+}
 
 export interface SubscriptionPlanConfig {
   planCode: PlanTierCode;
@@ -118,6 +141,10 @@ export interface SubscriptionPlanConfig {
   expiresAt: string;
   notes: string;
   lockedByProvider?: boolean;
+  customerType?: string;
+  contactPerson?: string;
+  contactEmail?: string;
+  contactPhone?: string;
 }
 
 export interface SubscriptionPreset {
@@ -225,7 +252,11 @@ export const DEFAULT_SUBSCRIPTION: SubscriptionPlanConfig = {
   status: "ACTIVE",
   expiresAt: "",
   notes: "",
-  lockedByProvider: false,
+  lockedByProvider: true,
+  customerType: "TRADING",
+  contactPerson: "",
+  contactEmail: "",
+  contactPhone: "",
 };
 
 export interface SystemSettingsRoot {
@@ -459,8 +490,45 @@ export function readSubscriptionConfig(rawSub: unknown): SubscriptionPlanConfig 
       s.status === "TRIAL" || s.status === "SUSPENDED" ? s.status : "ACTIVE",
     expiresAt: typeof s.expiresAt === "string" ? s.expiresAt : "",
     notes: typeof s.notes === "string" ? s.notes : "",
-    lockedByProvider: Boolean(s.lockedByProvider),
+    lockedByProvider:
+      typeof s.lockedByProvider === "boolean" ? s.lockedByProvider : true,
+    customerType:
+      typeof s.customerType === "string" && s.customerType.trim()
+        ? s.customerType.trim()
+        : "TRADING",
+    contactPerson: typeof s.contactPerson === "string" ? s.contactPerson : "",
+    contactEmail: typeof s.contactEmail === "string" ? s.contactEmail : "",
+    contactPhone: typeof s.contactPhone === "string" ? s.contactPhone : "",
   };
+}
+
+export function readUpgradeRequests(rawSystem: unknown): UpgradeRequestItem[] {
+  const obj =
+    rawSystem && typeof rawSystem === "object" && !Array.isArray(rawSystem)
+      ? (rawSystem as Record<string, unknown>)
+      : {};
+  if (!Array.isArray(obj.upgradeRequests)) return [];
+  return obj.upgradeRequests
+    .filter((r): r is Record<string, unknown> => Boolean(r && typeof r === "object"))
+    .map((r) => ({
+      id: typeof r.id === "string" ? r.id : `req-${Date.now()}`,
+      requestedAt:
+        typeof r.requestedAt === "string"
+          ? r.requestedAt
+          : new Date().toISOString(),
+      requestedBy: typeof r.requestedBy === "string" ? r.requestedBy : "Admin",
+      requestedPlan: typeof r.requestedPlan === "string" ? r.requestedPlan : "",
+      requestedUsers: Math.max(0, Math.floor(Number(r.requestedUsers) || 0)),
+      requestedBranches: Math.max(0, Math.floor(Number(r.requestedBranches) || 0)),
+      requestedModules: Array.isArray(r.requestedModules)
+        ? r.requestedModules.filter((m): m is string => typeof m === "string")
+        : [],
+      notes: typeof r.notes === "string" ? r.notes : "",
+      status:
+        r.status === "APPROVED" || r.status === "DISMISSED"
+          ? r.status
+          : "PENDING",
+    }));
 }
 
 export function getSubscriptionQuotas(rawSystem: unknown) {

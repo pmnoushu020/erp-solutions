@@ -12,11 +12,14 @@ import {
 } from "lucide-react";
 import { useLanguage } from "./LanguageProvider";
 import { useWorkspace } from "./WorkspaceProvider";
+import { useAuth } from "./AuthProvider";
 import { SAAS_MODULE_REGISTRY } from "@/lib/modules";
 
 export function WorkspaceSettings() {
   const { t, locale } = useLanguage();
   const { workspace, refreshWorkspace } = useWorkspace();
+  const { user } = useAuth();
+  const isPlatformOwner = Boolean(user?.isPlatformOwner);
 
   const [orgName, setOrgName] = useState(workspace.name);
   const [orgNameAr, setOrgNameAr] = useState(workspace.nameAr ?? "");
@@ -591,26 +594,32 @@ export function WorkspaceSettings() {
                     <span className="text-xs font-medium text-slate-500">
                       {locale === "ar" ? "تحكم SaaS للعميل" : "Customer Add-on Access"}
                     </span>
-                    <button
-                      type="button"
-                      disabled={togglingModuleId === mod.id}
-                      onClick={() => void handleToggleOptionalModule(mod.id)}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                        enabled
-                          ? "bg-rose-50 text-rose-700 hover:bg-rose-100"
-                          : "bg-emerald-600 text-white hover:bg-emerald-700"
-                      }`}
-                    >
-                      {togglingModuleId === mod.id
-                        ? "..."
-                        : enabled
-                          ? locale === "ar"
-                            ? "إيقاف الوصول"
-                            : "Revoke / Disable"
-                          : locale === "ar"
-                            ? "منح وتفعيل الوصول"
-                            : "Grant / Enable"}
-                    </button>
+                    {isPlatformOwner ? (
+                      <button
+                        type="button"
+                        disabled={togglingModuleId === mod.id}
+                        onClick={() => void handleToggleOptionalModule(mod.id)}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                          enabled
+                            ? "bg-rose-50 text-rose-700 hover:bg-rose-100"
+                            : "bg-emerald-600 text-white hover:bg-emerald-700"
+                        }`}
+                      >
+                        {togglingModuleId === mod.id
+                          ? "..."
+                          : enabled
+                            ? locale === "ar"
+                              ? "إيقاف الوصول"
+                              : "Revoke / Disable"
+                            : locale === "ar"
+                              ? "منح وتفعيل الوصول"
+                              : "Grant / Enable"}
+                      </button>
+                    ) : (
+                      <span className="rounded bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
+                        {locale === "ar" ? "بإدارة مزود الخدمة" : "Managed by Provider"}
+                      </span>
+                    )}
                   </div>
                 )}
               </div>

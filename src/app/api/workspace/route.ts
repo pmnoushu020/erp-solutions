@@ -47,9 +47,11 @@ export async function PATCH(request: NextRequest) {
         ? Math.floor(paymentTermsNum)
         : current.defaultPaymentTerms;
 
-    const enabledModules = Array.isArray(body.enabledModules)
-      ? body.enabledModules.filter((m: unknown) => typeof m === "string")
-      : current.enabledModules;
+    const isPlatformOwner = auth.user.isPlatformOwner;
+    const enabledModules =
+      isPlatformOwner && Array.isArray(body.enabledModules)
+        ? body.enabledModules.filter((m: unknown) => typeof m === "string")
+        : current.enabledModules;
 
     const validMethods = ["BOTH", "PRINT", "EMAIL_PDF"] as const;
     const invoicingMethod = validMethods.includes(body.invoicingMethod)

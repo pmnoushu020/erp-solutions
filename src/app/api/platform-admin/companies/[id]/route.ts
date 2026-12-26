@@ -1,0 +1,161 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
+import { hashPassword } from "@/lib/auth";
+import { requirePlatformOwner } from "@/lib/platform-admin";
+import { logActivity } from "@/lib/employees";
+import {
+  readSubscriptionConfig,
+  readUpgradeRequests,
+} from "@/lib/system-settings";
+
+interface RouteContext {
+  params: Promise<{ id: string }>;
+}
+
+function readObj(raw: unknown): Record<string, unknown> {
+  return raw && typeof raw === "object" && !Array.isArray(raw)
+    ? { ...(raw as Record<string, unknown>) }
+    : {};
+}
+
+export async function PATCH(request: NextRequest, context: RouteContext) {
+  try {
+    const auth = await requirePlatformOwner();
+    if (auth.errorResponse) return auth.errorResponse;
+
+    const { id } = await context.params;
+    const target = await prisma.workspace.findUnique({ where: { id } });
+    if (!target) {
+      return NextResponse.json(
+        { error: "Company workspace not found." },
+        { status: 404 }
+      );
+    }
+
+    const body = await request.json();
+    const rawRoot = readObj(target.systemSettings);
+    const currentSub = readSubscriptionConfig(rawRoot.subscription);
+    const currentRequests = readUpgradeRequests(target.systemSettings);
+
+    // Optional: reset a specific user's password or active status
+    if (typeof body.resetUserId === "string" && body.resetUserId.trim()) {
+      const targetUser = await prisma.user.findFirst({
+        where: { id: body.resetUserId, workspaceId: target.id },
+      });
+      if (!targetUser) {
+        return NextResponse.json({ error: "User not found." }, { status: 404 });
+      }
+      const updateData: { passwordHash?: string; isActive?: boolean } = {};
+      if (typeof body.newPassword === "string" && body.newPassword.length >= 6) {
+        updateData.passwordHash = hashPassword(body.newPassword);
+      }
+      if (typeof body.userIsActive === "boolean") {
+        updateData.isActive = body.userIsActive;
+      }
+      if (Object.keys(updateData).length > 0) {
+        await prisma.user.update({
+          where: { id: targetUser.id },
+          data: updateData,
+        });
+      }
+    }
+
+    const nextSub = body.subscription
+      ? readSubscriptionConfig({ ...currentSub, ...body.subscription })
+      : currentSub;
+
+    let nextRequests = currentRequests;
+    if (
+      typeof body.resolveRequestId === "string" &&
+      (body.resolveStatus === "APPROVED" || body.resolveStatus === "DISMISSED")
+    ) {
+      nextRequests = currentRequests.map((r) =>
+        r.id === body.resolveRequestId ? { ...r, status: body.resolveStatus } : r
+      );
+    }
+
+    const enabledModules = Array.isArray(body.enabledModules)
+      ? body.enabledModules.filter((m: unknown): m is string => typeof m === "string")
+      : target.enabledModules;
+
+    const updated = await prisma.workspace.update({
+      where: { id: target.id },
+      data: {
+        ...(body.name !== undefined
+          ? { name: cleanOptionalString(body.name) ?? target.name }
+          : {}),
+        ...(body.nameAr !== undefined
+          ? { nameAr: cleanOptionalString(body.nameAr) }
+          : {}),
+        ...(body.vatNumber !== undefined
+          ? { vatNumber: cleanOptionalString(body.vatNumber) }
+          : {}),
+        ...(body.crNumber !== undefined
+          ? { crNumber: cleanOptionalString(body.crNumber) }
+          : {}),
+        ...(body.defaultCurrency !== undefined
+          ? {
+              defaultCurrency:
+                cleanOptionalString(body.defaultCurrency) ?? target.defaultCurrency,
+            }
+          : {}),
+        enabledModules,
+        systemSettings: {
+          ...rawRoot,
+          subscription: nextSub,
+          upgradeRequests: nextRequests,
+        } as never,
+      },
+    });
+
+    await logActivity({
+      workspaceId: target.id,
+      module: "PLATFORM",
+      action: "UPDATE",
+      entityType: "CompanyLicense",
+      entityId: target.id,
+      entityLabel: `${updated.name} (${nextSub.status} · ${nextSub.planName})`,
+      actorName: auth.user.fullName,
+    });
+
+    return NextResponse.json({
+      ok: true,
+      company: updated,
+      subscription: nextSub,
+      upgradeRequests: nextRequests,
+    });
+  } catch (error) {
+    return handleApiError(error, "Failed to update company license");
+  }
+}
+
+export async function DELETE(_request: NextRequest, context: RouteContext) {
+  try {
+    const auth = await requirePlatformOwner();
+    if (auth.errorResponse) return auth.errorResponse;
+
+    const { id } = await context.params;
+    const target = await prisma.workspace.findUnique({
+      where: { id },
+      select: { id: true, slug: true, name: true },
+    });
+    if (!target) {
+      return NextResponse.json(
+        { error: "Company workspace not found." },
+        { status: 404 }
+      );
+    }
+    if (target.slug === "default") {
+      return NextResponse.json(
+        { error: "Cannot delete the primary platform workspace." },
+        { status: 400 }
+      );
+    }
+
+    await prisma.workspace.delete({ where: { id: target.id } });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return handleApiError(error, "Failed to delete company workspace");
+  }
+}

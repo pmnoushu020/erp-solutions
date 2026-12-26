@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { handleApiError } from "@/lib/api-utils";
-import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
+import { getPlatformRootWorkspace } from "@/lib/workspace";
+import { ensurePlatformOwnerSeeded } from "@/lib/platform-admin";
 import { getCurrentUser } from "@/lib/auth";
 
 export async function GET() {
   try {
-    const ws = await getOrCreateDefaultWorkspace();
+    await ensurePlatformOwnerSeeded();
+    const ws = await getPlatformRootWorkspace();
     const [userCount, user] = await Promise.all([
       prisma.user.count({ where: { workspaceId: ws.id } }),
       getCurrentUser(),

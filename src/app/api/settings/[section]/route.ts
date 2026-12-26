@@ -12,7 +12,9 @@ import {
   getSubscriptionQuotas,
   readSubscriptionConfig,
   readSystemSettings,
+  readUpgradeRequests,
   type AutoNumberRow,
+  type UpgradeRequestItem,
 } from "@/lib/system-settings";
 import { requireAuthorizedUser } from "@/lib/auth";
 import { encryptSecret } from "@/lib/secrets";
@@ -275,7 +277,37 @@ export async function PUT(request: NextRequest, context: RouteContext) {
     if (section === "subscription") {
 
       if (body.requestUpgrade) {
-        const reqDetail = `Upgrade Request: ${String(body.requestedPlan || sys.subscription.planName)} (+${Number(body.requestedUsers) || 0} Users, +${Number(body.requestedBranches) || 0} Branches)`;
+        const requestedPlan = String(body.requestedPlan || sys.subscription.planName);
+        const requestedUsers = Math.max(0, Math.floor(Number(body.requestedUsers) || 0));
+        const requestedBranches = Math.max(0, Math.floor(Number(body.requestedBranches) || 0));
+        const reqDetail = `Upgrade Request: ${requestedPlan} (+${requestedUsers} Users, +${requestedBranches} Branches)`;
+
+        const existingReqs = readUpgradeRequests(ws.systemSettings);
+        const newReq: UpgradeRequestItem = {
+          id: `req-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          requestedAt: new Date().toISOString(),
+          requestedBy: auth.user.fullName,
+          requestedPlan,
+          requestedUsers,
+          requestedBranches,
+          requestedModules: Array.isArray(body.requestedModules)
+            ? body.requestedModules.filter((m: unknown): m is string => typeof m === "string")
+            : [],
+          notes: typeof body.notes === "string" ? body.notes.trim() : "",
+          status: "PENDING",
+        };
+
+        await prisma.workspace.update({
+          where: { id: ws.id },
+          data: {
+            systemSettings: {
+              ...rawRoot,
+              ...sys,
+              upgradeRequests: [newReq, ...existingReqs].slice(0, 50),
+            } as never,
+          },
+        });
+
         await logActivity({
           workspaceId: ws.id,
           module: "SETTINGS",
@@ -286,14 +318,15 @@ export async function PUT(request: NextRequest, context: RouteContext) {
         });
         return NextResponse.json({
           ok: true,
+          request: newReq,
           message: "Upgrade request logged for SaaS Provider review.",
         });
       }
 
-      if (sys.subscription.lockedByProvider && !body.providerUnlock) {
+      if (!auth.user.isPlatformOwner) {
         return NextResponse.json(
           {
-            error: "Subscription plan is locked by SaaS Provider. Use Request Upgrade instead.",
+            error: "Subscription plans, user/branch quotas, and locks are managed by the SaaS Platform Super Admin. Use Request Upgrade instead.",
             code: "SUBSCRIPTION_LOCKED",
           },
           { status: 403 }

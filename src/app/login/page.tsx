@@ -20,14 +20,16 @@ import { useWorkspace } from "@/components/WorkspaceProvider";
 export default function LoginPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { authenticated, setupRequired, loading: authLoading, refreshAuth } = useAuth();
+  const { user, authenticated, setupRequired, loading: authLoading, refreshAuth } = useAuth();
   const { locale, setLocale } = useLanguage();
   const { workspace, refreshWorkspace } = useWorkspace();
   const isAr = locale === "ar";
 
-  const nextPath = searchParams.get("next") || "/dashboard";
+  const rawNext = searchParams.get("next");
+  const nextPath = rawNext || "/dashboard";
 
   // Sign In state
+  const [companyCode, setCompanyCode] = useState("");
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -43,9 +45,15 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!authLoading && authenticated) {
-      router.replace(nextPath.startsWith("/") ? nextPath : "/dashboard");
+      const target =
+        rawNext && rawNext.startsWith("/")
+          ? rawNext
+          : user?.isPlatformOwner
+            ? "/platform-admin"
+            : "/dashboard";
+      router.replace(target);
     }
-  }, [authLoading, authenticated, nextPath, router]);
+  }, [authLoading, authenticated, user, rawNext, router]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,7 +63,11 @@ export default function LoginPage() {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifier: identifier.trim(), password }),
+        body: JSON.stringify({
+          companyCode: companyCode.trim() || undefined,
+          identifier: identifier.trim(),
+          password,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -64,7 +76,13 @@ export default function LoginPage() {
       }
       await refreshAuth();
       await refreshWorkspace();
-      router.replace(nextPath.startsWith("/") ? nextPath : "/dashboard");
+      const target =
+        rawNext && rawNext.startsWith("/")
+          ? rawNext
+          : data.user?.isPlatformOwner
+            ? "/platform-admin"
+            : "/dashboard";
+      router.replace(target);
       router.refresh();
     } catch {
       setError("Network error while signing in.");
@@ -283,6 +301,19 @@ export default function LoginPage() {
                 <h2 className="text-sm font-bold text-slate-900">
                   {isAr ? "تسجيل الدخول" : "Account Sign In"}
                 </h2>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  {isAr ? "رمز الشركة (اختياري)" : "Company Code (Optional)"}
+                </label>
+                <input
+                  type="text"
+                  value={companyCode}
+                  onChange={(e) => setCompanyCode(e.target.value)}
+                  placeholder={isAr ? "اتركه فارغاً للدخول التلقائي" : "Leave blank or e.g. al-noor"}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm lowercase text-slate-900 focus:border-emerald-500 focus:outline-none"
+                />
               </div>
 
               <div>

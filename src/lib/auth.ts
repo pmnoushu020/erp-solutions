@@ -17,6 +17,10 @@ import {
   userCan,
   type ClientAuthUser,
 } from "@/lib/auth-shared";
+import {
+  evaluateWorkspaceLicense,
+  isPlatformOwnerRecord,
+} from "@/lib/workspace";
 
 export function hashPassword(plain: string): string {
   const salt = randomBytes(16).toString("hex");
@@ -68,18 +72,46 @@ export function clearSessionCookie(response: NextResponse) {
   });
 }
 
-export async function getCurrentUser(): Promise<ClientAuthUser | null> {
+async function resolveSessionUserWithStatus(): Promise<{
+  user: ClientAuthUser | null;
+  licenseError: string | null;
+}> {
   const cookieStore = await cookies();
   const raw = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   const payload = await verifySessionToken(raw);
-  if (!payload) return null;
+  if (!payload) return { user: null, licenseError: null };
 
   const user = await prisma.user.findUnique({
     where: { id: payload.userId },
-    include: { role: true },
+    include: {
+      role: true,
+      workspace: {
+        select: {
+          id: true,
+          slug: true,
+          name: true,
+          systemSettings: true,
+        },
+      },
+    },
   });
-  if (!user || !user.isActive) return null;
-  if (user.role && !user.role.isActive && !user.isSuperAdmin) return null;
+  if (!user || !user.isActive) return { user: null, licenseError: null };
+  if (user.role && !user.role.isActive && !user.isSuperAdmin) {
+    return { user: null, licenseError: null };
+  }
+
+  const isPlatformOwner = isPlatformOwnerRecord({
+    username: user.username,
+    isSuperAdmin: user.isSuperAdmin,
+    workspace: user.workspace,
+  });
+
+  if (!isPlatformOwner && user.workspace) {
+    const license = evaluateWorkspaceLicense(user.workspace.systemSettings);
+    if (!license.allowed) {
+      return { user: null, licenseError: license.reason };
+    }
+  }
 
   const permissions = user.isSuperAdmin
     ? buildEmptyPermissions(true)
@@ -93,22 +125,33 @@ export async function getCurrentUser(): Promise<ClientAuthUser | null> {
       );
 
   return {
-    id: user.id,
-    workspaceId: user.workspaceId,
-    fullName: user.fullName,
-    fullNameAr: user.fullNameAr,
-    username: user.username,
-    email: user.email,
-    phone: user.phone,
-    isSuperAdmin: user.isSuperAdmin,
-    isActive: user.isActive,
-    roleId: user.roleId,
-    roleName: user.role?.name ?? (user.isSuperAdmin ? "Super Admin" : null),
-    roleNameAr: user.role?.nameAr ?? (user.isSuperAdmin ? "مدير عام" : null),
-    employeeId: user.employeeId,
-    language: user.language,
-    permissions,
+    licenseError: null,
+    user: {
+      id: user.id,
+      workspaceId: user.workspaceId,
+      workspaceName: user.workspace?.name,
+      workspaceSlug: user.workspace?.slug,
+      fullName: user.fullName,
+      fullNameAr: user.fullNameAr,
+      username: user.username,
+      email: user.email,
+      phone: user.phone,
+      isSuperAdmin: user.isSuperAdmin,
+      isPlatformOwner,
+      isActive: user.isActive,
+      roleId: user.roleId,
+      roleName: user.role?.name ?? (user.isSuperAdmin ? "Super Admin" : null),
+      roleNameAr: user.role?.nameAr ?? (user.isSuperAdmin ? "مدير عام" : null),
+      employeeId: user.employeeId,
+      language: user.language,
+      permissions,
+    },
   };
+}
+
+export async function getCurrentUser(): Promise<ClientAuthUser | null> {
+  const { user } = await resolveSessionUserWithStatus();
+  return user;
 }
 
 export async function requireAuthorizedUser(
@@ -118,7 +161,16 @@ export async function requireAuthorizedUser(
   | { user: ClientAuthUser; errorResponse: null }
   | { user: null; errorResponse: NextResponse }
 > {
-  const user = await getCurrentUser();
+  const { user, licenseError } = await resolveSessionUserWithStatus();
+  if (licenseError) {
+    return {
+      user: null,
+      errorResponse: NextResponse.json(
+        { error: licenseError, code: "LICENSE_BLOCKED" },
+        { status: 403 }
+      ),
+    };
+  }
   if (!user) {
     return {
       user: null,

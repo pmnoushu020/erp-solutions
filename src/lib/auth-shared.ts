@@ -1,6 +1,8 @@
 import type { ActionKey, ModuleKey, RolePermissionMatrix } from "@/lib/employees";
 
 export const SESSION_COOKIE_NAME = "erp_session";
+export const ACTIVE_WORKSPACE_COOKIE_NAME = "erp_active_workspace";
+export const PLATFORM_OWNER_USERNAME = "superadmin";
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
 const DEFAULT_DEV_SECRET = "erp-solutions-v1-hmac-session-secret-2026";
@@ -112,12 +114,15 @@ export function pathToModuleKey(pathname: string): ModuleKey | null {
 export interface ClientAuthUser {
   id: string;
   workspaceId: string;
+  workspaceName?: string;
+  workspaceSlug?: string;
   fullName: string;
   fullNameAr: string | null;
   username: string;
   email: string | null;
   phone: string | null;
   isSuperAdmin: boolean;
+  isPlatformOwner: boolean;
   isActive: boolean;
   roleId: string | null;
   roleName: string | null;

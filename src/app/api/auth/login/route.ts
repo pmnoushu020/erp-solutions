@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
-import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
+import { evaluateWorkspaceLicense, isPlatformOwnerRecord } from "@/lib/workspace";
+import { ensurePlatformOwnerSeeded } from "@/lib/platform-admin";
 import { logActivity } from "@/lib/employees";
 import { attachSessionCookie, verifyPassword } from "@/lib/auth";
+import { ACTIVE_WORKSPACE_COOKIE_NAME } from "@/lib/auth-shared";
 import {
   checkLoginRateLimit,
   clearLoginFailures,
@@ -18,9 +20,11 @@ function getClientIp(request: NextRequest): string {
 
 export async function POST(request: NextRequest) {
   try {
-    const ws = await getOrCreateDefaultWorkspace();
+    await ensurePlatformOwnerSeeded();
+
     const body = await request.json();
     const identifier = (cleanOptionalString(body.identifier) || "").toLowerCase();
+    const companyCode = (cleanOptionalString(body.companyCode) || "").toLowerCase();
     const password = typeof body.password === "string" ? body.password : "";
 
     if (!identifier || !password) {
@@ -30,7 +34,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const rateKey = `${getClientIp(request)}:${identifier}`;
+    const rateKey = `${getClientIp(request)}:${companyCode}:${identifier}`;
     const limit = checkLoginRateLimit(rateKey);
     if (!limit.allowed) {
       const mins = Math.ceil(limit.retryAfterSeconds / 60);
@@ -45,18 +49,25 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const user = await prisma.user.findFirst({
+    const candidates = await prisma.user.findMany({
       where: {
-        workspaceId: ws.id,
+        ...(companyCode ? { workspace: { slug: companyCode } } : {}),
         OR: [
           { username: { equals: identifier, mode: "insensitive" } },
           { email: { equals: identifier, mode: "insensitive" } },
         ],
       },
-      include: { role: { select: { id: true, name: true, isActive: true } } },
+      include: {
+        role: { select: { id: true, name: true, isActive: true } },
+        workspace: {
+          select: { id: true, slug: true, name: true, systemSettings: true },
+        },
+      },
     });
 
-    if (!user || !verifyPassword(password, user.passwordHash)) {
+    const user = candidates.find((c) => verifyPassword(password, c.passwordHash)) ?? null;
+
+    if (!user) {
       const fail = recordLoginFailure(rateKey);
       if (fail.locked) {
         return NextResponse.json(
@@ -70,7 +81,7 @@ export async function POST(request: NextRequest) {
         );
       }
       return NextResponse.json(
-        { error: "Invalid username or password." },
+        { error: "Invalid username, company code, or password." },
         { status: 401 }
       );
     }
@@ -91,13 +102,29 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const isPlatformOwner = isPlatformOwnerRecord({
+      username: user.username,
+      isSuperAdmin: user.isSuperAdmin,
+      workspace: user.workspace,
+    });
+
+    if (!isPlatformOwner) {
+      const license = evaluateWorkspaceLicense(user.workspace.systemSettings);
+      if (!license.allowed) {
+        return NextResponse.json(
+          { error: license.reason || "Company license is inactive." },
+          { status: 403 }
+        );
+      }
+    }
+
     await prisma.user.update({
       where: { id: user.id },
       data: { lastLoginAt: new Date() },
     });
 
     await logActivity({
-      workspaceId: ws.id,
+      workspaceId: user.workspaceId,
       module: "AUTH",
       action: "LOGIN",
       entityType: "User",
@@ -110,14 +137,24 @@ export async function POST(request: NextRequest) {
       ok: true,
       user: {
         id: user.id,
+        workspaceId: user.workspaceId,
+        workspaceSlug: user.workspace.slug,
+        workspaceName: user.workspace.name,
         fullName: user.fullName,
         username: user.username,
         email: user.email,
         isSuperAdmin: user.isSuperAdmin,
+        isPlatformOwner,
         roleName: user.role?.name ?? null,
       },
     });
     await attachSessionCookie(response, user);
+    response.cookies.set(ACTIVE_WORKSPACE_COOKIE_NAME, "", {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 0,
+    });
     return response;
   } catch (error) {
     return handleApiError(error, "Failed to sign in");

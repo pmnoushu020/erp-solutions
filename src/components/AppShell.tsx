@@ -79,7 +79,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { t, locale, languageCode, setLocale } = useLanguage();
-  const { workspace, activeLanguages } = useWorkspace();
+  const { workspace, activeLanguages, refreshWorkspace } = useWorkspace();
   const { user: authUser, loading: authLoading, can, logout } = useAuth();
   const {
     isOnline,
@@ -855,10 +855,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     pathname.startsWith("/ai-assistant") && !aiAddonEnabled;
   const hrRouteBlockedByModule =
     pathname.startsWith("/hr-payroll") && !hrPayrollAddonEnabled;
+  const platformRouteBlocked =
+    pathname.startsWith("/platform-admin") && !authUser?.isPlatformOwner;
   const routeDenied =
     !authLoading &&
     Boolean(authUser) &&
-    (aiRouteBlockedByModule ||
+    (platformRouteBlocked ||
+      aiRouteBlockedByModule ||
       hrRouteBlockedByModule ||
       (currentModule !== null && !can(currentModule, "view")));
 
@@ -926,6 +929,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       <nav className="sidebar-scroll flex-1 overflow-y-auto px-2.5 py-2.5">
+        {authUser?.isPlatformOwner && (
+          <Link
+            href="/platform-admin"
+            onClick={() => setMobileOpen(false)}
+            className={`mb-2 flex items-center justify-between rounded-md border px-2.5 py-2 text-[13px] font-bold transition-colors ${
+              pathname.startsWith("/platform-admin")
+                ? "border-amber-300 bg-amber-100 text-amber-950"
+                : "border-amber-200/80 bg-amber-50/80 text-amber-900 hover:bg-amber-100"
+            }`}
+          >
+            <span className="flex items-center gap-2">
+              <Crown className="h-4 w-4 shrink-0 text-amber-600" />
+              <span>
+                {locale === "ar" ? "لوحة المشرف العام" : "Platform Super Admin"}
+              </span>
+            </span>
+          </Link>
+        )}
+
         {/* Main Dashboard Tab (Top of Sidebar) */}
         {can("dashboard", "view") && (
           <>
@@ -1669,7 +1691,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Menu className="h-5 w-5" />
             </button>
             <div className="flex items-center gap-2 text-base text-slate-600">
-              {pathname.startsWith("/ai-assistant") ? (
+              {pathname.startsWith("/platform-admin") ? (
+                <>
+                  <Crown className="h-4 w-4 text-amber-600" />
+                  <span className="font-semibold text-amber-800">
+                    {locale === "ar" ? "لوحة المشرف العام" : "Platform Super Admin"}
+                  </span>
+                </>
+              ) : pathname.startsWith("/ai-assistant") ? (
                 <>
                   <Link
                     href="/ai-assistant"
@@ -2209,6 +2238,37 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             )}
           </div>
         </header>
+
+        {authUser?.isPlatformOwner && workspace.slug !== "default" && (
+          <div className="no-print flex flex-wrap items-center justify-between gap-2 border-b border-indigo-200 bg-indigo-50 px-4 py-2 text-xs text-indigo-900">
+            <div className="flex items-center gap-2">
+              <Crown className="h-3.5 w-3.5 text-amber-600" />
+              <span>
+                {locale === "ar"
+                  ? `وضع الدعم الفني — أنت تستعرض بوابة الشركة: ${orgName} (${workspace.slug})`
+                  : `Developer Support View — Inside company portal: ${orgName} (${workspace.slug})`}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                await fetch("/api/platform-admin/impersonate", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ workspaceId: null }),
+                });
+                await refreshWorkspace();
+                router.push("/platform-admin");
+                router.refresh();
+              }}
+              className="rounded-xs bg-indigo-700 px-3 py-1 text-[11px] font-semibold text-white hover:bg-indigo-800"
+            >
+              {locale === "ar"
+                ? "العودة إلى لوحة المشرف العام"
+                : "Return to Platform Admin"}
+            </button>
+          </div>
+        )}
 
         <main className="flex-1 p-4 sm:p-5">
           {routeDenied ? (

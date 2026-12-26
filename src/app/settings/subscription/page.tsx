@@ -17,6 +17,7 @@ import {
   Users,
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
+import { useAuth } from "@/components/AuthProvider";
 import type {
   SubscriptionPlanConfig,
   SubscriptionPreset,
@@ -31,6 +32,8 @@ interface SubscriptionUsage {
 
 export default function SubscriptionPlanPage() {
   const { locale } = useLanguage();
+  const { user } = useAuth();
+  const isPlatformOwner = Boolean(user?.isPlatformOwner);
   const isAr = locale === "ar";
 
   const [loading, setLoading] = useState(true);
@@ -69,7 +72,7 @@ export default function SubscriptionPlanPage() {
     void loadData();
   }, [loadData]);
 
-  const isLocked = Boolean(sub?.lockedByProvider);
+  const isLocked = !isPlatformOwner || Boolean(sub?.lockedByProvider);
 
   const toggleProviderLock = async (lock: boolean) => {
     if (!sub) return;
@@ -208,25 +211,27 @@ export default function SubscriptionPlanPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => void toggleProviderLock(!isLocked)}
-            className={`inline-flex items-center gap-1.5 rounded-xs border px-3.5 py-2 text-xs font-semibold ${
-              isLocked
-                ? "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
-                : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-            }`}
-          >
-            {isLocked ? <Unlock className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
-            <span>
-              {isLocked
-                ? isAr ? "فتح وضع المزود / العرض" : "Unlock Provider / Demo Mode"
-                : isAr ? "قفل كوضع العميل المشترك" : "Lock as Subscribed Customer"}
-            </span>
-          </button>
+          {isPlatformOwner && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void toggleProviderLock(!sub?.lockedByProvider)}
+              className={`inline-flex items-center gap-1.5 rounded-xs border px-3.5 py-2 text-xs font-semibold ${
+                isLocked
+                  ? "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                  : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              {isLocked ? <Unlock className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+              <span>
+                {isLocked
+                  ? isAr ? "فتح وضع المزود / العرض" : "Unlock Provider / Demo Mode"
+                  : isAr ? "قفل كوضع العميل المشترك" : "Lock as Subscribed Customer"}
+              </span>
+            </button>
+          )}
 
-          {!isLocked && (
+          {isPlatformOwner && !isLocked && (
             <button
               type="submit"
               disabled={saving}
