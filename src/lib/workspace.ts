@@ -137,6 +137,31 @@ export async function getPlatformRootWorkspace() {
  * (or the Platform Owner's impersonated workspace if selected), falling back
  * to the default workspace only for unauthenticated/public routes.
  */
+export async function getActiveSupportWorkspaceId(): Promise<string | null> {
+  try {
+    const cookieStore = await cookies();
+    const rawToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+    const session = await verifySessionToken(rawToken);
+    if (!session?.userId) return null;
+
+    const impersonateId = cookieStore.get(ACTIVE_WORKSPACE_COOKIE_NAME)?.value;
+    if (!impersonateId) return null;
+
+    const currentUser = await prisma.user.findUnique({
+      where: { id: session.userId },
+      include: {
+        workspace: { select: { slug: true, systemSettings: true } },
+      },
+    });
+    if (currentUser && currentUser.isActive && isPlatformOwnerRecord(currentUser)) {
+      return impersonateId;
+    }
+  } catch {
+    // ignore outside request scope
+  }
+  return null;
+}
+
 export async function getOrCreateDefaultWorkspace() {
   try {
     const cookieStore = await cookies();
@@ -146,7 +171,7 @@ export async function getOrCreateDefaultWorkspace() {
     if (session?.workspaceId) {
       const impersonateId = cookieStore.get(ACTIVE_WORKSPACE_COOKIE_NAME)?.value;
 
-      if (impersonateId && impersonateId !== session.workspaceId) {
+      if (impersonateId) {
         const currentUser = await prisma.user.findUnique({
           where: { id: session.userId },
           include: {

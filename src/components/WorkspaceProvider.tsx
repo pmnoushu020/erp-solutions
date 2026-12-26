@@ -106,6 +106,8 @@ interface WorkspaceContextValue {
   countryProfile: CountryZonePreset;
   arabicEnabled: boolean;
   taxLabel: string;
+  supportWorkspaceId: string | null;
+  isSupportMode: boolean;
   activeCurrencies: CurrencyConfigItem[];
   activeLanguages: LanguageConfigItem[];
   loading: boolean;
@@ -116,6 +118,7 @@ const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
 export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [workspace, setWorkspace] = useState<WorkspaceData>(FALLBACK_WORKSPACE);
+  const [supportWorkspaceId, setSupportWorkspaceId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const refreshWorkspace = useCallback(async () => {
@@ -123,6 +126,11 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch("/api/workspace");
       if (res.ok) {
         const data = await res.json();
+        setSupportWorkspaceId(
+          typeof data.supportWorkspaceId === "string" && data.supportWorkspaceId
+            ? data.supportWorkspaceId
+            : null
+        );
         if (data.workspace) {
           setWorkspace(data.workspace);
           await offlineDb.setWorkspace(data.workspace);
@@ -186,6 +194,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         countryProfile,
         arabicEnabled,
         taxLabel,
+        supportWorkspaceId,
+        isSupportMode: Boolean(supportWorkspaceId),
         activeCurrencies,
         activeLanguages,
         loading,

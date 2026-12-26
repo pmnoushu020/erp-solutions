@@ -36,7 +36,7 @@ export async function GET() {
     if (auth.errorResponse) return auth.errorResponse;
 
     const workspace = await getOrCreateDefaultWorkspace();
-    if (!workspace.enabledModules.includes("hr.payroll")) {
+    if (!auth.user.isPlatformOwner && !workspace.enabledModules.includes("hr.payroll")) {
       return moduleDisabledResponse();
     }
 
@@ -135,7 +135,7 @@ export async function POST(request: NextRequest) {
     if (auth.errorResponse) return auth.errorResponse;
 
     const workspace = await getOrCreateDefaultWorkspace();
-    if (!workspace.enabledModules.includes("hr.payroll")) {
+    if (!auth.user.isPlatformOwner && !workspace.enabledModules.includes("hr.payroll")) {
       return moduleDisabledResponse();
     }
 
@@ -590,7 +590,7 @@ export async function PATCH(request: NextRequest) {
     if (auth.errorResponse) return auth.errorResponse;
 
     const workspace = await getOrCreateDefaultWorkspace();
-    if (!workspace.enabledModules.includes("hr.payroll")) {
+    if (!auth.user.isPlatformOwner && !workspace.enabledModules.includes("hr.payroll")) {
       return moduleDisabledResponse();
     }
 
@@ -827,7 +827,7 @@ export async function DELETE(request: NextRequest) {
     if (auth.errorResponse) return auth.errorResponse;
 
     const workspace = await getOrCreateDefaultWorkspace();
-    if (!workspace.enabledModules.includes("hr.payroll")) {
+    if (!auth.user.isPlatformOwner && !workspace.enabledModules.includes("hr.payroll")) {
       return moduleDisabledResponse();
     }
 

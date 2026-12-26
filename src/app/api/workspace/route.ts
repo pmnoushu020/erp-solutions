@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
-import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
+import {
+  getActiveSupportWorkspaceId,
+  getOrCreateDefaultWorkspace,
+} from "@/lib/workspace";
 import { requireAuthorizedUser } from "@/lib/auth";
 
 export async function GET() {
@@ -9,8 +12,11 @@ export async function GET() {
     const auth = await requireAuthorizedUser();
     if (auth.errorResponse) return auth.errorResponse;
 
-    const workspace = await getOrCreateDefaultWorkspace();
-    return NextResponse.json({ workspace });
+    const [workspace, supportWorkspaceId] = await Promise.all([
+      getOrCreateDefaultWorkspace(),
+      auth.user.isPlatformOwner ? getActiveSupportWorkspaceId() : Promise.resolve(null),
+    ]);
+    return NextResponse.json({ workspace, supportWorkspaceId });
   } catch (error) {
     return handleApiError(error, "Failed to load workspace settings");
   }

@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
     if (auth.errorResponse) return auth.errorResponse;
 
     const ws = await getOrCreateDefaultWorkspace();
-    if (!ws.enabledModules.includes("ai.assistant")) {
+    if (!auth.user.isPlatformOwner && !ws.enabledModules.includes("ai.assistant")) {
       return NextResponse.json(
         {
           error: "AI Assistant add-on is not enabled for this workspace. Grant access in Settings → Apps Manager.",

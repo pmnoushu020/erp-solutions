@@ -79,8 +79,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { t, locale, languageCode, setLocale } = useLanguage();
-  const { workspace, activeLanguages, refreshWorkspace } = useWorkspace();
+  const { workspace, activeLanguages, refreshWorkspace, isSupportMode } = useWorkspace();
   const { user: authUser, loading: authLoading, can, logout } = useAuth();
+  const isCloudAdminOnly = !authLoading && Boolean(authUser?.isPlatformOwner && !isSupportMode);
   const {
     isOnline,
     dbConnected,
@@ -848,8 +849,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return <>{children}</>;
   }
 
-  const aiAddonEnabled = (workspace.enabledModules || []).includes("ai.assistant");
-  const hrPayrollAddonEnabled = (workspace.enabledModules || []).includes("hr.payroll");
+  const aiAddonEnabled =
+    Boolean(authUser?.isPlatformOwner && isSupportMode) ||
+    (workspace.enabledModules || []).includes("ai.assistant");
+  const hrPayrollAddonEnabled =
+    Boolean(authUser?.isPlatformOwner && isSupportMode) ||
+    (workspace.enabledModules || []).includes("hr.payroll");
   const currentModule = pathToModuleKey(pathname);
   const aiRouteBlockedByModule =
     pathname.startsWith("/ai-assistant") && !aiAddonEnabled;
@@ -861,9 +866,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     !authLoading &&
     Boolean(authUser) &&
     (platformRouteBlocked ||
-      aiRouteBlockedByModule ||
-      hrRouteBlockedByModule ||
-      (currentModule !== null && !can(currentModule, "view")));
+      (!isCloudAdminOnly &&
+        (aiRouteBlockedByModule ||
+          hrRouteBlockedByModule ||
+          (currentModule !== null && !can(currentModule, "view")))));
 
   const sysRoot =
     workspace.systemSettings &&
@@ -904,29 +910,51 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }`;
   };
 
+  useEffect(() => {
+    if (isCloudAdminOnly && !pathname.startsWith("/platform-admin")) {
+      router.replace("/platform-admin");
+    }
+  }, [isCloudAdminOnly, pathname, router]);
+
   const sidebarContent = (
     <div className="flex h-full flex-col bg-[#F3F4F6] text-black select-none">
-      <div className="flex items-center gap-2.5 border-b border-slate-200 px-4 py-3">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-md bg-emerald-600 text-white shadow-xs">
-          {showLogoInSidebar && sidebarLogoUrl ? (
-            <img
-              src={sidebarLogoUrl}
-              alt={orgName}
-              className="h-full w-full bg-white object-contain p-0.5"
-            />
-          ) : (
-            <Receipt className="h-4 w-4" />
-          )}
+      {isCloudAdminOnly ? (
+        <div className="flex items-center gap-2.5 border-b border-slate-200 px-4 py-3">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-amber-500 text-white shadow-xs">
+            <Crown className="h-4 w-4" />
+          </div>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold tracking-tight text-black">
+              Aamys &amp; PM Group
+            </p>
+            <p className="truncate text-[11px] font-medium text-amber-800">
+              Cloud Super Admin Console
+            </p>
+          </div>
         </div>
-        <div className="min-w-0">
-          <p className="truncate text-sm font-bold tracking-tight text-black">
-            {orgName}
-          </p>
-          <p className="truncate text-[11px] text-slate-600">
-            {t.brandSub} · {workspace.defaultCurrency}
-          </p>
+      ) : (
+        <div className="flex items-center gap-2.5 border-b border-slate-200 px-4 py-3">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-md bg-emerald-600 text-white shadow-xs">
+            {showLogoInSidebar && sidebarLogoUrl ? (
+              <img
+                src={sidebarLogoUrl}
+                alt={orgName}
+                className="h-full w-full bg-white object-contain p-0.5"
+              />
+            ) : (
+              <Receipt className="h-4 w-4" />
+            )}
+          </div>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold tracking-tight text-black">
+              {orgName}
+            </p>
+            <p className="truncate text-[11px] text-slate-600">
+              {t.brandSub} · {workspace.defaultCurrency}
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
       <nav className="sidebar-scroll flex-1 overflow-y-auto px-2.5 py-2.5">
         {authUser?.isPlatformOwner && (
@@ -947,6 +975,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </span>
           </Link>
         )}
+
+        {isCloudAdminOnly ? (
+          <div className="mt-2 rounded-md border border-slate-200 bg-white p-3 text-xs text-slate-600 space-y-2">
+            <p className="font-bold text-slate-900">Multi-Tenant SaaS Control</p>
+            <p className="leading-relaxed text-[11px]">
+              Tenant company portals and accounting data are isolated. Click{" "}
+              <strong className="text-indigo-700">Support Access</strong> on any
+              company row to inspect or assist inside their live ERP workspace.
+            </p>
+          </div>
+        ) : (
+        <>
 
         {/* Main Dashboard Tab (Top of Sidebar) */}
         {can("dashboard", "view") && (
@@ -1642,6 +1682,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             )}
           </>
         )}
+        </>
+        )}
       </nav>
       <div className="border-t border-slate-200 px-4 py-2.5 text-center text-[11px] text-slate-600">
         Powered by{" "}
@@ -2011,7 +2053,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <div className="relative flex items-center gap-2">
             {/* Quick Ask AI Button (when optional AI SaaS add-on is granted) */}
-            {authUser && aiAddonEnabled && can("ai_assistant", "view") && (
+            {!isCloudAdminOnly && authUser && aiAddonEnabled && can("ai_assistant", "view") && (
               <Link
                 href="/ai-assistant"
                 className="inline-flex items-center gap-1.5 rounded-xs border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
@@ -2111,7 +2153,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             )}
 
             {/* Dynamic Language Switcher */}
-            {activeLanguages.length > 1 && (
+            {!isCloudAdminOnly && activeLanguages.length > 1 && (
               activeLanguages.length === 2 ? (
                 <button
                   type="button"
@@ -2192,7 +2234,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     </div>
 
                     <div className="mt-2 space-y-1">
-                      {can("employees", "view") && (
+                      {!isCloudAdminOnly && can("employees", "view") && (
                         <>
                           <Link
                             href="/employees/users"
@@ -2212,7 +2254,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           </Link>
                         </>
                       )}
-                      {can("settings", "view") && (
+                      {!isCloudAdminOnly && can("settings", "view") && (
                         <Link
                           href="/settings/account"
                           onClick={() => setUserMenuOpen(false)}
@@ -2241,14 +2283,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        {authUser?.isPlatformOwner && workspace.slug !== "default" && (
+        {authUser?.isPlatformOwner && isSupportMode && (
           <div className="no-print flex flex-wrap items-center justify-between gap-2 border-b border-indigo-200 bg-indigo-50 px-4 py-2 text-xs text-indigo-900">
             <div className="flex items-center gap-2">
               <Crown className="h-3.5 w-3.5 text-amber-600" />
               <span>
                 {locale === "ar"
-                  ? `وضع الدعم الفني — أنت تستعرض بوابة الشركة: ${orgName} (${workspace.slug})`
-                  : `Developer Support View — Inside company portal: ${orgName} (${workspace.slug})`}
+                  ? `وضع الدعم الفني — أنت تستعرض بوابة الشركة: ${orgName} (${workspace.slug}) · وصول دعم كامل`
+                  : `Developer Support Mode — Supporting: ${orgName} (${workspace.slug}) · Full Support Access`}
               </span>
             </div>
             <button
@@ -2267,7 +2309,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               {locale === "ar"
                 ? "العودة إلى لوحة المشرف العام"
-                : "Return to Platform Admin"}
+                : "Exit Support Mode → Cloud Admin"}
             </button>
           </div>
         )}

@@ -1018,10 +1018,11 @@ export default function PlatformAdminPage() {
                       <button
                         type="button"
                         onClick={() => void handleEnterPortal(c.id)}
-                        title="Enter Company Portal (Support Mode)"
-                        className="rounded border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-100"
+                        title={`Enter ${c.name} Portal with Full Support Access`}
+                        className="inline-flex items-center gap-1 rounded border border-indigo-200 bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-indigo-700"
                       >
                         <ExternalLink className="h-3.5 w-3.5" />
+                        <span>Support Access</span>
                       </button>
                       {!c.isRootPlatform && (
                         <button
