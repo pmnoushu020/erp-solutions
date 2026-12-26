@@ -219,6 +219,7 @@ export default function PlatformAdminPage() {
   const [cAdminPassword, setCAdminPassword] = useState("");
 
   // Manage Company Modal
+  const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
   const [managingCompany, setManagingCompany] = useState<PlatformCompanyRecord | null>(null);
   const [manageTab, setManageTab] = useState<
     "LICENSE" | "MODULES" | "USERS" | "BRANCHES" | "REQUESTS"
@@ -514,6 +515,8 @@ export default function PlatformAdminPage() {
 
   const copyCompanyLoginUrl = async (slug: string, name: string) => {
     const url = getCompanyLoginUrl(slug);
+    setCopiedSlug(slug);
+    setTimeout(() => setCopiedSlug((prev) => (prev === slug ? null : prev)), 2000);
     try {
       await navigator.clipboard.writeText(url);
       showToast(`Copied login link for "${name}": ${url}`);
@@ -885,6 +888,25 @@ export default function PlatformAdminPage() {
                       {c.subscription.contactPerson
                         ? ` · ${c.subscription.contactPerson}`
                         : ""}
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      <a
+                        href={`/login?company=${encodeURIComponent(c.slug)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="max-w-[270px] truncate rounded border border-emerald-200 bg-emerald-50/70 px-2 py-0.5 font-mono text-[10px] font-medium text-emerald-800 hover:bg-emerald-100"
+                        title={getCompanyLoginUrl(c.slug)}
+                      >
+                        {getCompanyLoginUrl(c.slug)}
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => void copyCompanyLoginUrl(c.slug, c.name)}
+                        className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-100"
+                      >
+                        <Copy className="h-2.5 w-2.5" />
+                        <span>{copiedSlug === c.slug ? "Copied!" : "Copy"}</span>
+                      </button>
                     </div>
                   </td>
                   <td className="px-4 py-3 text-slate-700">{custTypeLabel}</td>
