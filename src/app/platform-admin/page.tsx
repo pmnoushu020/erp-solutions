@@ -7,9 +7,11 @@ import {
   Building2,
   Calendar,
   CheckCircle2,
+  Copy,
   Crown,
   ExternalLink,
   KeyRound,
+  Link2,
   Loader2,
   Plus,
   Search,
@@ -75,8 +77,10 @@ interface PlatformCompanyRecord {
   defaultTaxRate: number;
   enabledModules: string[];
   countryProfile?: {
-    countryCode: string;
-    countryName: string;
+    code?: string;
+    countryCode?: string;
+    name?: string;
+    countryName?: string;
     taxSystemName: string;
     taxIdLabel: string;
     crNumberLabel: string;
@@ -229,6 +233,9 @@ export default function PlatformAdminPage() {
   const [mModules, setMModules] = useState<string[]>([]);
   const [resetUserId, setResetUserId] = useState("");
   const [resetPassword, setResetPassword] = useState("");
+  const [newUserFullName, setNewUserFullName] = useState("");
+  const [newUserUsername, setNewUserUsername] = useState("");
+  const [newUserPassword, setNewUserPassword] = useState("");
 
   const showToast = (msg: string) => {
     setNotice(msg);
@@ -383,7 +390,10 @@ export default function PlatformAdminPage() {
     setMVat(comp.vatNumber ?? "");
     setMCr(comp.crNumber ?? "");
     setMCountryCode(
-      comp.countryProfile?.countryCode || comp.subscription.countryCode || "SA"
+      comp.countryProfile?.code ||
+        comp.countryProfile?.countryCode ||
+        comp.subscription.countryCode ||
+        "SA"
     );
     setMCurrency(comp.defaultCurrency || "SAR");
     setMSyncCountryRules(false);
@@ -491,6 +501,64 @@ export default function PlatformAdminPage() {
           ? "Password reset successfully."
           : "User access status updated."
       );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const getCompanyLoginUrl = (slug: string) => {
+    const origin =
+      typeof window !== "undefined" ? window.location.origin : "";
+    return `${origin}/login?company=${encodeURIComponent(slug)}`;
+  };
+
+  const copyCompanyLoginUrl = async (slug: string, name: string) => {
+    const url = getCompanyLoginUrl(slug);
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast(`Copied login link for "${name}": ${url}`);
+    } catch {
+      showToast(`Login URL for "${name}": ${url}`);
+    }
+  };
+
+  const handleAddCompanyUser = async (compId: string) => {
+    if (!newUserUsername.trim() || newUserPassword.length < 6) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/platform-admin/companies/${compId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          addUser: {
+            fullName: newUserFullName.trim() || newUserUsername.trim(),
+            username: newUserUsername.trim(),
+            password: newUserPassword,
+            isCompanyAdmin: true,
+          },
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to add user.");
+        return;
+      }
+      setNewUserFullName("");
+      setNewUserUsername("");
+      setNewUserPassword("");
+      await loadCompanies();
+      const updatedRes = await fetch("/api/platform-admin/companies", {
+        cache: "no-store",
+      });
+      if (updatedRes.ok) {
+        const refreshed = await updatedRes.json();
+        const found = (refreshed.companies as PlatformCompanyRecord[]).find(
+          (c) => c.id === compId
+        );
+        if (found) setManagingCompany(found);
+      }
+      showToast("Added new company login user.");
     } finally {
       setSaving(false);
     }
@@ -811,7 +879,7 @@ export default function PlatformAdminPage() {
                     <div className="mt-0.5 font-mono text-[11px] text-slate-500">
                       code: <strong>{c.slug}</strong>
                       {c.countryProfile
-                        ? ` · ${c.countryProfile.countryCode} (${c.countryProfile.taxSystemName})`
+                        ? ` · ${c.countryProfile.code || c.countryProfile.countryCode || "SA"} (${c.countryProfile.taxSystemName})`
                         : ""}
                       {c.vatNumber ? ` · Tax ID: ${c.vatNumber}` : ""}
                       {c.subscription.contactPerson
@@ -916,6 +984,15 @@ export default function PlatformAdminPage() {
                           )}
                         </button>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => void copyCompanyLoginUrl(c.slug, c.name)}
+                        title={`Copy direct login link (/login?company=${c.slug})`}
+                        className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
+                      >
+                        <Link2 className="h-3.5 w-3.5" />
+                        <span>Login Link</span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => void handleEnterPortal(c.id)}
@@ -1803,7 +1880,76 @@ export default function PlatformAdminPage() {
               )}
 
               {manageTab === "USERS" && (
-                <div className="space-y-2">
+                <div className="space-y-3">
+                  {/* Direct Company Login URL */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xs border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs">
+                    <div className="min-w-0 flex-1">
+                      <span className="font-bold text-emerald-900">
+                        Direct Login URL (Share with client):
+                      </span>
+                      <div className="mt-0.5 truncate font-mono text-[11px] text-emerald-800">
+                        {getCompanyLoginUrl(managingCompany.slug)}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void copyCompanyLoginUrl(
+                          managingCompany.slug,
+                          managingCompany.name
+                        )
+                      }
+                      className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700"
+                    >
+                      <Copy className="h-3 w-3" />
+                      <span>Copy Link</span>
+                    </button>
+                  </div>
+
+                  {/* Quick Add User */}
+                  <div className="rounded-xs border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+                    <p className="text-[11px] font-bold uppercase text-slate-700">
+                      Add Login User to {managingCompany.name}
+                    </p>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
+                      <input
+                        type="text"
+                        value={newUserFullName}
+                        onChange={(e) => setNewUserFullName(e.target.value)}
+                        placeholder="Full Name (optional)"
+                        className="rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                      />
+                      <input
+                        type="text"
+                        value={newUserUsername}
+                        onChange={(e) => setNewUserUsername(e.target.value)}
+                        placeholder="Username * (e.g. admin)"
+                        className="rounded border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
+                      />
+                      <input
+                        type="text"
+                        value={newUserPassword}
+                        onChange={(e) => setNewUserPassword(e.target.value)}
+                        placeholder="Password * (min 6)"
+                        className="rounded border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
+                      />
+                      <button
+                        type="button"
+                        disabled={
+                          saving ||
+                          newUserUsername.trim().length < 3 ||
+                          newUserPassword.length < 6
+                        }
+                        onClick={() =>
+                          void handleAddCompanyUser(managingCompany.id)
+                        }
+                        className="rounded bg-[#2b58c8] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#2349a8] disabled:opacity-50"
+                      >
+                        + Create User
+                      </button>
+                    </div>
+                  </div>
+
                   {managingCompany.users.length === 0 ? (
                     <p className="rounded border border-slate-200 p-4 text-center text-xs text-slate-500">
                       No users in this workspace yet.

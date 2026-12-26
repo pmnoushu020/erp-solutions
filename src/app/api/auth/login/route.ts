@@ -6,11 +6,56 @@ import { ensurePlatformOwnerSeeded } from "@/lib/platform-admin";
 import { logActivity } from "@/lib/employees";
 import { attachSessionCookie, verifyPassword } from "@/lib/auth";
 import { ACTIVE_WORKSPACE_COOKIE_NAME } from "@/lib/auth-shared";
+import { readWorkspaceCountryProfile } from "@/lib/country-presets";
 import {
   checkLoginRateLimit,
   clearLoginFailures,
   recordLoginFailure,
 } from "@/lib/rate-limit";
+
+export async function GET(request: NextRequest) {
+  try {
+    const company = cleanOptionalString(
+      request.nextUrl.searchParams.get("company") ||
+        request.nextUrl.searchParams.get("code")
+    )?.toLowerCase();
+
+    if (!company) {
+      return NextResponse.json({ found: false });
+    }
+
+    const ws = await prisma.workspace.findUnique({
+      where: { slug: company },
+      select: {
+        slug: true,
+        name: true,
+        nameAr: true,
+        defaultCurrency: true,
+        systemSettings: true,
+      },
+    });
+
+    if (!ws) {
+      return NextResponse.json({ found: false, slug: company });
+    }
+
+    const country = readWorkspaceCountryProfile(
+      ws.systemSettings,
+      ws.defaultCurrency
+    );
+
+    return NextResponse.json({
+      found: true,
+      slug: ws.slug,
+      name: ws.name,
+      nameAr: ws.nameAr,
+      countryCode: country.code,
+      arabicEnabled: country.arabicEnabled,
+    });
+  } catch (error) {
+    return handleApiError(error, "Failed to look up company portal");
+  }
+}
 
 function getClientIp(request: NextRequest): string {
   const fwd = request.headers.get("x-forwarded-for");

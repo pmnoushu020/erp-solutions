@@ -12,6 +12,7 @@ import {
   readUpgradeRequests,
 } from "@/lib/system-settings";
 import { SAAS_MODULE_REGISTRY } from "@/lib/modules";
+import { PLATFORM_OWNER_USERNAME } from "@/lib/auth-shared";
 import {
   COUNTRY_ZONE_PRESETS,
   getCountryPreset,
@@ -70,7 +71,17 @@ export async function GET() {
       const pendingRequestsCount = upgradeRequests.filter(
         (r) => r.status === "PENDING"
       ).length;
-      const countryProfile = readWorkspaceCountryProfile(ws.systemSettings);
+      const countryProfile = readWorkspaceCountryProfile(
+        ws.systemSettings,
+        ws.defaultCurrency
+      );
+      const portalUsersCount = ws.users.filter(
+        (u) =>
+          !(
+            ws.slug === "default" &&
+            u.username.toLowerCase() === PLATFORM_OWNER_USERNAME
+          )
+      ).length;
 
       return {
         id: ws.id,
@@ -89,7 +100,7 @@ export async function GET() {
         subscription,
         maxUsers,
         maxBranches,
-        usersCount: ws.users.length,
+        usersCount: portalUsersCount,
         branchesCount: ws.zatcaBranches.length,
         users: ws.users.map((u) => ({
           ...u,

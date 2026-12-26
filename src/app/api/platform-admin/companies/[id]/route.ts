@@ -7,7 +7,7 @@ import {
   requirePlatformOwner,
 } from "@/lib/platform-admin";
 import { readWorkspaceCountryProfile } from "@/lib/country-presets";
-import { logActivity } from "@/lib/employees";
+import { ensureDefaultRoles, logActivity } from "@/lib/employees";
 import {
   readSubscriptionConfig,
   readUpgradeRequests,
@@ -63,6 +63,63 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
           data: updateData,
         });
       }
+    }
+
+    // Optional: add a new user directly to this company workspace
+    if (body.addUser && typeof body.addUser === "object") {
+      const au = body.addUser as Record<string, unknown>;
+      const username = (
+        typeof au.username === "string" ? au.username.trim().toLowerCase() : ""
+      );
+      const password = typeof au.password === "string" ? au.password : "";
+      const fullName =
+        typeof au.fullName === "string" && au.fullName.trim()
+          ? au.fullName.trim()
+          : username;
+      const email =
+        typeof au.email === "string" && au.email.trim() ? au.email.trim() : null;
+
+      if (!username || username.length < 3) {
+        return NextResponse.json(
+          { error: "Username must be at least 3 characters." },
+          { status: 400 }
+        );
+      }
+      if (password.length < 6) {
+        return NextResponse.json(
+          { error: "Password must be at least 6 characters." },
+          { status: 400 }
+        );
+      }
+      const exists = await prisma.user.findUnique({
+        where: {
+          workspaceId_username: { workspaceId: target.id, username },
+        },
+        select: { id: true },
+      });
+      if (exists) {
+        return NextResponse.json(
+          { error: `Username "${username}" already exists in this company.` },
+          { status: 409 }
+        );
+      }
+      const roles = await ensureDefaultRoles(target.id);
+      const adminRole =
+        roles.find((r) => r.name === "Administrator") ?? roles[0] ?? null;
+
+      await prisma.user.create({
+        data: {
+          workspaceId: target.id,
+          fullName,
+          username,
+          email,
+          passwordHash: hashPassword(password),
+          isSuperAdmin: au.isCompanyAdmin !== false,
+          isActive: true,
+          roleId: adminRole?.id ?? null,
+          language: "en",
+        },
+      });
     }
 
     const nextSub = body.subscription

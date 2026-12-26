@@ -22,14 +22,28 @@ export default function LoginPage() {
   const searchParams = useSearchParams();
   const { user, authenticated, setupRequired, loading: authLoading, refreshAuth } = useAuth();
   const { locale, setLocale } = useLanguage();
-  const { workspace, refreshWorkspace } = useWorkspace();
+  const { workspace, refreshWorkspace, arabicEnabled: wsArabicEnabled } = useWorkspace();
   const isAr = locale === "ar";
 
   const rawNext = searchParams.get("next");
-  const nextPath = rawNext || "/dashboard";
+  const urlCompany = (
+    searchParams.get("company") ||
+    searchParams.get("c") ||
+    searchParams.get("code") ||
+    ""
+  )
+    .trim()
+    .toLowerCase();
 
   // Sign In state
-  const [companyCode, setCompanyCode] = useState("");
+  const [companyCode, setCompanyCode] = useState(urlCompany);
+  const [portalMeta, setPortalMeta] = useState<{
+    found: boolean;
+    slug: string;
+    name?: string;
+    nameAr?: string | null;
+    arabicEnabled?: boolean;
+  } | null>(null);
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -42,6 +56,29 @@ export default function LoginPage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!urlCompany) return;
+    setCompanyCode(urlCompany);
+    let active = true;
+    fetch(`/api/auth/login?company=${encodeURIComponent(urlCompany)}`, {
+      cache: "no-store",
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        setPortalMeta(data);
+        if (data.found && data.arabicEnabled === false && locale === "ar") {
+          setLocale("en");
+        }
+      })
+      .catch(() => {
+        // ignore lookup failure
+      });
+    return () => {
+      active = false;
+    };
+  }, [urlCompany, locale, setLocale]);
 
   useEffect(() => {
     if (!authLoading && authenticated) {
@@ -136,8 +173,17 @@ export default function LoginPage() {
     }
   };
 
-  const orgName =
-    isAr && workspace.nameAr ? workspace.nameAr : workspace.name;
+  const portalArabicEnabled = portalMeta?.found
+    ? portalMeta.arabicEnabled !== false
+    : wsArabicEnabled;
+
+  const orgName = portalMeta?.found
+    ? isAr && portalMeta.nameAr
+      ? portalMeta.nameAr
+      : portalMeta.name || workspace.name
+    : isAr && workspace.nameAr
+      ? workspace.nameAr
+      : workspace.name;
 
   if (authLoading) {
     return (
@@ -156,14 +202,16 @@ export default function LoginPage() {
           </div>
           <span className="text-sm font-semibold tracking-tight">{orgName}</span>
         </div>
-        <button
-          type="button"
-          onClick={() => setLocale(isAr ? "en" : "ar")}
-          className="inline-flex items-center gap-1.5 rounded-xs border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-slate-100 hover:bg-white/15"
-        >
-          <Languages className="h-3.5 w-3.5 text-emerald-400" />
-          <span>{isAr ? "English" : "العربية"}</span>
-        </button>
+        {portalArabicEnabled && (
+          <button
+            type="button"
+            onClick={() => setLocale(isAr ? "en" : "ar")}
+            className="inline-flex items-center gap-1.5 rounded-xs border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-slate-100 hover:bg-white/15"
+          >
+            <Languages className="h-3.5 w-3.5 text-emerald-400" />
+            <span>{isAr ? "English" : "العربية"}</span>
+          </button>
+        )}
       </header>
 
       <div className="flex flex-1 flex-col items-center justify-center px-4 py-10">
@@ -296,12 +344,31 @@ export default function LoginPage() {
             </form>
           ) : (
             <form onSubmit={handleLogin} className="space-y-4">
-              <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                <Lock className="h-4 w-4 text-emerald-600" />
-                <h2 className="text-sm font-bold text-slate-900">
-                  {isAr ? "تسجيل الدخول" : "Account Sign In"}
-                </h2>
+              <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-2">
+                  <Lock className="h-4 w-4 text-emerald-600" />
+                  <h2 className="text-sm font-bold text-slate-900">
+                    {isAr ? "تسجيل الدخول" : "Account Sign In"}
+                  </h2>
+                </div>
+                {portalMeta?.found && (
+                  <span className="rounded bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#2b58c8]">
+                    {portalMeta.slug}
+                  </span>
+                )}
               </div>
+
+              {portalMeta?.found && (
+                <div className="rounded-md border border-blue-200 bg-blue-50/70 px-3 py-2 text-xs text-blue-900">
+                  Portal: <strong>{orgName}</strong>{" "}
+                  <span className="font-mono text-[11px]">({portalMeta.slug})</span>
+                </div>
+              )}
+              {urlCompany && portalMeta && !portalMeta.found && (
+                <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  Company code <strong className="font-mono">{urlCompany}</strong> was not found. Clear Company Code or check the link.
+                </div>
+              )}
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
