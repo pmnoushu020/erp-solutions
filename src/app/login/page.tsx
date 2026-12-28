@@ -81,16 +81,28 @@ export default function LoginPage() {
   }, [urlCompany, locale, setLocale]);
 
   useEffect(() => {
-    if (!authLoading && authenticated) {
+    if (!authLoading && authenticated && user) {
+      // When visiting a company-specific login link (?company=...) while signed in
+      // as Cloud Super Admin or a different tenant, stay on the login form so the
+      // user can test/sign in to that company portal in the same browser.
+      if (urlCompany) {
+        const sameTenantUser =
+          !user.isPlatformOwner &&
+          (user.workspaceSlug || "").toLowerCase() === urlCompany;
+        if (!sameTenantUser) {
+          return;
+        }
+      }
+
       const target =
         rawNext && rawNext.startsWith("/")
           ? rawNext
-          : user?.isPlatformOwner
+          : user.isPlatformOwner
             ? "/platform-admin"
             : "/dashboard";
       router.replace(target);
     }
-  }, [authLoading, authenticated, user, rawNext, router]);
+  }, [authLoading, authenticated, user, urlCompany, rawNext, router]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -362,6 +374,31 @@ export default function LoginPage() {
                 <div className="rounded-md border border-blue-200 bg-blue-50/70 px-3 py-2 text-xs text-blue-900">
                   Portal: <strong>{orgName}</strong>{" "}
                   <span className="font-mono text-[11px]">({portalMeta.slug})</span>
+                </div>
+              )}
+              {authenticated && user && urlCompany && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+                  <span>
+                    Active session in this browser: <strong>@{user.username}</strong>
+                    {user.isPlatformOwner
+                      ? " (Cloud Super Admin)"
+                      : user.workspaceSlug
+                        ? ` (${user.workspaceSlug})`
+                        : ""}
+                    . Enter company credentials below to switch to{" "}
+                    <strong className="font-mono">{urlCompany}</strong>.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      router.push(
+                        user.isPlatformOwner ? "/platform-admin" : "/dashboard"
+                      )
+                    }
+                    className="rounded border border-amber-300 bg-white px-2 py-0.5 font-semibold text-amber-900 hover:bg-amber-100"
+                  >
+                    {user.isPlatformOwner ? "Back to Cloud Admin" : "Go to Dashboard"}
+                  </button>
                 </div>
               )}
               {urlCompany && portalMeta && !portalMeta.found && (
