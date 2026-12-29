@@ -27,6 +27,7 @@ import {
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
+import { getCountryFormMeta } from "@/lib/countries";
 import { AmountInput } from "@/components/AmountInput";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import {
@@ -150,7 +151,8 @@ const STATUS_BADGE: Record<string, { en: string; ar: string; cls: string }> = {
 
 export default function ManageEmployeesPage() {
   const { locale, t } = useLanguage();
-  const { activeCurrencies, workspace, arabicEnabled } = useWorkspace();
+  const { activeCurrencies, workspace, arabicEnabled, countryProfile } = useWorkspace();
+  const orgMeta = getCountryFormMeta(countryProfile.code);
   const isAr = locale === "ar";
   const defaultCurrency = workspace.defaultCurrency || "SAR";
 
@@ -435,7 +437,8 @@ export default function ManageEmployeesPage() {
     setAddress("");
     setBankName("");
     setBankCountry(
-      readWorkspaceCountryProfile(workspace.systemSettings).defaultBankCountry
+      countryProfile.code ||
+        readWorkspaceCountryProfile(workspace.systemSettings, workspace.defaultCurrency).code
     );
     setBankBranchName("");
     setRoutingCode("");
@@ -512,7 +515,7 @@ export default function ManageEmployeesPage() {
     setNationalId(emp.nationalId ?? "");
     setAddress(emp.address ?? "");
     setBankName(emp.bankName ?? "");
-    setBankCountry(emp.bankCountry ?? "SA");
+    setBankCountry(emp.bankCountry || countryProfile.code || "SA");
     setBankBranchName(emp.bankBranchName ?? "");
     setRoutingCode(emp.routingCode ?? "");
     setBankAccountHolder(emp.bankAccountHolder ?? "");
@@ -1235,13 +1238,13 @@ export default function ManageEmployeesPage() {
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {isAr ? "رقم الهوية / الإقامة" : "ID Number"}
+                  {isAr ? orgMeta.personalIdLabelAr : orgMeta.personalIdLabel}
                 </label>
                 <input
                   type="text"
                   value={nationalId}
                   onChange={(e) => setNationalId(e.target.value)}
-                  placeholder={isAr ? "مثال: 10xxxxxxxx" : "National ID / Iqama"}
+                  placeholder={orgMeta.personalIdPlaceholder}
                   className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs font-mono"
                 />
               </div>
@@ -1900,107 +1903,111 @@ export default function ManageEmployeesPage() {
                 <Landmark className="h-3.5 w-3.5 text-[#2b58c8]" />
                 <span>{isAr ? "تفاصيل الحساب البنكي" : "Bank Account Details"}</span>
               </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    {isAr ? "دولة البنك" : "Bank Country"}
-                  </label>
-                  <select
-                    value={bankCountry}
-                    onChange={(e) => setBankCountry(e.target.value)}
-                    className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
-                  >
-                    {BANK_COUNTRIES.map((c) => (
-                      <option key={c.code} value={c.code}>
-                        {isAr ? c.labelAr : c.labelEn}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    {isAr ? "اسم البنك" : "Bank Name"}
-                  </label>
-                  <input
-                    type="text"
-                    value={bankName}
-                    onChange={(e) => setBankName(e.target.value)}
-                    placeholder={isAr ? "مثال: مصرف الراجحي" : "e.g. Al Rajhi Bank / HDFC"}
-                    className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    {isAr ? "اسم فرع البنك" : "Bank Branch Name"}
-                  </label>
-                  <input
-                    type="text"
-                    value={bankBranchName}
-                    onChange={(e) => setBankBranchName(e.target.value)}
-                    placeholder={isAr ? "مثال: فرع العليا" : "e.g. Olaya Branch"}
-                    className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    {isAr ? "اسم صاحب الحساب" : "Account Holder Name"}
-                  </label>
-                  <input
-                    type="text"
-                    value={bankAccountHolder}
-                    onChange={(e) => setBankAccountHolder(e.target.value)}
-                    className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    {isAr ? "رقم الحساب البنكي" : "Account Number"}
-                  </label>
-                  <input
-                    type="text"
-                    value={bankAccountNumber}
-                    onChange={(e) => setBankAccountNumber(e.target.value)}
-                    className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    {isAr ? "رقم الآيبان (IBAN)" : "IBAN"}
-                  </label>
-                  <input
-                    type="text"
-                    value={bankIban}
-                    onChange={(e) => setBankIban(e.target.value)}
-                    placeholder="SA..."
-                    className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    {isAr ? "رمز سويفت (SWIFT)" : "SWIFT / BIC Code"}
-                  </label>
-                  <input
-                    type="text"
-                    value={bankSwiftCode}
-                    onChange={(e) => setBankSwiftCode(e.target.value)}
-                    className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    {isAr
-                      ? getRoutingCodeMeta(bankCountry).routingLabelAr
-                      : getRoutingCodeMeta(bankCountry).routingLabelEn}
-                  </label>
-                  <input
-                    type="text"
-                    value={routingCode}
-                    onChange={(e) => setRoutingCode(e.target.value)}
-                    placeholder={getRoutingCodeMeta(bankCountry).routingPlaceholder}
-                    className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs font-mono"
-                  />
-                </div>
-              </div>
+              {(() => {
+                const bankMeta = getCountryFormMeta(bankCountry).bank;
+                return (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        {isAr ? "دولة البنك" : "Bank Country"}
+                      </label>
+                      <SearchableSelect
+                        value={bankCountry}
+                        onChange={(val) => setBankCountry(val)}
+                        placeholder={isAr ? "اختر الدولة..." : "Select bank country..."}
+                        options={BANK_COUNTRIES.map((c) => ({
+                          value: c.code,
+                          label: isAr ? c.labelAr : c.labelEn,
+                          keywords: `${c.code} ${c.labelEn} ${c.labelAr} ${c.defaultCurrency}`,
+                        }))}
+                        className="rounded-xs py-2 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        {isAr ? "اسم البنك" : "Bank Name"}
+                      </label>
+                      <input
+                        type="text"
+                        value={bankName}
+                        onChange={(e) => setBankName(e.target.value)}
+                        placeholder={bankMeta.bankNamePlaceholder}
+                        className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        {isAr ? "اسم فرع البنك" : "Bank Branch Name"}
+                      </label>
+                      <input
+                        type="text"
+                        value={bankBranchName}
+                        onChange={(e) => setBankBranchName(e.target.value)}
+                        placeholder={bankMeta.branchPlaceholder}
+                        className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        {isAr ? "اسم صاحب الحساب" : "Account Holder Name"}
+                      </label>
+                      <input
+                        type="text"
+                        value={bankAccountHolder}
+                        onChange={(e) => setBankAccountHolder(e.target.value)}
+                        className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        {isAr ? "رقم الحساب البنكي" : "Account Number"}
+                      </label>
+                      <input
+                        type="text"
+                        value={bankAccountNumber}
+                        onChange={(e) => setBankAccountNumber(e.target.value)}
+                        className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        {isAr ? bankMeta.ibanLabelAr : bankMeta.ibanLabelEn}
+                      </label>
+                      <input
+                        type="text"
+                        value={bankIban}
+                        onChange={(e) => setBankIban(e.target.value)}
+                        placeholder={bankMeta.ibanPlaceholder}
+                        className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        {isAr ? "رمز سويفت (SWIFT)" : "SWIFT / BIC Code"}
+                      </label>
+                      <input
+                        type="text"
+                        value={bankSwiftCode}
+                        onChange={(e) => setBankSwiftCode(e.target.value)}
+                        placeholder={bankMeta.swiftPlaceholder}
+                        className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        {isAr ? bankMeta.routingLabelAr : bankMeta.routingLabelEn}
+                      </label>
+                      <input
+                        type="text"
+                        value={routingCode}
+                        onChange={(e) => setRoutingCode(e.target.value)}
+                        placeholder={bankMeta.routingPlaceholder}
+                        className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs font-mono"
+                      />
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             <div>

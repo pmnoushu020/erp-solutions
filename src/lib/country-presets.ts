@@ -1,3 +1,5 @@
+import { findCountryEntry, getCountryFormMeta } from "./countries";
+
 export interface CountryTaxCodePreset {
   taxCategory: string;
   name: string;
@@ -32,7 +34,7 @@ export interface CountryZonePreset {
   taxIdLabelAr: string;
   crNumberLabel: string;
   crNumberLabelAr: string;
-  defaultBankCountry: "SA" | "IN" | "AE" | "OTHER";
+  defaultBankCountry: string;
   arabicEnabled: boolean;
   summaryEn: string;
   summaryAr: string;
@@ -372,9 +374,60 @@ export const COUNTRY_ZONE_PRESETS: CountryZonePreset[] = [
 
 export function getCountryPreset(countryCode?: string | null): CountryZonePreset {
   const code = (countryCode || "SA").trim().toUpperCase();
-  return (
-    COUNTRY_ZONE_PRESETS.find((c) => c.code === code) ?? COUNTRY_ZONE_PRESETS[0]
-  );
+  const curated = COUNTRY_ZONE_PRESETS.find((c) => c.code === code);
+  if (curated) return curated;
+
+  const entry = findCountryEntry(code);
+  if (entry) {
+    const meta = getCountryFormMeta(entry.code);
+    const cur = entry.currency || "USD";
+    return {
+      code: entry.code,
+      name: entry.nameEn,
+      nameAr: entry.nameAr,
+      currency: cur,
+      currencyName: cur,
+      currencySymbol: cur,
+      timezone: "UTC",
+      dateFormat: entry.code === "US" ? "MM/DD/YYYY" : "DD/MM/YYYY",
+      fiscalYearStartMonth: 1,
+      defaultTaxRate: 0,
+      taxSystemName: meta.taxIdLabel,
+      taxSystemNameAr: meta.taxIdLabelAr,
+      taxIdLabel: meta.taxIdLabel,
+      taxIdLabelAr: meta.taxIdLabelAr,
+      crNumberLabel: meta.regLabel,
+      crNumberLabelAr: meta.regLabelAr,
+      defaultBankCountry: entry.code,
+      arabicEnabled: Boolean(entry.arabicEnabled),
+      summaryEn: `${cur} · ${meta.taxIdLabel} · Bank Transfer / Card / Cash · ${meta.bank.routingLabelEn}`,
+      summaryAr: `${cur} · ${meta.taxIdLabelAr} · تحويل بنكي / بطاقة / نقدي`,
+      taxCodes: [
+        {
+          taxCategory: "S",
+          name: "Standard Tax",
+          nameAr: "الضريبة الأساسية",
+          rate: 0,
+          description: `${entry.nameEn} standard tax rate`,
+        },
+        {
+          taxCategory: "Z",
+          name: "Zero / Exempt 0%",
+          nameAr: "معفى 0%",
+          rate: 0,
+          description: "Zero-rated or tax-exempt supply",
+        },
+      ],
+      paymentMethods: [
+        { id: "pm-cash", code: "CASH", name: "Cash", nameAr: "نقدي", feePercent: 0, isDefault: true },
+        { id: "pm-bank", code: "BANK_TRANSFER", name: "Bank Transfer", nameAr: "تحويل بنكي", feePercent: 0, isDefault: false },
+        { id: "pm-card", code: "CARD", name: "Card / POS", nameAr: "بطاقة / POS", feePercent: 1.5, isDefault: false },
+        { id: "pm-cheque", code: "CHEQUE", name: "Cheque", nameAr: "شيك", feePercent: 0, isDefault: false },
+      ],
+    };
+  }
+
+  return COUNTRY_ZONE_PRESETS[0];
 }
 
 export function inferCountryFromCurrency(currency?: string | null): CountryZonePreset {

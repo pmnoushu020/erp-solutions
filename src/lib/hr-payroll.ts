@@ -1,3 +1,5 @@
+import { ALL_COUNTRIES, getCountryFormMeta } from "./countries";
+
 export interface EmployeePayProfile {
   employeeId: string;
   basicSalary: number;
@@ -127,103 +129,21 @@ export interface HrPayrollState {
   staffBankExtras: Record<string, StaffBankExtra>;
 }
 
-export const BANK_COUNTRIES: Array<{
-  code: string;
-  labelEn: string;
-  labelAr: string;
-  defaultCurrency: string;
-  routingLabelEn: string;
-  routingLabelAr: string;
-  routingPlaceholder: string;
-}> = [
-  {
-    code: "SA",
-    labelEn: "Saudi Arabia",
-    labelAr: "المملكة العربية السعودية",
-    defaultCurrency: "SAR",
-    routingLabelEn: "Bank / Branch Code (Optional)",
-    routingLabelAr: "رمز البنك / الفرع (اختياري)",
-    routingPlaceholder: "Optional SAMA bank code",
-  },
-  {
-    code: "AE",
-    labelEn: "United Arab Emirates",
-    labelAr: "الإمارات العربية المتحدة",
-    defaultCurrency: "AED",
-    routingLabelEn: "Bank / Routing Code (Optional)",
-    routingLabelAr: "رمز التوجيه البنكي (اختياري)",
-    routingPlaceholder: "Optional WPS agent code",
-  },
-  {
-    code: "IN",
-    labelEn: "India",
-    labelAr: "الهند",
-    defaultCurrency: "INR",
-    routingLabelEn: "IFSC Code",
-    routingLabelAr: "رمز IFSC",
-    routingPlaceholder: "e.g. HDFC0001234",
-  },
-  {
-    code: "US",
-    labelEn: "United States",
-    labelAr: "الولايات المتحدة",
-    defaultCurrency: "USD",
-    routingLabelEn: "ABA / Routing Number",
-    routingLabelAr: "رقم التوجيه (ABA)",
-    routingPlaceholder: "9-digit routing number",
-  },
-  {
-    code: "GB",
-    labelEn: "United Kingdom",
-    labelAr: "المملكة المتحدة",
-    defaultCurrency: "GBP",
-    routingLabelEn: "Sort Code",
-    routingLabelAr: "رمز الفرز (Sort Code)",
-    routingPlaceholder: "e.g. 20-00-00",
-  },
-  {
-    code: "EG",
-    labelEn: "Egypt",
-    labelAr: "مصر",
-    defaultCurrency: "EGP",
-    routingLabelEn: "Bank / Branch Code (Optional)",
-    routingLabelAr: "رمز البنك / الفرع",
-    routingPlaceholder: "Optional clearing code",
-  },
-  {
-    code: "PK",
-    labelEn: "Pakistan",
-    labelAr: "باكستان",
-    defaultCurrency: "PKR",
-    routingLabelEn: "Branch Code (Optional)",
-    routingLabelAr: "رمز الفرع",
-    routingPlaceholder: "4-digit branch code",
-  },
-  {
-    code: "PH",
-    labelEn: "Philippines",
-    labelAr: "الفلبين",
-    defaultCurrency: "PHP",
-    routingLabelEn: "BRSTN / Bank Code (Optional)",
-    routingLabelAr: "رمز البنك",
-    routingPlaceholder: "Optional bank routing code",
-  },
-  {
-    code: "OTHER",
-    labelEn: "Other Country",
-    labelAr: "دولة أخرى",
-    defaultCurrency: "USD",
-    routingLabelEn: "Routing / IFSC / Sort Code",
-    routingLabelAr: "رمز التوجيه / IFSC / Sort",
-    routingPlaceholder: "Local clearing / branch code",
-  },
-];
+export const BANK_COUNTRIES = ALL_COUNTRIES.map((c) => {
+  const bank = getCountryFormMeta(c.code).bank;
+  return {
+    code: bank.code,
+    labelEn: bank.labelEn,
+    labelAr: bank.labelAr,
+    defaultCurrency: bank.defaultCurrency,
+    routingLabelEn: bank.routingLabelEn,
+    routingLabelAr: bank.routingLabelAr,
+    routingPlaceholder: bank.routingPlaceholder,
+  };
+});
 
 export function getRoutingCodeMeta(countryCode: string | null | undefined) {
-  const code = (countryCode || "SA").toUpperCase();
-  return (
-    BANK_COUNTRIES.find((c) => c.code === code) ?? BANK_COUNTRIES[0]
-  );
+  return getCountryFormMeta(countryCode).bank;
 }
 
 function asObj(raw: unknown): Record<string, unknown> {

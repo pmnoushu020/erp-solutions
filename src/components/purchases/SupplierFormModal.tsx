@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
+import { getCountryFormMeta } from "@/lib/countries";
 import { AmountInput } from "@/components/AmountInput";
 
 export interface SupplierAttachment {
@@ -69,7 +70,8 @@ export function SupplierFormModal({
   zIndexClass = "z-[60]",
 }: SupplierFormModalProps) {
   const { t, locale } = useLanguage();
-  const { arabicEnabled } = useWorkspace();
+  const { arabicEnabled, countryProfile } = useWorkspace();
+  const supMeta = getCountryFormMeta(countryProfile.code);
   const isAr = locale === "ar";
   const editingId = initialSupplier?.id ?? null;
 
@@ -373,6 +375,7 @@ export function SupplierFormModal({
                 type="text"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
+                placeholder={supMeta.phonePlaceholder}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
             </div>
@@ -389,25 +392,25 @@ export function SupplierFormModal({
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700">
-                {isAr ? "الرقم الضريبي (اختياري)" : "VAT Number (Optional)"}
+                {isAr ? `${supMeta.taxIdLabelAr} (اختياري)` : `${supMeta.taxIdLabel} (Optional)`}
               </label>
               <input
                 type="text"
                 value={vatNumber}
                 onChange={(e) => setVatNumber(e.target.value)}
-                placeholder={isAr ? "اختياري" : "Optional"}
+                placeholder={`${supMeta.taxIdPlaceholder} (${isAr ? "اختياري" : "Optional"})`}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
               />
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700">
-                {isAr ? "السجل التجاري (اختياري)" : "CR Number (Optional)"}
+                {isAr ? `${supMeta.regLabelAr} (اختياري)` : `${supMeta.regLabel} (Optional)`}
               </label>
               <input
                 type="text"
                 value={crNumber}
                 onChange={(e) => setCrNumber(e.target.value)}
-                placeholder={isAr ? "اختياري" : "Optional"}
+                placeholder={`${supMeta.regPlaceholder} (${isAr ? "اختياري" : "Optional"})`}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
               />
             </div>
@@ -431,6 +434,7 @@ export function SupplierFormModal({
                 type="text"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
+                placeholder={supMeta.cityPlaceholder}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
             </div>
@@ -442,6 +446,7 @@ export function SupplierFormModal({
                 type="text"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
+                placeholder={supMeta.streetPlaceholder}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
             </div>

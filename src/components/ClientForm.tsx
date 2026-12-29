@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Building2, User, Save, ArrowLeft } from "lucide-react";
 import { useLanguage } from "./LanguageProvider";
@@ -8,6 +8,8 @@ import { useWorkspace } from "./WorkspaceProvider";
 import { makeMutationId, useSync } from "./SyncProvider";
 import { offlineDb } from "@/lib/offline-db";
 import { SUPPORTED_COUNTRIES } from "@/lib/format";
+import { getCountryFormMeta } from "@/lib/countries";
+import { SearchableSelect } from "./SearchableSelect";
 
 export type ClientTypeValue = "INDIVIDUAL" | "BUSINESS";
 
@@ -51,7 +53,7 @@ export function ClientForm({
 }: ClientFormProps) {
   const router = useRouter();
   const { t, locale } = useLanguage();
-  const { workspace, activeCurrencies, arabicEnabled } = useWorkspace();
+  const { workspace, countryProfile, activeCurrencies, arabicEnabled } = useWorkspace();
   const { isOnline, dbConnected, enqueueMutation } = useSync();
 
   const initialType: ClientTypeValue =
@@ -70,7 +72,17 @@ export function ClientForm({
   const [crNumber, setCrNumber] = useState(initialData?.crNumber ?? "");
   const [address, setAddress] = useState(initialData?.address ?? "");
   const [city, setCity] = useState(initialData?.city ?? "");
-  const [country, setCountry] = useState(initialData?.country ?? "SA");
+  const countryTouchedRef = useRef(false);
+  const [country, setCountry] = useState(
+    initialData?.country ?? countryProfile.code ?? "SA"
+  );
+  useEffect(() => {
+    if (!initialData && !countryTouchedRef.current && countryProfile.code) {
+      setCountry(countryProfile.code);
+    }
+  }, [initialData, countryProfile.code]);
+  const clientMeta = getCountryFormMeta(country);
+  const isAr = locale === "ar";
   const [postalCode, setPostalCode] = useState(initialData?.postalCode ?? "");
   const [currency, setCurrency] = useState(
     initialData?.currency ?? workspace.defaultCurrency ?? "SAR"
@@ -321,17 +333,17 @@ export function ClientForm({
           {isIndividual ? (
             <div>
               <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                {t.clients.nationalId}
+                {isAr ? clientMeta.personalIdLabelAr : clientMeta.personalIdLabel}
               </label>
               <input
                 type="text"
                 value={nationalId}
                 onChange={(e) => setNationalId(e.target.value)}
-                placeholder="10XXXXXXXX / 20XXXXXXXX"
+                placeholder={clientMeta.personalIdPlaceholder}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               />
               <p className="mt-1 text-sm text-slate-500">
-                {t.clients.nationalIdHint}
+                {clientMeta.personalIdHint}
               </p>
             </div>
           ) : (
@@ -350,39 +362,39 @@ export function ClientForm({
 
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                  {t.clients.vatNumber}{" "}
+                  {isAr ? clientMeta.taxIdLabelAr : clientMeta.taxIdLabel}{" "}
                   <span className="text-xs font-normal text-slate-400">
-                    ({locale === "ar" ? "اختياري" : "Optional"})
+                    ({isAr ? "اختياري" : "Optional"})
                   </span>
                 </label>
                 <input
                   type="text"
                   value={vatNumber}
                   onChange={(e) => setVatNumber(e.target.value)}
-                  placeholder={locale === "ar" ? "300000000000003 (اختياري)" : "300000000000003 (Optional)"}
+                  placeholder={`${clientMeta.taxIdPlaceholder} (${isAr ? "اختياري" : "Optional"})`}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                 />
                 <p className="mt-1 text-sm text-slate-500">
-                  {t.clients.vatHint}
+                  {clientMeta.taxIdHint}
                 </p>
               </div>
 
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                  {t.clients.crNumber}{" "}
+                  {isAr ? clientMeta.regLabelAr : clientMeta.regLabel}{" "}
                   <span className="text-xs font-normal text-slate-400">
-                    ({locale === "ar" ? "اختياري" : "Optional"})
+                    ({isAr ? "اختياري" : "Optional"})
                   </span>
                 </label>
                 <input
                   type="text"
                   value={crNumber}
                   onChange={(e) => setCrNumber(e.target.value)}
-                  placeholder={locale === "ar" ? "1010XXXXXX (اختياري)" : "1010XXXXXX (Optional)"}
+                  placeholder={`${clientMeta.regPlaceholder} (${isAr ? "اختياري" : "Optional"})`}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                 />
                 <p className="mt-1 text-sm text-slate-500">
-                  {t.clients.crHint}
+                  {clientMeta.regHint}
                 </p>
               </div>
             </>
@@ -396,7 +408,7 @@ export function ClientForm({
               type="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="+966 5X XXX XXXX"
+              placeholder={clientMeta.phonePlaceholder}
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
           </div>
@@ -460,7 +472,7 @@ export function ClientForm({
               type="text"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              placeholder="King Fahd Road, Al Olaya"
+              placeholder={clientMeta.streetPlaceholder}
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
           </div>
@@ -473,7 +485,7 @@ export function ClientForm({
               type="text"
               value={city}
               onChange={(e) => setCity(e.target.value)}
-              placeholder="Riyadh"
+              placeholder={clientMeta.cityPlaceholder}
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
           </div>
@@ -482,17 +494,19 @@ export function ClientForm({
             <label className="mb-1.5 block text-sm font-medium text-slate-700">
               {t.clients.country}
             </label>
-            <select
+            <SearchableSelect
               value={country}
-              onChange={(e) => setCountry(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-            >
-              {SUPPORTED_COUNTRIES.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {locale === "ar" ? c.nameAr : c.nameEn}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => {
+                countryTouchedRef.current = true;
+                setCountry(val);
+              }}
+              placeholder={isAr ? "اختر الدولة..." : "Select country..."}
+              options={SUPPORTED_COUNTRIES.map((c) => ({
+                value: c.code,
+                label: isAr ? c.nameAr : c.nameEn,
+                keywords: `${c.code} ${c.nameEn} ${c.nameAr}`,
+              }))}
+            />
           </div>
 
           <div>
@@ -503,7 +517,7 @@ export function ClientForm({
               type="text"
               value={postalCode}
               onChange={(e) => setPostalCode(e.target.value)}
-              placeholder="12214"
+              placeholder={clientMeta.postalPlaceholder}
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
           </div>

@@ -26,6 +26,8 @@ import { useAuth } from "@/components/AuthProvider";
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { AmountInput } from "@/components/AmountInput";
+import { SearchableSelect } from "@/components/SearchableSelect";
+import { ALL_COUNTRIES } from "@/lib/countries";
 import type {
   SubscriptionPlanConfig,
   SubscriptionPreset,
@@ -1135,17 +1137,20 @@ export default function PlatformAdminPage() {
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   Country / Region Zone
                 </label>
-                <select
+                <SearchableSelect
                   value={cCountryCode}
-                  onChange={(e) => applyCreateCountryZone(e.target.value)}
-                  className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
-                >
-                  {countryPresets.map((cp) => (
-                    <option key={cp.code} value={cp.code}>
-                      {cp.name} ({cp.currency} · {cp.taxSystemName})
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => applyCreateCountryZone(val)}
+                  placeholder="Select country..."
+                  options={ALL_COUNTRIES.map((c) => {
+                    const cp = getCountryPreset(c.code);
+                    return {
+                      value: c.code,
+                      label: `${c.nameEn} (${cp.currency} · ${cp.taxSystemName})`,
+                      keywords: `${c.code} ${c.nameEn} ${c.nameAr} ${cp.currency} ${cp.taxSystemName}`,
+                    };
+                  })}
+                  className="rounded-xs py-2 text-xs"
+                />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
@@ -1582,23 +1587,25 @@ export default function PlatformAdminPage() {
                       <label className="mb-1 block text-xs font-semibold text-slate-700">
                         Country / Region Zone
                       </label>
-                      <select
+                      <SearchableSelect
                         value={mCountryCode}
-                        onChange={(e) => {
-                          const code = e.target.value;
+                        onChange={(code) => {
                           setMCountryCode(code);
                           const p = getCountryPreset(code);
                           setMCurrency(p.currency);
                           setMSyncCountryRules(true);
                         }}
-                        className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
-                      >
-                        {countryPresets.map((cp) => (
-                          <option key={cp.code} value={cp.code}>
-                            {cp.name} ({cp.currency} · {cp.taxSystemName})
-                          </option>
-                        ))}
-                      </select>
+                        placeholder="Select country..."
+                        options={ALL_COUNTRIES.map((c) => {
+                          const cp = getCountryPreset(c.code);
+                          return {
+                            value: c.code,
+                            label: `${c.nameEn} (${cp.currency} · ${cp.taxSystemName})`,
+                            keywords: `${c.code} ${c.nameEn} ${c.nameAr} ${cp.currency} ${cp.taxSystemName}`,
+                          };
+                        })}
+                        className="rounded-xs py-2 text-xs"
+                      />
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-semibold text-slate-700">

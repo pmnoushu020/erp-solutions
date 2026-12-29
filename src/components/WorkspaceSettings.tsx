@@ -14,11 +14,13 @@ import { useLanguage } from "./LanguageProvider";
 import { useWorkspace } from "./WorkspaceProvider";
 import { useAuth } from "./AuthProvider";
 import { SAAS_MODULE_REGISTRY } from "@/lib/modules";
+import { getCountryFormMeta } from "@/lib/countries";
 import { AmountInput } from "./AmountInput";
 
 export function WorkspaceSettings() {
   const { t, locale } = useLanguage();
-  const { workspace, refreshWorkspace, arabicEnabled } = useWorkspace();
+  const { workspace, countryProfile, refreshWorkspace, arabicEnabled } = useWorkspace();
+  const orgMeta = getCountryFormMeta(countryProfile.code);
   const { user } = useAuth();
   const isPlatformOwner = Boolean(user?.isPlatformOwner);
 
@@ -285,25 +287,25 @@ export function WorkspaceSettings() {
           </div>
           <div>
             <label className="mb-1.5 block text-sm font-medium text-slate-700">
-              {t.settings.vatNumber} ({locale === "ar" ? "اختياري" : "Optional"})
+              {locale === "ar" ? orgMeta.taxIdLabelAr : orgMeta.taxIdLabel} ({locale === "ar" ? "اختياري" : "Optional"})
             </label>
             <input
               type="text"
               value={vatNumber}
               onChange={(e) => setVatNumber(e.target.value)}
-              placeholder={locale === "ar" ? "300000000000003 (اختياري)" : "300000000000003 (Optional)"}
+              placeholder={`${orgMeta.taxIdPlaceholder} (${locale === "ar" ? "اختياري" : "Optional"})`}
               className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
             />
           </div>
           <div>
             <label className="mb-1.5 block text-sm font-medium text-slate-700">
-              {t.settings.crNumber} ({locale === "ar" ? "اختياري" : "Optional"})
+              {locale === "ar" ? orgMeta.regLabelAr : orgMeta.regLabel} ({locale === "ar" ? "اختياري" : "Optional"})
             </label>
             <input
               type="text"
               value={crNumber}
               onChange={(e) => setCrNumber(e.target.value)}
-              placeholder={locale === "ar" ? "اختياري" : "Optional"}
+              placeholder={`${orgMeta.regPlaceholder} (${locale === "ar" ? "اختياري" : "Optional"})`}
               className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
             />
           </div>

@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "./LanguageProvider";
 import { useWorkspace, type InvoiceLayoutValue } from "./WorkspaceProvider";
+import { getCountryFormMeta } from "@/lib/countries";
 import {
   InvoiceDocumentLayout,
   InvoiceLayoutSwitcher,
@@ -572,19 +573,19 @@ export function InvoiceForm() {
                 {selectedClient.type === "INDIVIDUAL" ? (
                   selectedClient.nationalId && (
                     <span className="font-mono">
-                      ID: {selectedClient.nationalId}
+                      {getCountryFormMeta(selectedClient.country).personalIdLabel}: {selectedClient.nationalId}
                     </span>
                   )
                 ) : (
                   <>
                     {selectedClient.vatNumber && (
                       <span className="font-mono">
-                        VAT: {selectedClient.vatNumber}
+                        {getCountryFormMeta(selectedClient.country).taxIdLabel}: {selectedClient.vatNumber}
                       </span>
                     )}
                     {selectedClient.crNumber && (
                       <span className="font-mono">
-                        CR: {selectedClient.crNumber}
+                        {getCountryFormMeta(selectedClient.country).regLabel}: {selectedClient.crNumber}
                       </span>
                     )}
                   </>

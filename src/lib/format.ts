@@ -1,3 +1,5 @@
+import { ALL_COUNTRIES } from "./countries";
+
 export type Locale = "en" | "ar";
 
 export const SUPPORTED_CURRENCIES = [
@@ -8,18 +10,7 @@ export const SUPPORTED_CURRENCIES = [
   { code: "GBP", symbolEn: "£", symbolAr: "£", nameEn: "British Pound (GBP)", nameAr: "جنيه إسترليني (GBP)" },
 ] as const;
 
-export const SUPPORTED_COUNTRIES = [
-  { code: "SA", nameEn: "Saudi Arabia", nameAr: "المملكة العربية السعودية" },
-  { code: "AE", nameEn: "United Arab Emirates", nameAr: "الإمارات العربية المتحدة" },
-  { code: "KW", nameEn: "Kuwait", nameAr: "الكويت" },
-  { code: "BH", nameEn: "Bahrain", nameAr: "البحرين" },
-  { code: "QA", nameEn: "Qatar", nameAr: "قطر" },
-  { code: "OM", nameEn: "Oman", nameAr: "عُمان" },
-  { code: "EG", nameEn: "Egypt", nameAr: "مصر" },
-  { code: "US", nameEn: "United States", nameAr: "الولايات المتحدة" },
-  { code: "GB", nameEn: "United Kingdom", nameAr: "المملكة المتحدة" },
-  { code: "OTHER", nameEn: "Other", nameAr: "أخرى" },
-] as const;
+export const SUPPORTED_COUNTRIES = ALL_COUNTRIES;
 
 export function formatCurrency(
   amount: number | string,

@@ -24,6 +24,7 @@ import {
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatDepartmentWithCode } from "@/lib/employees";
+import { getCountryFormMeta } from "@/lib/countries";
 import { AmountInput } from "@/components/AmountInput";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import {
@@ -111,7 +112,8 @@ export function HrPayrollWorkspace({
   activeSection: HrPayrollSection;
 }) {
   const { locale } = useLanguage();
-  const { arabicEnabled } = useWorkspace();
+  const { arabicEnabled, countryProfile } = useWorkspace();
+  const orgMeta = getCountryFormMeta(countryProfile.code);
   const isAr = locale === "ar";
 
   const [state, setState] = useState<HrPayrollState>({
@@ -516,7 +518,7 @@ export function HrPayrollWorkspace({
       setBenName(b.name);
       setBenNameAr(b.nameAr);
       setBenRel(b.relationship);
-      setBenCountry(b.bankCountry || "SA");
+      setBenCountry(b.bankCountry || countryProfile.code || "SA");
       setBenCurrency(b.payoutCurrency || currency);
       setBenBank(b.bankName);
       setBenBranch(b.bankBranchName || "");
@@ -538,8 +540,8 @@ export function HrPayrollWorkspace({
       setBenName("");
       setBenNameAr("");
       setBenRel("Self");
-      setBenCountry("SA");
-      setBenCurrency(currency || "SAR");
+      setBenCountry(countryProfile.code || "SA");
+      setBenCurrency(currency || countryProfile.currency || "USD");
       setBenBank("");
       setBenBranch("");
       setBenBankAddr("");
@@ -1528,7 +1530,7 @@ export function HrPayrollWorkspace({
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-700">
-                  {isAr ? "نسبة التأمينات (%)" : "GOSI / Social Ins. (%)"}
+                  {isAr ? orgMeta.statutoryDeductionLabelAr : orgMeta.statutoryDeductionLabel}
                 </label>
                 <AmountInput
                   value={profForm.gosiDeductionPct}
@@ -2324,11 +2326,16 @@ export function HrPayrollWorkspace({
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">National ID / Iqama / Passport</label>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    {isAr
+                      ? `${orgMeta.personalIdLabelAr} / جواز السفر`
+                      : `${orgMeta.personalIdLabel} / Passport`}
+                  </label>
                   <input
                     type="text"
                     value={benNationalId}
                     onChange={(e) => setBenNationalId(e.target.value)}
+                    placeholder={orgMeta.personalIdPlaceholder}
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
                   />
                 </div>
@@ -2352,136 +2359,138 @@ export function HrPayrollWorkspace({
                 </div>
               </div>
 
-              {/* Banking Details */}
-              <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  Bank &amp; Routing Details
-                </p>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">Bank Country</label>
-                    <select
-                      value={benCountry}
-                      onChange={(e) => {
-                        const code = e.target.value;
-                        setBenCountry(code);
-                        const meta = getRoutingCodeMeta(code);
-                        setBenCurrency(meta.defaultCurrency);
-                      }}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                    >
-                      {BANK_COUNTRIES.map((c) => (
-                        <option key={c.code} value={c.code}>
-                          {isAr ? c.labelAr : c.labelEn}
-                        </option>
-                      ))}
-                    </select>
+              {(() => {
+                const benBankMeta = getCountryFormMeta(benCountry).bank;
+                return (
+                  <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Bank &amp; Routing Details
+                    </p>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-slate-700">Bank Country</label>
+                        <SearchableSelect
+                          value={benCountry}
+                          onChange={(code) => {
+                            setBenCountry(code);
+                            const meta = getRoutingCodeMeta(code);
+                            setBenCurrency(meta.defaultCurrency);
+                          }}
+                          placeholder="Select bank country..."
+                          options={BANK_COUNTRIES.map((c) => ({
+                            value: c.code,
+                            label: isAr ? c.labelAr : c.labelEn,
+                            keywords: `${c.code} ${c.labelEn} ${c.labelAr} ${c.defaultCurrency}`,
+                          }))}
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-slate-700">Payout Currency</label>
+                        <input
+                          type="text"
+                          value={benCurrency}
+                          onChange={(e) => setBenCurrency(e.target.value.toUpperCase())}
+                          placeholder={benBankMeta.defaultCurrency}
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-slate-700">Account Holder Name</label>
+                        <input
+                          type="text"
+                          value={benHolder}
+                          onChange={(e) => setBenHolder(e.target.value)}
+                          placeholder="Exact name on bank account"
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-slate-700">Bank Name</label>
+                        <input
+                          type="text"
+                          value={benBank}
+                          onChange={(e) => setBenBank(e.target.value)}
+                          placeholder={benBankMeta.bankNamePlaceholder}
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-slate-700">Branch Name / City</label>
+                        <input
+                          type="text"
+                          value={benBranch}
+                          onChange={(e) => setBenBranch(e.target.value)}
+                          placeholder={benBankMeta.branchPlaceholder}
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-slate-700">Account Number</label>
+                        <input
+                          type="text"
+                          value={benAccNo}
+                          onChange={(e) => setBenAccNo(e.target.value)}
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-slate-700">
+                          {isAr ? benBankMeta.ibanLabelAr : benBankMeta.ibanLabelEn}
+                        </label>
+                        <input
+                          type="text"
+                          value={benIban}
+                          onChange={(e) => setBenIban(e.target.value)}
+                          placeholder={benBankMeta.ibanPlaceholder}
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-slate-700">SWIFT / BIC Code</label>
+                        <input
+                          type="text"
+                          value={benSwift}
+                          onChange={(e) => setBenSwift(e.target.value.toUpperCase())}
+                          placeholder={benBankMeta.swiftPlaceholder}
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-slate-700">
+                          {isAr ? benBankMeta.routingLabelAr : benBankMeta.routingLabelEn}
+                        </label>
+                        <input
+                          type="text"
+                          value={benRouting}
+                          onChange={(e) => setBenRouting(e.target.value.toUpperCase())}
+                          placeholder={benBankMeta.routingPlaceholder}
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-slate-700">Bank Address (Optional)</label>
+                        <input
+                          type="text"
+                          value={benBankAddr}
+                          onChange={(e) => setBenBankAddr(e.target.value)}
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-slate-700">Notes</label>
+                        <input
+                          type="text"
+                          value={benNotes}
+                          onChange={(e) => setBenNotes(e.target.value)}
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                        />
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">Payout Currency</label>
-                    <input
-                      type="text"
-                      value={benCurrency}
-                      onChange={(e) => setBenCurrency(e.target.value.toUpperCase())}
-                      placeholder="SAR / INR / USD"
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">Account Holder Name</label>
-                    <input
-                      type="text"
-                      value={benHolder}
-                      onChange={(e) => setBenHolder(e.target.value)}
-                      placeholder="Exact name on bank account"
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">Bank Name</label>
-                    <input
-                      type="text"
-                      value={benBank}
-                      onChange={(e) => setBenBank(e.target.value)}
-                      placeholder="e.g. Al Rajhi / HDFC Bank"
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">Branch Name / City</label>
-                    <input
-                      type="text"
-                      value={benBranch}
-                      onChange={(e) => setBenBranch(e.target.value)}
-                      placeholder="e.g. Riyadh Main / Mumbai"
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">Account Number</label>
-                    <input
-                      type="text"
-                      value={benAccNo}
-                      onChange={(e) => setBenAccNo(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">IBAN</label>
-                    <input
-                      type="text"
-                      value={benIban}
-                      onChange={(e) => setBenIban(e.target.value)}
-                      placeholder="SA... / AE... (if applicable)"
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">SWIFT / BIC Code</label>
-                    <input
-                      type="text"
-                      value={benSwift}
-                      onChange={(e) => setBenSwift(e.target.value.toUpperCase())}
-                      placeholder="e.g. RJHISARI"
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">
-                      {isAr
-                        ? getRoutingCodeMeta(benCountry).routingLabelAr
-                        : getRoutingCodeMeta(benCountry).routingLabelEn}
-                    </label>
-                    <input
-                      type="text"
-                      value={benRouting}
-                      onChange={(e) => setBenRouting(e.target.value.toUpperCase())}
-                      placeholder={getRoutingCodeMeta(benCountry).routingPlaceholder}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm"
-                    />
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">Bank Address (Optional)</label>
-                    <input
-                      type="text"
-                      value={benBankAddr}
-                      onChange={(e) => setBenBankAddr(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">Notes</label>
-                    <input
-                      type="text"
-                      value={benNotes}
-                      onChange={(e) => setBenNotes(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                    />
-                  </div>
-                </div>
-              </div>
+                );
+              })()}
 
               <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
                 <input
