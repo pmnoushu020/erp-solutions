@@ -20,6 +20,7 @@ import type {
   AccountRoutingType,
   RoutingSectionKey,
 } from "@/lib/accounting";
+import { SearchableSelect } from "@/components/SearchableSelect";
 
 export interface ChartAccountOption {
   id: string;
@@ -247,23 +248,21 @@ export function AccountsRoutingView({
                           <label className="mb-1.5 block text-xs font-bold text-slate-800">
                             {isAr ? row.accountLabelAr : row.accountLabel}
                           </label>
-                          <select
+                          <SearchableSelect
                             value={row.accountId}
-                            onChange={(e) =>
-                              updateRow(row.key, { accountId: e.target.value })
+                            onChange={(val) =>
+                              updateRow(row.key, { accountId: val })
                             }
-                            className="w-full rounded-xs border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 focus:border-blue-500 focus:outline-none"
-                          >
-                            <option value="">
-                              {isAr ? "اختر الحساب..." : "Select account..."}
-                            </option>
-                            {accounts.map((acc) => (
-                              <option key={acc.id} value={acc.id}>
-                                {acc.code} -{" "}
-                                {isAr && acc.nameAr ? acc.nameAr : acc.name}
-                              </option>
-                            ))}
-                          </select>
+                            placeholder={
+                              isAr ? "اختر الحساب..." : "Select account..."
+                            }
+                            options={accounts.map((acc) => ({
+                              value: acc.id,
+                              label: `${acc.code} - ${isAr && acc.nameAr ? acc.nameAr : acc.name}`,
+                              keywords: `${acc.code} ${acc.name} ${acc.nameAr ?? ""}`,
+                            }))}
+                            className="rounded-xs py-2.5 text-sm"
+                          />
                         </div>
                       )}
                     </div>

@@ -9,6 +9,7 @@ import { formatCurrency } from "@/lib/format";
 import { SupplierFormModal } from "@/components/purchases/SupplierFormModal";
 import { ProductFormModal } from "@/components/inventory/ProductFormModal";
 import { AmountInput } from "@/components/AmountInput";
+import { SearchableSelect } from "@/components/SearchableSelect";
 import {
   PurchaseInvoiceVoucherModal,
   type VoucherInvoiceData,
@@ -568,11 +569,10 @@ export default function PurchaseInvoicesPage() {
                       {isAr ? "إضافة مورد" : "Add Supplier"}
                     </button>
                   </div>
-                  <select
+                  <SearchableSelect
                     required
                     value={supplierId}
-                    onChange={(e) => {
-                      const nextId = e.target.value;
+                    onChange={(nextId) => {
                       setSupplierId(nextId);
                       const sup = suppliers.find((s) => s.id === nextId);
                       if (sup && typeof sup.paymentTerms === "number") {
@@ -580,16 +580,13 @@ export default function PurchaseInvoicesPage() {
                         setDueDate(calcDueDate(issueDate, sup.paymentTerms));
                       }
                     }}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                  >
-                    <option value="">{isAr ? "-- اختر المورد --" : "-- Select supplier --"}</option>
-                    {suppliers.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {isAr && s.nameAr ? s.nameAr : s.name}
-                        {s.accountCode ? ` (${s.accountCode})` : ""}
-                      </option>
-                    ))}
-                  </select>
+                    placeholder={isAr ? "-- اختر المورد --" : "-- Select supplier --"}
+                    options={suppliers.map((s) => ({
+                      value: s.id,
+                      label: `${isAr && s.nameAr ? s.nameAr : s.name}${s.accountCode ? ` (${s.accountCode})` : ""}`,
+                      keywords: `${s.name} ${s.nameAr ?? ""} ${s.supplierCode} ${s.accountCode ?? ""} ${s.phone ?? ""} ${s.vatNumber ?? ""}`,
+                    }))}
+                  />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "رقم الفاتورة (تلقائي)" : "Invoice # (auto)"}</label>
@@ -684,10 +681,10 @@ export default function PurchaseInvoicesPage() {
                 {items.map((it) => (
                   <div key={it.key} className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 bg-white p-2.5 sm:grid-cols-12 sm:items-end">
                     <div className="sm:col-span-5">
-                      <select
+                      <SearchableSelect
                         value={it.productId}
-                        onChange={(e) => {
-                          const prod = products.find((p) => p.id === e.target.value);
+                        onChange={(val) => {
+                          const prod = products.find((p) => p.id === val);
                           setItems((prev) =>
                             prev.map((row) =>
                               row.key !== it.key
@@ -698,11 +695,14 @@ export default function PurchaseInvoicesPage() {
                             )
                           );
                         }}
-                        className="mb-1 w-full rounded border border-slate-200 bg-slate-50 px-2 py-1 text-xs"
-                      >
-                        <option value="">{isAr ? "-- اختر منتج --" : "-- Select product --"}</option>
-                        {products.map((p) => <option key={p.id} value={p.id}>{p.code} — {isAr && p.nameAr ? p.nameAr : p.name}</option>)}
-                      </select>
+                        placeholder={isAr ? "-- اختر منتج --" : "-- Select product --"}
+                        options={products.map((p) => ({
+                          value: p.id,
+                          label: `${p.code} — ${isAr && p.nameAr ? p.nameAr : p.name}`,
+                          keywords: `${p.code} ${p.name} ${p.nameAr ?? ""}`,
+                        }))}
+                        className="mb-1 rounded border-slate-200 bg-slate-50 px-2 py-1 text-xs"
+                      />
                       <input type="text" value={it.description} onChange={(e) => setItems((prev) => prev.map((r) => (r.key === it.key ? { ...r, description: e.target.value } : r)))} placeholder={isAr ? "وصف الصنف" : "Description"} className="w-full rounded border border-slate-300 px-2.5 py-1.5 text-xs" />
                     </div>
                     <div className="sm:col-span-2">

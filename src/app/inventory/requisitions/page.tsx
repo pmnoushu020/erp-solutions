@@ -22,6 +22,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
 import { AmountInput } from "@/components/AmountInput";
+import { SearchableSelect } from "@/components/SearchableSelect";
 
 type RequisitionType = "INBOUND" | "OUTBOUND" | "TRANSFER";
 type RequisitionSource =
@@ -1299,24 +1300,23 @@ export default function ManageRequisitionsPage() {
                         </label>
                         <div className="flex flex-col gap-1.5">
                           {products.length > 0 && (
-                            <select
+                            <SearchableSelect
                               value={item.productId}
-                              onChange={(e) =>
-                                handleSelectProduct(item.key, e.target.value)
+                              onChange={(val) =>
+                                handleSelectProduct(item.key, val)
                               }
-                              className="w-full rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs"
-                            >
-                              <option value="">
-                                {isAr
+                              placeholder={
+                                isAr
                                   ? "-- اختر من المنتجات --"
-                                  : "-- Select from products --"}
-                              </option>
-                              {products.map((p) => (
-                                <option key={p.id} value={p.id}>
-                                  {p.code} — {isAr && p.nameAr ? p.nameAr : p.name}
-                                </option>
-                              ))}
-                            </select>
+                                  : "-- Select from products --"
+                              }
+                              options={products.map((p) => ({
+                                value: p.id,
+                                label: `${p.code} — ${isAr && p.nameAr ? p.nameAr : p.name}`,
+                                keywords: `${p.code} ${p.name} ${p.nameAr ?? ""}`,
+                              }))}
+                              className="rounded-md border-slate-200 bg-slate-50 px-2 py-1.5 text-xs"
+                            />
                           )}
                           <input
                             type="text"

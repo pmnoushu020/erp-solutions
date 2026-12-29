@@ -21,6 +21,7 @@ import {
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { AmountInput } from "@/components/AmountInput";
+import { SearchableSelect } from "@/components/SearchableSelect";
 
 type CostCenterType =
   | "DEPARTMENT"
@@ -1065,22 +1066,16 @@ export default function CostCentersPage() {
                     <label className="mb-1 block text-xs font-medium text-slate-700">
                       {isAr ? "مدير / مسؤول مركز التكلفة" : "Responsible Manager"}
                     </label>
-                    <select
+                    <SearchableSelect
                       value={managerEmployeeId}
-                      onChange={(e) => setManagerEmployeeId(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                    >
-                      <option value="">
-                        {isAr ? "— اختر موظفاً —" : "— Select Employee —"}
-                      </option>
-                      {employees.map((emp) => (
-                        <option key={emp.id} value={emp.id}>
-                          {emp.employeeCode} —{" "}
-                          {isAr && emp.fullNameAr ? emp.fullNameAr : emp.fullName}
-                          {emp.jobTitle ? ` (${emp.jobTitle})` : ""}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => setManagerEmployeeId(val)}
+                      placeholder={isAr ? "— اختر موظفاً —" : "— Select Employee —"}
+                      options={employees.map((emp) => ({
+                        value: emp.id,
+                        label: `${emp.employeeCode} — ${isAr && emp.fullNameAr ? emp.fullNameAr : emp.fullName}${emp.jobTitle ? ` (${emp.jobTitle})` : ""}`,
+                        keywords: `${emp.employeeCode} ${emp.fullName} ${emp.fullNameAr ?? ""} ${emp.jobTitle ?? ""}`,
+                      }))}
+                    />
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-medium text-slate-700">

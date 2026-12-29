@@ -18,6 +18,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
 import { AmountInput } from "@/components/AmountInput";
+import { SearchableSelect } from "@/components/SearchableSelect";
 
 interface AccountOption {
   id: string;
@@ -810,25 +811,22 @@ export default function ExpensesPage() {
                     <label className="mb-1 block text-[11px] font-medium text-slate-600">
                       {isAr ? "اختر مورد مسجّل" : "Registered Supplier"}
                     </label>
-                    <select
+                    <SearchableSelect
                       value={supplierId}
-                      onChange={(e) => {
-                        const id = e.target.value;
+                      onChange={(id) => {
                         setSupplierId(id);
                         const found = suppliers.find((s) => s.id === id);
                         if (found) setVendor(found.name);
                       }}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                    >
-                      <option value="">
-                        {isAr ? "غير مسجّل / إدخال يدوي" : "Unregistered / Custom Vendor"}
-                      </option>
-                      {suppliers.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.supplierCode} — {isAr && s.nameAr ? s.nameAr : s.name}
-                        </option>
-                      ))}
-                    </select>
+                      placeholder={
+                        isAr ? "غير مسجّل / إدخال يدوي" : "Unregistered / Custom Vendor"
+                      }
+                      options={suppliers.map((s) => ({
+                        value: s.id,
+                        label: `${s.supplierCode} — ${isAr && s.nameAr ? s.nameAr : s.name}`,
+                        keywords: `${s.supplierCode} ${s.name} ${s.nameAr ?? ""}`,
+                      }))}
+                    />
                   </div>
                   <div>
                     <label className="mb-1 block text-[11px] font-medium text-slate-600">
@@ -1069,18 +1067,16 @@ export default function ExpensesPage() {
                       {isAr ? "الحسابات" : "Accounts"}
                     </Link>
                   </div>
-                  <select
+                  <SearchableSelect
                     value={treasuryAccountId}
-                    onChange={(e) => setTreasuryAccountId(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                  >
-                    <option value="">{isAr ? "بدون ربط" : "None"}</option>
-                    {accounts.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {isAr && a.nameAr ? a.nameAr : a.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setTreasuryAccountId(val)}
+                    placeholder={isAr ? "بدون ربط" : "None"}
+                    options={accounts.map((a) => ({
+                      value: a.id,
+                      label: isAr && a.nameAr ? a.nameAr : a.name,
+                      keywords: `${a.name} ${a.nameAr ?? ""}`,
+                    }))}
+                  />
                 </div>
 
                 <div>
@@ -1095,18 +1091,16 @@ export default function ExpensesPage() {
                       {isAr ? "المراكز" : "Centers"}
                     </Link>
                   </div>
-                  <select
+                  <SearchableSelect
                     value={costCenterId}
-                    onChange={(e) => setCostCenterId(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                  >
-                    <option value="">{isAr ? "بدون" : "None"}</option>
-                    {costCenters.map((cc) => (
-                      <option key={cc.id} value={cc.id}>
-                        {cc.code} — {isAr && cc.nameAr ? cc.nameAr : cc.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setCostCenterId(val)}
+                    placeholder={isAr ? "بدون" : "None"}
+                    options={costCenters.map((cc) => ({
+                      value: cc.id,
+                      label: `${cc.code} — ${isAr && cc.nameAr ? cc.nameAr : cc.name}`,
+                      keywords: `${cc.code} ${cc.name} ${cc.nameAr ?? ""}`,
+                    }))}
+                  />
                 </div>
 
                 <div>

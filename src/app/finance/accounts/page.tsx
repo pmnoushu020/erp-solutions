@@ -23,6 +23,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
 import { AmountInput } from "@/components/AmountInput";
+import { SearchableSelect } from "@/components/SearchableSelect";
 
 interface ChartAccountOption {
   id: string;
@@ -898,18 +899,16 @@ export default function TreasuriesAccountsPage() {
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     {isAr ? "الحساب المحاسبي المرتبط" : "Linked Chart Account"}
                   </label>
-                  <select
+                  <SearchableSelect
                     value={chartAccountId}
-                    onChange={(e) => setChartAccountId(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                  >
-                    <option value="">{isAr ? "بدون ربط" : "None"}</option>
-                    {chartAccounts.map((ca) => (
-                      <option key={ca.id} value={ca.id}>
-                        {ca.code} - {isAr && ca.nameAr ? ca.nameAr : ca.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setChartAccountId(val)}
+                    placeholder={isAr ? "بدون ربط" : "None"}
+                    options={chartAccounts.map((ca) => ({
+                      value: ca.id,
+                      label: `${ca.code} - ${isAr && ca.nameAr ? ca.nameAr : ca.name}`,
+                      keywords: `${ca.code} ${ca.name} ${ca.nameAr ?? ""}`,
+                    }))}
+                  />
                 </div>
 
                 {type === "BANK_ACCOUNT" && (

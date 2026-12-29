@@ -20,6 +20,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
 import { AmountInput } from "@/components/AmountInput";
+import { SearchableSelect } from "@/components/SearchableSelect";
 
 interface SupplierOption { id: string; name: string; nameAr: string | null; }
 interface ProductOption { id: string; code: string; name: string; nameAr: string | null; unit: string; costPrice: string | number; taxRate: string | number; }
@@ -244,18 +245,18 @@ export default function NewPurchaseRefundPage() {
                 {isAr ? "المورد" : "Supplier"} <span className="text-rose-500">*</span>
               </label>
               <div className="flex items-center gap-2">
-                <select
-                  value={supplierId}
-                  onChange={(e) => setSupplierId(e.target.value)}
-                  className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-emerald-500 focus:outline-none"
-                >
-                  <option value="">{isAr ? "-- اختر المورد --" : "Select Supplier"}</option>
-                  {suppliers.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {isAr && s.nameAr ? s.nameAr : s.name}
-                    </option>
-                  ))}
-                </select>
+                <div className="min-w-0 flex-1">
+                  <SearchableSelect
+                    value={supplierId}
+                    onChange={(val) => setSupplierId(val)}
+                    placeholder={isAr ? "-- اختر المورد --" : "Select Supplier"}
+                    options={suppliers.map((s) => ({
+                      value: s.id,
+                      label: isAr && s.nameAr ? s.nameAr : s.name,
+                      keywords: `${s.name} ${s.nameAr ?? ""}`,
+                    }))}
+                  />
+                </div>
                 <Link
                   href="/purchases/suppliers"
                   className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
@@ -351,10 +352,10 @@ export default function NewPurchaseRefundPage() {
                 {lines.map((line) => (
                   <tr key={line.key} className="hover:bg-slate-50/50">
                     <td className="p-2">
-                      <select
+                      <SearchableSelect
                         value={line.productId}
-                        onChange={(e) => {
-                          const p = products.find((x) => x.id === e.target.value);
+                        onChange={(val) => {
+                          const p = products.find((x) => x.id === val);
                           if (!p) {
                             updateLine(line.key, { productId: "" });
                           } else {
@@ -366,15 +367,14 @@ export default function NewPurchaseRefundPage() {
                             });
                           }
                         }}
-                        className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs focus:border-emerald-500 focus:outline-none"
-                      >
-                        <option value="">{isAr ? "اختر الصنف" : "Select Item"}</option>
-                        {products.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.code} — {isAr && p.nameAr ? p.nameAr : p.name}
-                          </option>
-                        ))}
-                      </select>
+                        placeholder={isAr ? "اختر الصنف" : "Select Item"}
+                        options={products.map((p) => ({
+                          value: p.id,
+                          label: `${p.code} — ${isAr && p.nameAr ? p.nameAr : p.name}`,
+                          keywords: `${p.code} ${p.name} ${p.nameAr ?? ""}`,
+                        }))}
+                        className="px-2 py-1.5 text-xs"
+                      />
                     </td>
                     <td className="p-2">
                       <input

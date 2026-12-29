@@ -28,6 +28,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
 import { AmountInput } from "@/components/AmountInput";
+import { SearchableSelect } from "@/components/SearchableSelect";
 import {
   EMPTY_KIDS,
   formatDepartmentWithCode,
@@ -1591,18 +1592,17 @@ export default function ManageEmployeesPage() {
                     </button>
                   </div>
                 ) : (
-                  <select
+                  <SearchableSelect
                     value={department}
-                    onChange={(e) => setDepartment(e.target.value)}
-                    className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
-                  >
-                    <option value="">{isAr ? "— اختر القسم —" : "— Select Department —"}</option>
-                    {departmentsList.map((d) => (
-                      <option key={d} value={d}>
-                        {formatDepartmentWithCode(d, settingsMeta.departmentCodes)}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setDepartment(val)}
+                    placeholder={isAr ? "— اختر القسم —" : "— Select Department —"}
+                    options={departmentsList.map((d) => ({
+                      value: d,
+                      label: formatDepartmentWithCode(d, settingsMeta.departmentCodes),
+                      keywords: `${d} ${settingsMeta.departmentCodes?.[d] ?? ""}`,
+                    }))}
+                    className="rounded-xs py-2 text-xs"
+                  />
                 )}
               </div>
               <div>
@@ -1637,18 +1637,16 @@ export default function ManageEmployeesPage() {
                     </button>
                   </div>
                 ) : (
-                  <select
+                  <SearchableSelect
                     value={jobTitle}
-                    onChange={(e) => setJobTitle(e.target.value)}
-                    className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
-                  >
-                    <option value="">{isAr ? "— اختر المسمى —" : "— Select Job Title —"}</option>
-                    {jobTitlesList.map((jt) => (
-                      <option key={jt} value={jt}>
-                        {jt}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setJobTitle(val)}
+                    placeholder={isAr ? "— اختر المسمى —" : "— Select Job Title —"}
+                    options={jobTitlesList.map((jt) => ({
+                      value: jt,
+                      label: jt,
+                    }))}
+                    className="rounded-xs py-2 text-xs"
+                  />
                 )}
               </div>
               <div>
@@ -1663,18 +1661,17 @@ export default function ManageEmployeesPage() {
                     {isAr ? "إدارة الأدوار" : "Manage Roles"}
                   </Link>
                 </div>
-                <select
+                <SearchableSelect
                   value={roleId}
-                  onChange={(e) => setRoleId(e.target.value)}
-                  className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
-                >
-                  <option value="">{isAr ? "— اختر الدور —" : "— Select Role —"}</option>
-                  {roles.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {isAr && r.nameAr ? r.nameAr : r.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setRoleId(val)}
+                  placeholder={isAr ? "— اختر الدور —" : "— Select Role —"}
+                  options={roles.map((r) => ({
+                    value: r.id,
+                    label: isAr && r.nameAr ? r.nameAr : r.name,
+                    keywords: `${r.name} ${r.nameAr ?? ""}`,
+                  }))}
+                  className="rounded-xs py-2 text-xs"
+                />
               </div>
 
               <div>
@@ -1741,35 +1738,33 @@ export default function ManageEmployeesPage() {
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   {isAr ? "الخزينة الافتراضية" : "Default Treasury"}
                 </label>
-                <select
+                <SearchableSelect
                   value={defaultTreasuryId}
-                  onChange={(e) => setDefaultTreasuryId(e.target.value)}
-                  className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
-                >
-                  <option value="">{isAr ? "— غير محدد —" : "— None —"}</option>
-                  {treasuries.map((tr) => (
-                    <option key={tr.id} value={tr.id}>
-                      {isAr && tr.nameAr ? tr.nameAr : tr.name} ({tr.currency})
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setDefaultTreasuryId(val)}
+                  placeholder={isAr ? "— غير محدد —" : "— None —"}
+                  options={treasuries.map((tr) => ({
+                    value: tr.id,
+                    label: `${isAr && tr.nameAr ? tr.nameAr : tr.name} (${tr.currency})`,
+                    keywords: `${tr.name} ${tr.nameAr ?? ""} ${tr.currency}`,
+                  }))}
+                  className="rounded-xs py-2 text-xs"
+                />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   {isAr ? "المستودع الافتراضي" : "Default Warehouse"}
                 </label>
-                <select
+                <SearchableSelect
                   value={defaultWarehouseId}
-                  onChange={(e) => setDefaultWarehouseId(e.target.value)}
-                  className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
-                >
-                  <option value="">{isAr ? "— غير محدد —" : "— None —"}</option>
-                  {warehouses.map((wh) => (
-                    <option key={wh.id} value={wh.id}>
-                      {wh.code} · {isAr && wh.nameAr ? wh.nameAr : wh.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setDefaultWarehouseId(val)}
+                  placeholder={isAr ? "— غير محدد —" : "— None —"}
+                  options={warehouses.map((wh) => ({
+                    value: wh.id,
+                    label: `${wh.code} · ${isAr && wh.nameAr ? wh.nameAr : wh.name}`,
+                    keywords: `${wh.code} ${wh.name} ${wh.nameAr ?? ""}`,
+                  }))}
+                  className="rounded-xs py-2 text-xs"
+                />
               </div>
 
               <div>

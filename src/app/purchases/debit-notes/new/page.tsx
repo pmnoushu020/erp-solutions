@@ -20,6 +20,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
 import { AmountInput } from "@/components/AmountInput";
+import { SearchableSelect } from "@/components/SearchableSelect";
 
 interface SupplierOption { id: string; name: string; nameAr: string | null; }
 interface InvoiceOption { id: string; invoiceNumber: string; supplierId: string; }
@@ -251,18 +252,18 @@ export default function NewPurchaseDebitNotePage() {
               {isAr ? "المورد" : "Supplier"} <span className="text-rose-500">*</span>
             </label>
             <div className="flex items-center gap-2">
-              <select
-                value={supplierId}
-                onChange={(e) => setSupplierId(e.target.value)}
-                className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-emerald-500 focus:outline-none"
-              >
-                <option value="">{isAr ? "-- اختر المورد --" : "Select Supplier"}</option>
-                {suppliers.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {isAr && s.nameAr ? s.nameAr : s.name}
-                  </option>
-                ))}
-              </select>
+              <div className="min-w-0 flex-1">
+                <SearchableSelect
+                  value={supplierId}
+                  onChange={(val) => setSupplierId(val)}
+                  placeholder={isAr ? "-- اختر المورد --" : "Select Supplier"}
+                  options={suppliers.map((s) => ({
+                    value: s.id,
+                    label: isAr && s.nameAr ? s.nameAr : s.name,
+                    keywords: `${s.name} ${s.nameAr ?? ""}`,
+                  }))}
+                />
+              </div>
               <Link
                 href="/purchases/suppliers"
                 className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
@@ -305,20 +306,18 @@ export default function NewPurchaseDebitNotePage() {
             <label className="mb-1.5 block text-xs font-semibold text-slate-700">
               {isAr ? "الفاتورة المرتبطة" : "Purchase Invoice"}
             </label>
-            <select
+            <SearchableSelect
               value={purchaseInvoiceId}
-              onChange={(e) => setPurchaseInvoiceId(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-emerald-500 focus:outline-none"
-            >
-              <option value="">{isAr ? "بدون ربط" : "None"}</option>
-              {invoices
+              onChange={(val) => setPurchaseInvoiceId(val)}
+              placeholder={isAr ? "بدون ربط" : "None"}
+              options={invoices
                 .filter((i) => !supplierId || i.supplierId === supplierId)
-                .map((i) => (
-                  <option key={i.id} value={i.id}>
-                    {i.invoiceNumber}
-                  </option>
-                ))}
-            </select>
+                .map((i) => ({
+                  value: i.id,
+                  label: i.invoiceNumber,
+                  keywords: i.invoiceNumber,
+                }))}
+            />
           </div>
 
           <div>
@@ -378,10 +377,10 @@ export default function NewPurchaseDebitNotePage() {
               {lines.map((line) => (
                 <tr key={line.key} className="hover:bg-slate-50/50">
                   <td className="p-2">
-                    <select
+                    <SearchableSelect
                       value={line.productId}
-                      onChange={(e) => {
-                        const p = products.find((x) => x.id === e.target.value);
+                      onChange={(val) => {
+                        const p = products.find((x) => x.id === val);
                         if (!p) {
                           updateLine(line.key, { productId: "" });
                         } else {
@@ -394,15 +393,14 @@ export default function NewPurchaseDebitNotePage() {
                           });
                         }
                       }}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs focus:border-emerald-500 focus:outline-none"
-                    >
-                      <option value="">{isAr ? "اختر الصنف" : "Select Item"}</option>
-                      {products.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.code} — {isAr && p.nameAr ? p.nameAr : p.name}
-                        </option>
-                      ))}
-                    </select>
+                      placeholder={isAr ? "اختر الصنف" : "Select Item"}
+                      options={products.map((p) => ({
+                        value: p.id,
+                        label: `${p.code} — ${isAr && p.nameAr ? p.nameAr : p.name}`,
+                        keywords: `${p.code} ${p.name} ${p.nameAr ?? ""}`,
+                      }))}
+                      className="px-2 py-1.5 text-xs"
+                    />
                   </td>
                   <td className="p-2">
                     <input

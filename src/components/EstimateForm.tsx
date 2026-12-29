@@ -18,6 +18,7 @@ import {
 import { useLanguage } from "./LanguageProvider";
 import { useWorkspace } from "./WorkspaceProvider";
 import { AmountInput } from "./AmountInput";
+import { SearchableSelect } from "./SearchableSelect";
 import { makeMutationId, useSync } from "./SyncProvider";
 import { offlineDb } from "@/lib/offline-db";
 import {
@@ -409,24 +410,18 @@ export function EstimateForm() {
                 </button>
               </div>
             </div>
-            <select
+            <SearchableSelect
               value={clientId}
-              onChange={(e) => handleClientChange(e.target.value)}
+              onChange={(val) => handleClientChange(val)}
               disabled={loadingClients}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-            >
-              <option value="">{t.invoices.selectClient}</option>
-              {filteredClients.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.clientCode} —{" "}
-                  {locale === "ar" && c.nameAr ? c.nameAr : c.name} (
-                  {c.type === "INDIVIDUAL"
-                    ? t.clients.individual
-                    : t.clients.business}
-                  )
-                </option>
-              ))}
-            </select>
+              placeholder={t.invoices.selectClient}
+              options={filteredClients.map((c) => ({
+                value: c.id,
+                label: `${c.clientCode} — ${locale === "ar" && c.nameAr ? c.nameAr : c.name} (${c.type === "INDIVIDUAL" ? t.clients.individual : t.clients.business})`,
+                keywords: `${c.name} ${c.nameAr ?? ""} ${c.clientCode} ${c.phone ?? ""} ${c.email ?? ""} ${c.vatNumber ?? ""} ${c.nationalId ?? ""}`,
+              }))}
+              className="py-2 text-base"
+            />
             {selectedClient && (
               <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
                 <span

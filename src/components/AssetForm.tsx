@@ -21,6 +21,7 @@ import { useWorkspace } from "@/components/WorkspaceProvider";
 import { InvoiceCustomFieldsInputs } from "@/components/InvoiceCustomFieldsInputs";
 import type { InvoiceCustomFieldConfig } from "@/lib/custom-fields";
 import { AmountInput } from "@/components/AmountInput";
+import { SearchableSelect } from "@/components/SearchableSelect";
 
 interface ChartAccountOption {
   id: string;
@@ -735,35 +736,33 @@ export function AssetForm({ assetId }: { assetId?: string }) {
                     <label className="mb-1 block text-[11px] font-semibold text-slate-600">
                       {isAr ? "المخزن" : "Storage"}
                     </label>
-                    <select
+                    <SearchableSelect
                       value={storageName}
-                      onChange={(e) => setStorageName(e.target.value)}
-                      className="w-full rounded-xs border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-700"
-                    >
-                      <option value="">{isAr ? "اختر المخزن" : "Please Select"}</option>
-                      {storages.map((stg) => (
-                        <option key={stg.id} value={stg.name}>
-                          {stg.code} - {isAr && stg.nameAr ? stg.nameAr : stg.name}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => setStorageName(val)}
+                      placeholder={isAr ? "اختر المخزن" : "Please Select"}
+                      options={storages.map((stg) => ({
+                        value: stg.name,
+                        label: `${stg.code} - ${isAr && stg.nameAr ? stg.nameAr : stg.name}`,
+                        keywords: `${stg.code} ${stg.name} ${stg.nameAr ?? ""}`,
+                      }))}
+                      className="rounded-xs px-2.5 py-2 text-xs"
+                    />
                   </div>
                   <div>
                     <label className="mb-1 block text-[11px] font-semibold text-slate-600">
                       {isAr ? "مركز التكلفة" : "Cost Center"}
                     </label>
-                    <select
+                    <SearchableSelect
                       value={costCenterId}
-                      onChange={(e) => setCostCenterId(e.target.value)}
-                      className="w-full rounded-xs border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-700"
-                    >
-                      <option value="">{isAr ? "بدون" : "None"}</option>
-                      {costCenters.map((cc) => (
-                        <option key={cc.id} value={cc.id}>
-                          {cc.code} - {isAr && cc.nameAr ? cc.nameAr : cc.name}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => setCostCenterId(val)}
+                      placeholder={isAr ? "بدون" : "None"}
+                      options={costCenters.map((cc) => ({
+                        value: cc.id,
+                        label: `${cc.code} - ${isAr && cc.nameAr ? cc.nameAr : cc.name}`,
+                        keywords: `${cc.code} ${cc.name} ${cc.nameAr ?? ""}`,
+                      }))}
+                      className="rounded-xs px-2.5 py-2 text-xs"
+                    />
                   </div>
                 </div>
               </div>
@@ -832,18 +831,16 @@ export function AssetForm({ assetId }: { assetId?: string }) {
               <label className="mb-1.5 block text-xs font-bold text-slate-800">
                 {isAr ? "مستخدم بواسطة" : "Used By"}
               </label>
-              <select
+              <SearchableSelect
                 value={usedBy}
-                onChange={(e) => setUsedBy(e.target.value)}
-                className="w-full rounded-xs border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 focus:border-blue-500 focus:outline-none"
-              >
-                <option value="">{isAr ? "غير معيّن" : "Not Assigned"}</option>
-                {users.map((u) => (
-                  <option key={u} value={u}>
-                    {u}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setUsedBy(val)}
+                placeholder={isAr ? "غير معيّن" : "Not Assigned"}
+                options={users.map((u) => ({
+                  value: u,
+                  label: u,
+                }))}
+                className="rounded-xs py-2.5 text-sm"
+              />
             </div>
           </div>
         </section>

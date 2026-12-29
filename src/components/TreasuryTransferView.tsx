@@ -15,6 +15,7 @@ import {
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { AmountInput } from "@/components/AmountInput";
+import { SearchableSelect } from "@/components/SearchableSelect";
 
 type TreasuryAccountItem = {
   id: string;
@@ -309,20 +310,17 @@ export default function TreasuryTransferView({
               <label className="mb-1.5 block text-xs font-medium text-slate-600">
                 {isAr ? "الخزينة" : "Treasury"}
               </label>
-              <select
+              <SearchableSelect
                 value={fromId}
-                onChange={(e) => handleFromChange(e.target.value)}
-                className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-[#2b58c8]"
-              >
-                <option value="">
-                  {isAr ? "اختر الخزينة" : "Choose Treasury"}
-                </option>
-                {accounts.map((acc) => (
-                  <option key={acc.id} value={acc.id}>
-                    {acc.name}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => handleFromChange(val)}
+                placeholder={isAr ? "اختر الخزينة" : "Choose Treasury"}
+                options={accounts.map((acc) => ({
+                  value: acc.id,
+                  label: acc.name,
+                  keywords: acc.name,
+                }))}
+                className="rounded-xs py-2 text-sm"
+              />
             </div>
 
             <div>
@@ -397,20 +395,17 @@ export default function TreasuryTransferView({
               <label className="mb-1.5 block text-xs font-medium text-slate-600">
                 {isAr ? "الخزينة" : "Treasury"}
               </label>
-              <select
+              <SearchableSelect
                 value={toId}
-                onChange={(e) => handleToChange(e.target.value)}
-                className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-[#2b58c8]"
-              >
-                <option value="">
-                  {isAr ? "اختر الخزينة" : "Choose Treasury"}
-                </option>
-                {availableToAccounts.map((acc) => (
-                  <option key={acc.id} value={acc.id}>
-                    {acc.name}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => handleToChange(val)}
+                placeholder={isAr ? "اختر الخزينة" : "Choose Treasury"}
+                options={availableToAccounts.map((acc) => ({
+                  value: acc.id,
+                  label: acc.name,
+                  keywords: acc.name,
+                }))}
+                className="rounded-xs py-2 text-sm"
+              />
             </div>
 
             <div>

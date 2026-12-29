@@ -6,6 +6,7 @@ import { Plus, Trash2, Save, ArrowLeft, UserPlus, X } from "lucide-react";
 import { useLanguage } from "./LanguageProvider";
 import { useWorkspace } from "./WorkspaceProvider";
 import { AmountInput } from "./AmountInput";
+import { SearchableSelect } from "./SearchableSelect";
 import { makeMutationId, useSync } from "./SyncProvider";
 import { offlineDb } from "@/lib/offline-db";
 import {
@@ -392,24 +393,18 @@ export function RecurringInvoiceForm() {
                 </button>
               </div>
             </div>
-            <select
+            <SearchableSelect
               value={clientId}
-              onChange={(e) => handleClientChange(e.target.value)}
+              onChange={(val) => handleClientChange(val)}
               disabled={loadingClients}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900"
-            >
-              <option value="">{t.invoices.selectClient}</option>
-              {filteredClients.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.clientCode} —{" "}
-                  {locale === "ar" && c.nameAr ? c.nameAr : c.name} (
-                  {c.type === "INDIVIDUAL"
-                    ? t.clients.individual
-                    : t.clients.business}
-                  )
-                </option>
-              ))}
-            </select>
+              placeholder={t.invoices.selectClient}
+              options={filteredClients.map((c) => ({
+                value: c.id,
+                label: `${c.clientCode} — ${locale === "ar" && c.nameAr ? c.nameAr : c.name} (${c.type === "INDIVIDUAL" ? t.clients.individual : t.clients.business})`,
+                keywords: `${c.name} ${c.nameAr ?? ""} ${c.clientCode} ${c.phone ?? ""} ${c.email ?? ""}`,
+              }))}
+              className="py-2 text-base"
+            />
           </div>
 
           <div>

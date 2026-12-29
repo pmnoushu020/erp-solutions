@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { AmountInput } from "@/components/AmountInput";
+import { SearchableSelect } from "@/components/SearchableSelect";
 
 type StocktakingStatus = "DRAFT" | "IN_PROGRESS" | "SETTLED";
 
@@ -907,25 +908,23 @@ export default function ManageStocktakingsPage() {
                           </label>
                           <div className="flex flex-col gap-1.5">
                             {products.length > 0 && (
-                              <select
+                              <SearchableSelect
                                 value={item.productId}
-                                onChange={(e) =>
-                                  handleSelectProduct(item.key, e.target.value)
+                                onChange={(val) =>
+                                  handleSelectProduct(item.key, val)
                                 }
-                                className="w-full rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs"
-                              >
-                                <option value="">
-                                  {isAr
+                                placeholder={
+                                  isAr
                                     ? "-- اختر منتج --"
-                                    : "-- Select product --"}
-                                </option>
-                                {products.map((p) => (
-                                  <option key={p.id} value={p.id}>
-                                    {p.code} —{" "}
-                                    {isAr && p.nameAr ? p.nameAr : p.name}
-                                  </option>
-                                ))}
-                              </select>
+                                    : "-- Select product --"
+                                }
+                                options={products.map((p) => ({
+                                  value: p.id,
+                                  label: `${p.code} — ${isAr && p.nameAr ? p.nameAr : p.name}`,
+                                  keywords: `${p.code} ${p.name} ${p.nameAr ?? ""}`,
+                                }))}
+                                className="rounded-md border-slate-200 bg-slate-50 px-2 py-1.5 text-xs"
+                              />
                             )}
                             <input
                               type="text"

@@ -7,6 +7,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
 import { AmountInput } from "@/components/AmountInput";
+import { SearchableSelect } from "@/components/SearchableSelect";
 
 interface SupplierOption { id: string; name: string; nameAr: string | null; }
 interface InvoiceOption { id: string; invoiceNumber: string; supplierId: string; total: string | number; }
@@ -214,17 +215,32 @@ export default function PurchaseRefundsPage() {
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold">{isAr ? "المورد" : "Supplier"} *</label>
-                <select required value={supplierId} onChange={(e) => setSupplierId(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
-                  <option value="">{isAr ? "-- اختر المورد --" : "-- Select supplier --"}</option>
-                  {suppliers.map((s) => <option key={s.id} value={s.id}>{isAr && s.nameAr ? s.nameAr : s.name}</option>)}
-                </select>
+                <SearchableSelect
+                  required
+                  value={supplierId}
+                  onChange={(val) => setSupplierId(val)}
+                  placeholder={isAr ? "-- اختر المورد --" : "-- Select supplier --"}
+                  options={suppliers.map((s) => ({
+                    value: s.id,
+                    label: isAr && s.nameAr ? s.nameAr : s.name,
+                    keywords: `${s.name} ${s.nameAr ?? ""}`,
+                  }))}
+                />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold">{isAr ? "فاتورة المشتريات" : "Purchase Invoice"}</label>
-                <select value={purchaseInvoiceId} onChange={(e) => setPurchaseInvoiceId(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
-                  <option value="">{isAr ? "بدون ربط" : "None"}</option>
-                  {invoices.filter((i) => !supplierId || i.supplierId === supplierId).map((i) => <option key={i.id} value={i.id}>{i.invoiceNumber}</option>)}
-                </select>
+                <SearchableSelect
+                  value={purchaseInvoiceId}
+                  onChange={(val) => setPurchaseInvoiceId(val)}
+                  placeholder={isAr ? "بدون ربط" : "None"}
+                  options={invoices
+                    .filter((i) => !supplierId || i.supplierId === supplierId)
+                    .map((i) => ({
+                      value: i.id,
+                      label: i.invoiceNumber,
+                      keywords: i.invoiceNumber,
+                    }))}
+                />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold">{isAr ? "المبلغ" : "Amount"} *</label>

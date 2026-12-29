@@ -10,6 +10,7 @@ import type { JournalEntryConfig } from "@/lib/accounting";
 import { InvoiceCustomFieldsInputs } from "@/components/InvoiceCustomFieldsInputs";
 import type { InvoiceCustomFieldConfig } from "@/lib/custom-fields";
 import { AmountInput } from "@/components/AmountInput";
+import { SearchableSelect } from "@/components/SearchableSelect";
 
 interface AccountOption {
   id: string;
@@ -491,36 +492,34 @@ export function JournalEntryForm({ entryId }: { entryId?: string }) {
               {lines.map((line) => (
                 <tr key={line.key}>
                   <td className="p-2">
-                    <select
+                    <SearchableSelect
                       value={line.accountId}
-                      onChange={(e) =>
-                        updateLine(line.key, "accountId", e.target.value)
+                      onChange={(val) =>
+                        updateLine(line.key, "accountId", val)
                       }
-                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs"
-                    >
-                      <option value="">{isAr ? "اختر الحساب..." : "Select account..."}</option>
-                      {accounts.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.code} — {isAr && a.nameAr ? a.nameAr : a.name}
-                        </option>
-                      ))}
-                    </select>
+                      placeholder={isAr ? "اختر الحساب..." : "Select account..."}
+                      options={accounts.map((a) => ({
+                        value: a.id,
+                        label: `${a.code} — ${isAr && a.nameAr ? a.nameAr : a.name}`,
+                        keywords: `${a.code} ${a.name} ${a.nameAr ?? ""}`,
+                      }))}
+                      className="px-2.5 py-2 text-xs"
+                    />
                   </td>
                   <td className="p-2">
-                    <select
+                    <SearchableSelect
                       value={line.costCenterId}
-                      onChange={(e) =>
-                        updateLine(line.key, "costCenterId", e.target.value)
+                      onChange={(val) =>
+                        updateLine(line.key, "costCenterId", val)
                       }
-                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs"
-                    >
-                      <option value="">{isAr ? "بدون" : "None"}</option>
-                      {costCenters.map((cc) => (
-                        <option key={cc.id} value={cc.id}>
-                          {cc.code} — {isAr && cc.nameAr ? cc.nameAr : cc.name}
-                        </option>
-                      ))}
-                    </select>
+                      placeholder={isAr ? "بدون" : "None"}
+                      options={costCenters.map((cc) => ({
+                        value: cc.id,
+                        label: `${cc.code} — ${isAr && cc.nameAr ? cc.nameAr : cc.name}`,
+                        keywords: `${cc.code} ${cc.name} ${cc.nameAr ?? ""}`,
+                      }))}
+                      className="px-2.5 py-2 text-xs"
+                    />
                   </td>
                   <td className="p-2">
                     <input

@@ -25,6 +25,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatDepartmentWithCode } from "@/lib/employees";
 import { AmountInput } from "@/components/AmountInput";
+import { SearchableSelect } from "@/components/SearchableSelect";
 import {
   BANK_COUNTRIES,
   computePayProfileTotals,
@@ -1581,20 +1582,18 @@ export function HrPayrollWorkspace({
                 <label className="mb-1 block text-xs font-medium text-slate-700">
                   {isAr ? "مركز التكلفة" : "Cost Center"}
                 </label>
-                <select
+                <SearchableSelect
                   value={profForm.costCenterId || ""}
-                  onChange={(e) =>
-                    setProfForm({ ...profForm, costCenterId: e.target.value || null })
+                  onChange={(val) =>
+                    setProfForm({ ...profForm, costCenterId: val || null })
                   }
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                >
-                  <option value="">— None —</option>
-                  {costCenters.map((cc) => (
-                    <option key={cc.id} value={cc.id}>
-                      {cc.code} — {cc.name}
-                    </option>
-                  ))}
-                </select>
+                  placeholder="— None —"
+                  options={costCenters.map((cc) => ({
+                    value: cc.id,
+                    label: `${cc.code} — ${cc.name}`,
+                    keywords: `${cc.code} ${cc.name}`,
+                  }))}
+                />
               </div>
             </div>
 
@@ -1980,18 +1979,17 @@ export function HrPayrollWorkspace({
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-700">Employee *</label>
-                <select
+                <SearchableSelect
                   required
                   value={payEmpId}
-                  onChange={(e) => setPayEmpId(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                >
-                  {employees.map((e) => (
-                    <option key={e.id} value={e.id}>
-                      {e.employeeCode} — {e.fullName}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setPayEmpId(val)}
+                  placeholder="Select employee..."
+                  options={employees.map((e) => ({
+                    value: e.id,
+                    label: `${e.employeeCode} — ${e.fullName}`,
+                    keywords: `${e.employeeCode} ${e.fullName} ${e.fullNameAr ?? ""}`,
+                  }))}
+                />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-700">Type</label>
@@ -2131,18 +2129,17 @@ export function HrPayrollWorkspace({
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-700">Employee *</label>
-              <select
+              <SearchableSelect
                 required
                 value={clEmpId}
-                onChange={(e) => setClEmpId(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-              >
-                {employees.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.employeeCode} — {e.fullName}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setClEmpId(val)}
+                placeholder="Select employee..."
+                options={employees.map((e) => ({
+                  value: e.id,
+                  label: `${e.employeeCode} — ${e.fullName}`,
+                  keywords: `${e.employeeCode} ${e.fullName} ${e.fullNameAr ?? ""}`,
+                }))}
+              />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -2180,18 +2177,16 @@ export function HrPayrollWorkspace({
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-700">Cost Center</label>
-                <select
+                <SearchableSelect
                   value={clCostCenterId}
-                  onChange={(e) => setClCostCenterId(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                >
-                  <option value="">— None —</option>
-                  {costCenters.map((cc) => (
-                    <option key={cc.id} value={cc.id}>
-                      {cc.code} — {cc.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setClCostCenterId(val)}
+                  placeholder="— None —"
+                  options={costCenters.map((cc) => ({
+                    value: cc.id,
+                    label: `${cc.code} — ${cc.name}`,
+                    keywords: `${cc.code} ${cc.name}`,
+                  }))}
+                />
               </div>
             </div>
             <div>
@@ -2270,18 +2265,17 @@ export function HrPayrollWorkspace({
               <div className="flex flex-wrap items-end gap-2">
                 <div className="min-w-[220px] flex-1">
                   <label className="mb-1 block text-xs font-medium text-slate-700">Employee *</label>
-                  <select
+                  <SearchableSelect
                     required
                     value={benEmpId}
-                    onChange={(e) => setBenEmpId(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                  >
-                    {employees.map((e) => (
-                      <option key={e.id} value={e.id}>
-                        {e.employeeCode} — {e.fullName}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setBenEmpId(val)}
+                    placeholder="Select employee..."
+                    options={employees.map((e) => ({
+                      value: e.id,
+                      label: `${e.employeeCode} — ${e.fullName}`,
+                      keywords: `${e.employeeCode} ${e.fullName} ${e.fullNameAr ?? ""}`,
+                    }))}
+                  />
                 </div>
                 <button
                   type="button"

@@ -25,6 +25,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
 import { AmountInput } from "@/components/AmountInput";
+import { SearchableSelect } from "@/components/SearchableSelect";
 import {
   ActivityLogTab,
   PerformanceTab,
@@ -904,12 +905,16 @@ export default function AccountDetailPage() {
               </div>
               <div className="sm:col-span-2">
                 <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "حساب الأستاذ المرتبط" : "Ledger Chart Account"}</label>
-                <select value={editChartId} onChange={(e) => setEditChartId(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
-                  <option value="">{isAr ? "بدون ربط" : "None"}</option>
-                  {chartAccounts.map((ca) => (
-                    <option key={ca.id} value={ca.id}>{ca.code} - {isAr && ca.nameAr ? ca.nameAr : ca.name}</option>
-                  ))}
-                </select>
+                <SearchableSelect
+                  value={editChartId}
+                  onChange={(val) => setEditChartId(val)}
+                  placeholder={isAr ? "بدون ربط" : "None"}
+                  options={chartAccounts.map((ca) => ({
+                    value: ca.id,
+                    label: `${ca.code} - ${isAr && ca.nameAr ? ca.nameAr : ca.name}`,
+                    keywords: `${ca.code} ${ca.name} ${ca.nameAr ?? ""}`,
+                  }))}
+                />
               </div>
               <div className="sm:col-span-2">
                 <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "الوصف" : "Description"}</label>
@@ -982,18 +987,16 @@ export default function AccountDetailPage() {
               {showQuickTxModal === "EXPENSE" ? (
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "المورد المسجل" : "Vendor / Supplier"}</label>
-                  <select
+                  <SearchableSelect
                     value={txSupplierId}
-                    onChange={(e) => setTxSupplierId(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                  >
-                    <option value="">{isAr ? "— مورد غير مسجل —" : "— Custom / Unregistered —"}</option>
-                    {suppliers.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {isAr && s.nameAr ? s.nameAr : s.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setTxSupplierId(val)}
+                    placeholder={isAr ? "— مورد غير مسجل —" : "— Custom / Unregistered —"}
+                    options={suppliers.map((s) => ({
+                      value: s.id,
+                      label: isAr && s.nameAr ? s.nameAr : s.name,
+                      keywords: `${s.name} ${s.nameAr ?? ""}`,
+                    }))}
+                  />
                 </div>
               ) : (
                 <div>

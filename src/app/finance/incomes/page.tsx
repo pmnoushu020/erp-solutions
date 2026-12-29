@@ -6,6 +6,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
 import { AmountInput } from "@/components/AmountInput";
+import { SearchableSelect } from "@/components/SearchableSelect";
 
 interface AccountOption { id: string; name: string; nameAr: string | null; type: string; }
 interface IncomeRecord {
@@ -313,10 +314,16 @@ export default function IncomesPage() {
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "الخزينة / الحساب البنكي" : "Treasury / Bank Account"}</label>
-                <select value={treasuryAccountId} onChange={(e) => setTreasuryAccountId(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
-                  <option value="">{isAr ? "بدون ربط" : "None"}</option>
-                  {accounts.map((a) => <option key={a.id} value={a.id}>{isAr && a.nameAr ? a.nameAr : a.name}</option>)}
-                </select>
+                <SearchableSelect
+                  value={treasuryAccountId}
+                  onChange={(val) => setTreasuryAccountId(val)}
+                  placeholder={isAr ? "بدون ربط" : "None"}
+                  options={accounts.map((a) => ({
+                    value: a.id,
+                    label: isAr && a.nameAr ? a.nameAr : a.name,
+                    keywords: `${a.name} ${a.nameAr ?? ""}`,
+                  }))}
+                />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "الحالة" : "Status"}</label>

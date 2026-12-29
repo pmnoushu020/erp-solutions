@@ -20,6 +20,7 @@ import {
 import { useLanguage } from "@/components/LanguageProvider";
 import { useAuth } from "@/components/AuthProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
+import { SearchableSelect } from "@/components/SearchableSelect";
 import {
   buildEmptyPermissions,
   PERMISSION_ACTIONS,
@@ -588,22 +589,21 @@ export default function UsersAccessPage() {
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   {isAr ? "ربط بموظف مسجّل (اختياري)" : "Link to Employee Record (Optional)"}
                 </label>
-                <select
+                <SearchableSelect
                   value={employeeId}
-                  onChange={(e) => handleEmployeePick(e.target.value)}
-                  className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
-                >
-                  <option value="">
-                    {isAr ? "— مستخدم مستقل بدون ربط موظف —" : "— Standalone User (Not Linked) —"}
-                  </option>
-                  {employees
+                  onChange={(val) => handleEmployeePick(val)}
+                  placeholder={
+                    isAr ? "— مستخدم مستقل بدون ربط موظف —" : "— Standalone User (Not Linked) —"
+                  }
+                  options={employees
                     .filter((emp) => !linkedEmployeeIds.has(emp.id))
-                    .map((emp) => (
-                      <option key={emp.id} value={emp.id}>
-                        {emp.employeeCode} — {isAr && emp.fullNameAr ? emp.fullNameAr : emp.fullName}
-                      </option>
-                    ))}
-                </select>
+                    .map((emp) => ({
+                      value: emp.id,
+                      label: `${emp.employeeCode} — ${isAr && emp.fullNameAr ? emp.fullNameAr : emp.fullName}`,
+                      keywords: `${emp.employeeCode} ${emp.fullName} ${emp.fullNameAr ?? ""}`,
+                    }))}
+                  className="rounded-xs py-2 text-xs"
+                />
               </div>
 
               <div className={`grid grid-cols-1 gap-3 ${arabicEnabled ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>

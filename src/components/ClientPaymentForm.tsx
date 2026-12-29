@@ -6,6 +6,7 @@ import { Save, ArrowLeft, UserPlus, X } from "lucide-react";
 import { useLanguage } from "./LanguageProvider";
 import { useWorkspace } from "./WorkspaceProvider";
 import { AmountInput } from "./AmountInput";
+import { SearchableSelect } from "./SearchableSelect";
 import { makeMutationId, useSync } from "./SyncProvider";
 import { offlineDb } from "@/lib/offline-db";
 import {
@@ -321,49 +322,42 @@ export function ClientPaymentForm() {
                 </button>
               </div>
             </div>
-            <select
+            <SearchableSelect
               value={clientId}
-              onChange={(e) => handleClientChange(e.target.value)}
+              onChange={(val) => handleClientChange(val)}
               disabled={loadingData}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900"
-            >
-              <option value="">{t.invoices.selectClient}</option>
-              {filteredClients.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.clientCode} —{" "}
-                  {locale === "ar" && c.nameAr ? c.nameAr : c.name} (
-                  {c.type === "INDIVIDUAL"
-                    ? t.clients.individual
-                    : t.clients.business}
-                  )
-                </option>
-              ))}
-            </select>
+              placeholder={t.invoices.selectClient}
+              options={filteredClients.map((c) => ({
+                value: c.id,
+                label: `${c.clientCode} — ${locale === "ar" && c.nameAr ? c.nameAr : c.name} (${c.type === "INDIVIDUAL" ? t.clients.individual : t.clients.business})`,
+                keywords: `${c.name} ${c.nameAr ?? ""} ${c.clientCode} ${c.phone ?? ""} ${c.email ?? ""}`,
+              }))}
+              className="py-2 text-base"
+            />
           </div>
 
           <div>
             <label className="mb-2 block text-sm font-semibold text-slate-700">
               {t.creditNotes.linkedInvoice}
             </label>
-            <select
+            <SearchableSelect
               value={invoiceId}
-              onChange={(e) => handleInvoiceChange(e.target.value)}
+              onChange={(val) => handleInvoiceChange(val)}
               disabled={loadingData}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900"
-            >
-              <option value="">{t.clientPayments.selectInvoice}</option>
-              {clientInvoices.map((inv) => {
+              placeholder={t.clientPayments.selectInvoice}
+              options={clientInvoices.map((inv) => {
                 const due = Math.max(
                   0,
                   Number(inv.total) - Number(inv.paidAmount ?? 0)
                 );
-                return (
-                  <option key={inv.id} value={inv.id}>
-                    {inv.invoiceNumber} — {inv.currency} {due.toFixed(2)} due
-                  </option>
-                );
+                return {
+                  value: inv.id,
+                  label: `${inv.invoiceNumber} — ${inv.currency} ${due.toFixed(2)} due`,
+                  keywords: inv.invoiceNumber,
+                };
               })}
-            </select>
+              className="py-2 text-base"
+            />
           </div>
 
           <div>
