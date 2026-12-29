@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Plus, Trash2, CheckCircle2, Loader2, Eye, X } from "lucide-react";
+import { Plus, Pencil, Trash2, CheckCircle2, Loader2, Eye, X } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
@@ -223,6 +223,13 @@ export default function JournalEntriesPage() {
                         >
                           <Eye className="h-4 w-4" />
                         </button>
+                        <Link
+                          href={`/accounting/journal-entries/${entry.id}/edit`}
+                          className="rounded-lg border border-blue-200 bg-blue-50 p-1.5 text-blue-700 hover:bg-blue-100"
+                          title={isAr ? "تعديل القيد" : "Edit Entry"}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Link>
                         {entry.status === "DRAFT" && (
                           <button
                             type="button"
@@ -263,13 +270,22 @@ export default function JournalEntriesPage() {
                   {Number(selected.exchangeRate)})
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelected(null)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <div className="flex items-center gap-2">
+                <Link
+                  href={`/accounting/journal-entries/${selected.id}/edit`}
+                  className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  <span>{isAr ? "تعديل" : "Edit"}</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setSelected(null)}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
             {selected.description && (
