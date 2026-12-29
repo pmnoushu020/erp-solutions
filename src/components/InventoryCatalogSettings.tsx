@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Plus, Pencil, Trash2, X, Loader2 } from "lucide-react";
 import { useWorkspace } from "@/components/WorkspaceProvider";
+import { AmountInput } from "@/components/AmountInput";
 
 interface NamedItem {
   id: string;
@@ -524,13 +525,10 @@ export function UnitTemplatesManager({
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   {isAr ? "معامل التحويل" : "Conversion Factor"}
                 </label>
-                <input
-                  type="number"
-                  min={0.0001}
-                  step="any"
+                <AmountInput
                   value={conversionFactor}
                   onChange={(e) => setConversionFactor(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm"
                 />
               </div>
             </div>

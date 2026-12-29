@@ -8,6 +8,7 @@ import {
   useWorkspace,
   type InvoicingMethodValue,
 } from "@/components/WorkspaceProvider";
+import { AmountInput } from "@/components/AmountInput";
 
 export default function InvoicingSettingsPage() {
   const { t, locale } = useLanguage();
@@ -276,14 +277,10 @@ export default function InvoicingSettingsPage() {
             <label className="mb-1.5 block text-sm font-medium text-slate-700">
               {f.defaultVat}
             </label>
-            <input
-              type="number"
-              min={0}
-              max={100}
-              step="0.01"
+            <AmountInput
               value={defaultTaxRate}
               onChange={(e) => setDefaultTaxRate(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm"
             />
           </div>
 

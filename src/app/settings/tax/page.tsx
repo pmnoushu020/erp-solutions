@@ -5,6 +5,7 @@ import { Check, Globe2, Loader2, Percent, Plus } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import type { CountryZonePreset } from "@/lib/country-presets";
+import { AmountInput } from "@/components/AmountInput";
 
 interface TaxCodeItem {
   id: string;
@@ -175,14 +176,10 @@ export default function TaxSettingsPage() {
             {isAr ? "نسبة ضريبة القيمة المضافة الافتراضية (%)" : "Default Workspace VAT Rate (%)"}
           </label>
           <div className="flex items-center gap-2">
-            <input
-              type="number"
-              step="0.01"
-              min="0"
-              max="100"
+            <AmountInput
               value={defaultRate}
               onChange={(e) => setDefaultRate(e.target.value)}
-              className="w-36 rounded-xs border border-slate-300 px-3 py-2 text-xs font-mono"
+              className="w-36 rounded-xs border border-slate-300 px-3 py-2 text-end text-xs font-mono"
             />
             <Percent className="h-4 w-4 text-slate-400" />
           </div>
@@ -240,12 +237,10 @@ export default function TaxSettingsPage() {
               <option value="E">Exempt (E)</option>
               <option value="O">Out of Scope (O)</option>
             </select>
-            <input
-              type="number"
-              step="0.01"
+            <AmountInput
               value={newRate}
               onChange={(e) => setNewRate(e.target.value)}
-              className="w-20 rounded-xs border border-slate-300 px-2.5 py-1.5 text-xs"
+              className="w-20 rounded-xs border border-slate-300 px-2.5 py-1.5 text-end text-xs"
             />
             <button
               type="submit"

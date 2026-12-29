@@ -9,6 +9,7 @@ import { useWorkspace } from "@/components/WorkspaceProvider";
 import type { JournalEntryConfig } from "@/lib/accounting";
 import { InvoiceCustomFieldsInputs } from "@/components/InvoiceCustomFieldsInputs";
 import type { InvoiceCustomFieldConfig } from "@/lib/custom-fields";
+import { AmountInput } from "@/components/AmountInput";
 
 interface AccountOption {
   id: string;
@@ -389,10 +390,8 @@ export function JournalEntryForm({ entryId }: { entryId?: string }) {
               <label className="mb-1 block text-xs font-medium text-slate-700">
                 {isAr ? "سعر تحويل العملة" : "Currency Conversion Rate"}
               </label>
-              <input
-                type="number"
-                step="0.0001"
-                min="0.0001"
+              <AmountInput
+                decimals={4}
                 value={exchangeRate}
                 onChange={(e) => setExchangeRate(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
@@ -534,20 +533,14 @@ export function JournalEntryForm({ entryId }: { entryId?: string }) {
                     />
                   </td>
                   <td className="p-2">
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
+                    <AmountInput
                       value={line.debit}
                       onChange={(e) => updateLine(line.key, "debit", e.target.value)}
                       className="w-28 rounded-lg border border-slate-300 px-2.5 py-2 text-end font-mono text-xs"
                     />
                   </td>
                   <td className="p-2">
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
+                    <AmountInput
                       value={line.credit}
                       onChange={(e) => updateLine(line.key, "credit", e.target.value)}
                       className="w-28 rounded-lg border border-slate-300 px-2.5 py-2 text-end font-mono text-xs"

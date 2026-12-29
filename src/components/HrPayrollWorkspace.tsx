@@ -24,6 +24,7 @@ import {
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatDepartmentWithCode } from "@/lib/employees";
+import { AmountInput } from "@/components/AmountInput";
 import {
   BANK_COUNTRIES,
   computePayProfileTotals,
@@ -1471,25 +1472,19 @@ export function HrPayrollWorkspace({
                 <label className="mb-1 block text-xs font-medium text-slate-700">
                   {isAr ? "الراتب الأساسي" : "Basic Salary"}
                 </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
+                <AmountInput
                   value={profForm.basicSalary}
                   onChange={(e) =>
                     setProfForm({ ...profForm, basicSalary: Number(e.target.value) || 0 })
                   }
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end font-mono text-sm"
                 />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-700">
                   {isAr ? "بدل السكن" : "Housing Allowance"}
                 </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
+                <AmountInput
                   value={profForm.housingAllowance}
                   onChange={(e) =>
                     setProfForm({
@@ -1497,17 +1492,14 @@ export function HrPayrollWorkspace({
                       housingAllowance: Number(e.target.value) || 0,
                     })
                   }
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end font-mono text-sm"
                 />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-700">
                   {isAr ? "بدل النقل" : "Transport Allowance"}
                 </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
+                <AmountInput
                   value={profForm.transportAllowance}
                   onChange={(e) =>
                     setProfForm({
@@ -1515,17 +1507,14 @@ export function HrPayrollWorkspace({
                       transportAllowance: Number(e.target.value) || 0,
                     })
                   }
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end font-mono text-sm"
                 />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-700">
                   {isAr ? "بدلات أخرى" : "Other Allowances"}
                 </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
+                <AmountInput
                   value={profForm.otherAllowance}
                   onChange={(e) =>
                     setProfForm({
@@ -1533,18 +1522,14 @@ export function HrPayrollWorkspace({
                       otherAllowance: Number(e.target.value) || 0,
                     })
                   }
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end font-mono text-sm"
                 />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-700">
                   {isAr ? "نسبة التأمينات (%)" : "GOSI / Social Ins. (%)"}
                 </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  max="100"
+                <AmountInput
                   value={profForm.gosiDeductionPct}
                   onChange={(e) =>
                     setProfForm({
@@ -1552,17 +1537,14 @@ export function HrPayrollWorkspace({
                       gosiDeductionPct: Number(e.target.value) || 0,
                     })
                   }
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end font-mono text-sm"
                 />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-700">
                   {isAr ? "استقطاعات أخرى" : "Other Deductions"}
                 </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
+                <AmountInput
                   value={profForm.otherDeduction}
                   onChange={(e) =>
                     setProfForm({
@@ -1570,7 +1552,7 @@ export function HrPayrollWorkspace({
                       otherDeduction: Number(e.target.value) || 0,
                     })
                   }
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end font-mono text-sm"
                 />
               </div>
             </div>
@@ -1829,10 +1811,7 @@ export function HrPayrollWorkspace({
                             </td>
                             <td className="px-3 py-2 text-end font-mono">{gross.toFixed(2)}</td>
                             <td className="px-3 py-2 text-end">
-                              <input
-                                type="number"
-                                min="0"
-                                step="0.01"
+                              <AmountInput
                                 value={adj.overtime}
                                 onChange={(e) =>
                                   setPrAdjustments({
@@ -1845,10 +1824,7 @@ export function HrPayrollWorkspace({
                               />
                             </td>
                             <td className="px-3 py-2 text-end">
-                              <input
-                                type="number"
-                                min="0"
-                                step="0.01"
+                              <AmountInput
                                 value={adj.extraDeduction}
                                 onChange={(e) =>
                                   setPrAdjustments({
@@ -2033,14 +2009,11 @@ export function HrPayrollWorkspace({
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-700">Amount ({currency}) *</label>
-                <input
-                  type="number"
+                <AmountInput
                   required
-                  step="0.01"
-                  min="0.01"
                   value={payAmount}
                   onChange={(e) => setPayAmount(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end font-mono text-sm"
                 />
               </div>
               <div>
@@ -2189,14 +2162,11 @@ export function HrPayrollWorkspace({
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-700">Amount ({currency}) *</label>
-                <input
-                  type="number"
+                <AmountInput
                   required
-                  min="0.01"
-                  step="0.01"
                   value={clAmount}
                   onChange={(e) => setClAmount(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end font-mono text-sm"
                 />
               </div>
               <div>

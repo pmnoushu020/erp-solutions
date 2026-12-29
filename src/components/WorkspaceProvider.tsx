@@ -153,7 +153,22 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       refreshWorkspace();
     };
     window.addEventListener("erp:synced", onSync);
-    return () => window.removeEventListener("erp:synced", onSync);
+    const preventNumberWheel = (e: WheelEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        target.tagName === "INPUT" &&
+        (target as HTMLInputElement).type === "number" &&
+        document.activeElement === target
+      ) {
+        (target as HTMLInputElement).blur();
+      }
+    };
+    window.addEventListener("wheel", preventNumberWheel, { passive: true });
+    return () => {
+      window.removeEventListener("erp:synced", onSync);
+      window.removeEventListener("wheel", preventNumberWheel);
+    };
   }, [refreshWorkspace]);
 
   const countryProfile = useMemo(

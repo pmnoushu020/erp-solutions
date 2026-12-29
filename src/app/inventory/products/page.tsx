@@ -24,6 +24,7 @@ import {
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
+import { AmountInput } from "@/components/AmountInput";
 import {
   ProductFormModal,
   type ProductRecord,
@@ -727,26 +728,20 @@ export default function ProductsAndServicesPage() {
                 <label className="mb-1.5 block text-xs font-medium text-slate-700">
                   {isAr ? "الحد الأدنى للسعر" : "Min Price"}
                 </label>
-                <input
-                  type="number"
-                  min={0}
-                  step="0.01"
+                <AmountInput
                   value={draftMinPrice}
                   onChange={(e) => setDraftMinPrice(e.target.value)}
-                  className="w-full rounded-xs border border-slate-200 px-3 py-2 text-sm"
+                  className="w-full rounded-xs border border-slate-200 px-3 py-2 text-end text-sm"
                 />
               </div>
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-slate-700">
                   {isAr ? "الحد الأقصى للسعر" : "Max Price"}
                 </label>
-                <input
-                  type="number"
-                  min={0}
-                  step="0.01"
+                <AmountInput
                   value={draftMaxPrice}
                   onChange={(e) => setDraftMaxPrice(e.target.value)}
-                  className="w-full rounded-xs border border-slate-200 px-3 py-2 text-sm"
+                  className="w-full rounded-xs border border-slate-200 px-3 py-2 text-end text-sm"
                 />
               </div>
             </div>

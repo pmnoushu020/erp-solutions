@@ -19,6 +19,7 @@ import {
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
+import { AmountInput } from "@/components/AmountInput";
 
 interface ShippingOptionRecord {
   id: string;
@@ -806,10 +807,7 @@ export default function ShippingDeliverySettingsPage() {
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     {isAr ? `الرسوم (${currency})` : `Fees (${currency})`}
                   </label>
-                  <input
-                    type="number"
-                    min={0}
-                    step="0.01"
+                  <AmountInput
                     value={optFee}
                     onChange={(e) => setOptFee(e.target.value)}
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm focus:border-emerald-500 focus:outline-none"
@@ -862,11 +860,7 @@ export default function ShippingDeliverySettingsPage() {
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     {isAr ? "نسبة الضريبة %" : "Tax Rate %"}
                   </label>
-                  <input
-                    type="number"
-                    min={0}
-                    max={100}
-                    step="0.01"
+                  <AmountInput
                     value={optTaxRate}
                     onChange={(e) => setOptTaxRate(e.target.value)}
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm focus:border-emerald-500 focus:outline-none"

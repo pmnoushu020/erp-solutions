@@ -27,6 +27,7 @@ import {
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
+import { AmountInput } from "@/components/AmountInput";
 import {
   EMPTY_KIDS,
   formatDepartmentWithCode,
@@ -1848,10 +1849,7 @@ export default function ManageEmployeesPage() {
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     {isAr ? "الراتب الأساسي" : "Basic Salary"}
                   </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
+                  <AmountInput
                     value={basicSalary}
                     onChange={(e) => setBasicSalary(e.target.value)}
                     className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-end text-xs font-mono"
@@ -1861,10 +1859,7 @@ export default function ManageEmployeesPage() {
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     {isAr ? "بدل السكن" : "Housing Allowance"}
                   </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
+                  <AmountInput
                     value={housingAllowance}
                     onChange={(e) => setHousingAllowance(e.target.value)}
                     className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-end text-xs font-mono"
@@ -1874,10 +1869,7 @@ export default function ManageEmployeesPage() {
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     {isAr ? "بدل النقل / السفر" : "Travelling Allowance"}
                   </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
+                  <AmountInput
                     value={travelAllowance}
                     onChange={(e) => setTravelAllowance(e.target.value)}
                     className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-end text-xs font-mono"
@@ -1887,10 +1879,7 @@ export default function ManageEmployeesPage() {
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     {isAr ? "بدلات أخرى" : "Other Allowances"}
                   </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
+                  <AmountInput
                     value={otherAllowances}
                     onChange={(e) => setOtherAllowances(e.target.value)}
                     className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-end text-xs font-mono"

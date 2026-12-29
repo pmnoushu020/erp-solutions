@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
+import { AmountInput } from "@/components/AmountInput";
 
 export interface SupplierAttachment {
   name: string;
@@ -448,12 +449,11 @@ export function SupplierFormModal({
               <label className="mb-1 block text-xs font-semibold text-slate-700">
                 {isAr ? "الرصيد الافتتاحي" : "Opening Balance"}
               </label>
-              <input
-                type="number"
-                step="0.01"
+              <AmountInput
+                allowNegative
                 value={openingBalance}
                 onChange={(e) => setOpeningBalance(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end font-mono text-sm"
               />
             </div>
             <div>

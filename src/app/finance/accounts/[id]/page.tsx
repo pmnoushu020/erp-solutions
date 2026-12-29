@@ -24,6 +24,7 @@ import {
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
+import { AmountInput } from "@/components/AmountInput";
 import {
   ActivityLogTab,
   PerformanceTab,
@@ -899,7 +900,7 @@ export default function AccountDetailPage() {
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "الرصيد الافتتاحي" : "Opening Balance"}</label>
-                <input type="number" step="0.01" value={editOpening} onChange={(e) => setEditOpening(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm" />
+                <AmountInput allowNegative value={editOpening} onChange={(e) => setEditOpening(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm" />
               </div>
               <div className="sm:col-span-2">
                 <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "حساب الأستاذ المرتبط" : "Ledger Chart Account"}</label>
@@ -1008,7 +1009,7 @@ export default function AccountDetailPage() {
               )}
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "المبلغ" : "Amount"} *</label>
-                <input type="number" step="0.01" min="0.01" required value={txAmount} onChange={(e) => setTxAmount(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm" />
+                <AmountInput required value={txAmount} onChange={(e) => setTxAmount(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm" />
               </div>
               {showQuickTxModal === "EXPENSE" ? (
                 <div>
@@ -1022,13 +1023,13 @@ export default function AccountDetailPage() {
               ) : (
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "الضريبة %" : "VAT %"}</label>
-                  <input type="number" step="0.01" min="0" max="100" value={txTaxRate} onChange={(e) => setTxTaxRate(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm" />
+                  <AmountInput value={txTaxRate} onChange={(e) => setTxTaxRate(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm" />
                 </div>
               )}
               {showQuickTxModal === "EXPENSE" && txTaxType !== "NO_TAX" && (
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "نسبة الضريبة %" : "Tax Rate %"}</label>
-                  <input type="number" step="0.01" min="0" max="100" value={txTaxRate} onChange={(e) => setTxTaxRate(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm" />
+                  <AmountInput value={txTaxRate} onChange={(e) => setTxTaxRate(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm" />
                 </div>
               )}
               <div>

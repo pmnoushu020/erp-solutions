@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Save, ArrowLeft, UserPlus, X } from "lucide-react";
 import { useLanguage } from "./LanguageProvider";
 import { useWorkspace } from "./WorkspaceProvider";
+import { AmountInput } from "./AmountInput";
 import { makeMutationId, useSync } from "./SyncProvider";
 import { offlineDb } from "@/lib/offline-db";
 import {
@@ -383,14 +384,11 @@ export function ClientPaymentForm() {
                 {t.clientPayments.amount}{" "}
                 <span className="text-rose-500">*</span>
               </label>
-              <input
-                type="number"
-                min={0.01}
-                step="0.01"
+              <AmountInput
                 required
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end font-mono text-sm"
               />
             </div>
             <div>

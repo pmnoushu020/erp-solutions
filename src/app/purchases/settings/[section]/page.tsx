@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { ArrowLeft, Save, Loader2, CheckCircle2, Plus, Trash2 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
+import { AmountInput } from "@/components/AmountInput";
 
 const META: Record<string, { title: string; titleAr: string; desc: string; descAr: string }> = {
   invoicing: {
@@ -214,7 +215,7 @@ export default function PurchaseSettingsSectionPage() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-700">{isAr ? "نسبة الضريبة الافتراضية %" : "Default Tax Rate (%)"}</label>
-                <input type="number" min={0} max={100} step="0.01" value={Number(data.defaultTaxRate ?? 15)} onChange={(e) => setField("defaultTaxRate", Number(e.target.value) || 0)} className="w-full rounded-xs border border-slate-200 px-3 py-2 text-sm" />
+                <AmountInput value={Number(data.defaultTaxRate ?? 15)} onChange={(e) => setField("defaultTaxRate", Number(e.target.value) || 0)} className="w-full rounded-xs border border-slate-200 px-3 py-2 text-end text-sm" />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-700">{isAr ? "شروط الدفع الافتراضية (أيام)" : "Default Payment Terms (days)"}</label>

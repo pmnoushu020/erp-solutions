@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
+import { AmountInput } from "@/components/AmountInput";
 import type {
   PrefilledLineItem,
   PrefilledTemplateItem,
@@ -425,12 +426,10 @@ export default function PrefilledTemplatesPage() {
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   {isAr ? "نسبة الضريبة %" : "Tax Rate %"}
                 </label>
-                <input
-                  type="number"
-                  step="0.01"
+                <AmountInput
                   value={defaultTaxRate}
                   onChange={(e) => setDefaultTaxRate(e.target.value)}
-                  className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
+                  className="w-full rounded-xs border border-slate-300 px-3 py-2 text-end text-xs"
                 />
               </div>
               <div>
@@ -497,9 +496,7 @@ export default function PrefilledTemplatesPage() {
                       placeholder={isAr ? "وصف البند" : "Item description"}
                       className="col-span-6 rounded-xs border border-slate-300 px-2.5 py-1.5 text-xs"
                     />
-                    <input
-                      type="number"
-                      step="0.01"
+                    <AmountInput
                       value={li.qty}
                       onChange={(e) =>
                         setLineItems((prev) =>
@@ -511,9 +508,7 @@ export default function PrefilledTemplatesPage() {
                       placeholder="Qty"
                       className="col-span-2 rounded-xs border border-slate-300 px-2 py-1.5 text-end text-xs"
                     />
-                    <input
-                      type="number"
-                      step="0.01"
+                    <AmountInput
                       value={li.unitPrice}
                       onChange={(e) =>
                         setLineItems((prev) =>

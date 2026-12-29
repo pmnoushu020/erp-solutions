@@ -21,6 +21,7 @@ import {
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
+import { AmountInput } from "@/components/AmountInput";
 
 type RequisitionType = "INBOUND" | "OUTBOUND" | "TRANSFER";
 type RequisitionSource =
@@ -1349,10 +1350,7 @@ export default function ManageRequisitionsPage() {
                         <label className="mb-1 block text-[11px] font-medium text-slate-500">
                           {isAr ? "الكمية" : "Qty"}
                         </label>
-                        <input
-                          type="number"
-                          min={0.01}
-                          step="0.01"
+                        <AmountInput
                           value={item.quantity}
                           onChange={(e) =>
                             updateItemField(item.key, "quantity", e.target.value)
@@ -1364,10 +1362,7 @@ export default function ManageRequisitionsPage() {
                         <label className="mb-1 block text-[11px] font-medium text-slate-500">
                           {isAr ? "التكلفة" : "Unit Cost"}
                         </label>
-                        <input
-                          type="number"
-                          min={0}
-                          step="0.01"
+                        <AmountInput
                           value={item.unitCost}
                           onChange={(e) =>
                             updateItemField(item.key, "unitCost", e.target.value)

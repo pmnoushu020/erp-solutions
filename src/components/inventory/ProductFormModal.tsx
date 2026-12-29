@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
+import { AmountInput } from "@/components/AmountInput";
 
 export interface ItemGroupOption {
   id: string;
@@ -443,40 +444,30 @@ export function ProductFormModal({
               <label className="mb-1 block text-xs font-semibold text-slate-700">
                 {isAr ? `التكلفة (${currency})` : `Cost Price (${currency})`}
               </label>
-              <input
-                type="number"
-                min={0}
-                step="0.01"
+              <AmountInput
                 value={pCostPrice}
                 onChange={(e) => setPCostPrice(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end font-mono text-sm"
               />
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700">
                 {isAr ? `سعر البيع (${currency})` : `Selling Price (${currency})`}
               </label>
-              <input
-                type="number"
-                min={0}
-                step="0.01"
+              <AmountInput
                 value={pSellingPrice}
                 onChange={(e) => setPSellingPrice(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end font-mono text-sm"
               />
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700">
                 {isAr ? "الضريبة %" : `${taxLabel} %`}
               </label>
-              <input
-                type="number"
-                min={0}
-                max={100}
-                step="0.01"
+              <AmountInput
                 value={pTaxRate}
                 onChange={(e) => setPTaxRate(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end font-mono text-sm"
               />
             </div>
           </div>
@@ -487,26 +478,20 @@ export function ProductFormModal({
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   {isAr ? "الكمية المتوفرة" : "Stock Quantity"}
                 </label>
-                <input
-                  type="number"
-                  min={0}
-                  step="0.01"
+                <AmountInput
                   value={pStockQty}
                   onChange={(e) => setPStockQty(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end font-mono text-sm"
                 />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   {isAr ? "تنبيه انخفاض المخزون" : "Low Stock Alert"}
                 </label>
-                <input
-                  type="number"
-                  min={0}
-                  step="0.01"
+                <AmountInput
                   value={pLowStock}
                   onChange={(e) => setPLowStock(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end font-mono text-sm"
                 />
               </div>
               <div>

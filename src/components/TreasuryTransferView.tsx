@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
+import { AmountInput } from "@/components/AmountInput";
 
 type TreasuryAccountItem = {
   id: string;
@@ -347,14 +348,11 @@ export default function TreasuryTransferView({
               <label className="mb-1.5 block text-xs font-medium text-slate-600">
                 {isAr ? "المبلغ" : "Amount"}
               </label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
+              <AmountInput
                 placeholder="0.00"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-[#2b58c8]"
+                className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-end text-sm text-slate-800 outline-none focus:border-[#2b58c8]"
               />
             </div>
 

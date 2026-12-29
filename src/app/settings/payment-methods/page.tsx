@@ -5,6 +5,7 @@ import { Check, CreditCard, Loader2, Plus, Trash2, X } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import type { PaymentMethodItem } from "@/lib/system-settings";
+import { AmountInput } from "@/components/AmountInput";
 
 interface TreasuryOpt {
   id: string;
@@ -261,12 +262,10 @@ export default function PaymentMethodsSettingsPage() {
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">Fee %</label>
-                <input
-                  type="number"
-                  step="0.01"
+                <AmountInput
                   value={newFee}
                   onChange={(e) => setNewFee(e.target.value)}
-                  className="w-full rounded-xs border border-slate-300 px-3 py-2 text-xs"
+                  className="w-full rounded-xs border border-slate-300 px-3 py-2 text-end text-xs"
                 />
               </div>
             </div>

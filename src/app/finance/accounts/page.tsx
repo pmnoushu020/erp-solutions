@@ -22,6 +22,7 @@ import {
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
+import { AmountInput } from "@/components/AmountInput";
 
 interface ChartAccountOption {
   id: string;
@@ -886,9 +887,8 @@ export default function TreasuriesAccountsPage() {
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     {isAr ? "الرصيد الافتتاحي" : "Opening Balance"}
                   </label>
-                  <input
-                    type="number"
-                    step="0.01"
+                  <AmountInput
+                    allowNegative
                     value={openingBalance}
                     onChange={(e) => setOpeningBalance(e.target.value)}
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm"

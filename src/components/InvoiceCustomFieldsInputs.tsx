@@ -12,6 +12,7 @@ import {
   CalendarClock,
 } from "lucide-react";
 import { useLanguage } from "./LanguageProvider";
+import { AmountInput } from "./AmountInput";
 import {
   isFileValue,
   type CustomFieldFileValue,
@@ -136,9 +137,8 @@ export function InvoiceCustomFieldsInputs({
               )}
 
               {field.fieldType === "DECIMAL" && (
-                <input
-                  type="number"
-                  step="0.01"
+                <AmountInput
+                  allowNegative
                   value={strVal}
                   placeholder={field.placeholder ?? "0.00"}
                   onChange={(e) => onChange(field.fieldKey, e.target.value)}
@@ -151,13 +151,12 @@ export function InvoiceCustomFieldsInputs({
                   <span className="flex items-center border-e border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-600">
                     {currency}
                   </span>
-                  <input
-                    type="number"
-                    step="0.01"
+                  <AmountInput
+                    allowNegative
                     value={strVal}
                     placeholder={field.placeholder ?? "0.00"}
                     onChange={(e) => onChange(field.fieldKey, e.target.value)}
-                    className="w-full px-3 py-2 text-sm text-slate-900 focus:outline-none"
+                    className="w-full px-3 py-2 text-end text-sm text-slate-900 focus:outline-none"
                   />
                 </div>
               )}

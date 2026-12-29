@@ -19,6 +19,7 @@ import {
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
+import { AmountInput } from "@/components/AmountInput";
 
 interface SupplierOption { id: string; name: string; nameAr: string | null; }
 interface InvoiceOption { id: string; invoiceNumber: string; supplierId: string; }
@@ -413,10 +414,7 @@ export default function NewPurchaseDebitNotePage() {
                     />
                   </td>
                   <td className="p-2">
-                    <input
-                      type="number"
-                      min={0}
-                      step="0.01"
+                    <AmountInput
                       value={line.unitPrice}
                       onChange={(e) => updateLine(line.key, { unitPrice: e.target.value })}
                       placeholder="0.00"
@@ -424,10 +422,7 @@ export default function NewPurchaseDebitNotePage() {
                     />
                   </td>
                   <td className="p-2">
-                    <input
-                      type="number"
-                      min={0}
-                      step="0.01"
+                    <AmountInput
                       value={line.quantity}
                       onChange={(e) => updateLine(line.key, { quantity: e.target.value })}
                       placeholder="1"
@@ -435,11 +430,7 @@ export default function NewPurchaseDebitNotePage() {
                     />
                   </td>
                   <td className="p-2">
-                    <input
-                      type="number"
-                      min={0}
-                      max={100}
-                      step="0.01"
+                    <AmountInput
                       value={line.discount}
                       onChange={(e) => updateLine(line.key, { discount: e.target.value })}
                       placeholder="0"
@@ -556,10 +547,7 @@ export default function NewPurchaseDebitNotePage() {
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-slate-600">{isAr ? "الخصم" : "Discount"}</label>
                 <div className="flex">
-                  <input
-                    type="number"
-                    min={0}
-                    step="0.01"
+                  <AmountInput
                     value={discountValue}
                     onChange={(e) => setDiscountValue(e.target.value)}
                     className="w-24 rounded-s-lg border border-slate-300 px-3 py-2 text-xs focus:outline-none"
@@ -576,9 +564,8 @@ export default function NewPurchaseDebitNotePage() {
               </div>
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-slate-600">{isAr ? "التسوية (+/-)" : "Adjustment (+/-)"}</label>
-                <input
-                  type="number"
-                  step="0.01"
+                <AmountInput
+                  allowNegative
                   value={adjustmentAmount}
                   onChange={(e) => setAdjustmentAmount(e.target.value)}
                   className="w-32 rounded-lg border border-slate-300 px-3 py-2 text-xs focus:outline-none"
@@ -590,10 +577,7 @@ export default function NewPurchaseDebitNotePage() {
           {tab === "DEPOSIT" && (
             <div className="max-w-xs">
               <label className="mb-1.5 block text-xs font-medium text-slate-600">{isAr ? `الدفعة المقدمة (${currency})` : `Deposit (${currency})`}</label>
-              <input
-                type="number"
-                min={0}
-                step="0.01"
+              <AmountInput
                 value={depositAmount}
                 onChange={(e) => setDepositAmount(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:outline-none"
@@ -604,10 +588,7 @@ export default function NewPurchaseDebitNotePage() {
           {tab === "SHIPPING" && (
             <div className="max-w-xs">
               <label className="mb-1.5 block text-xs font-medium text-slate-600">{isAr ? `رسوم الشحن (${currency})` : `Shipping Fee (${currency})`}</label>
-              <input
-                type="number"
-                min={0}
-                step="0.01"
+              <AmountInput
                 value={shippingFee}
                 onChange={(e) => setShippingFee(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:outline-none"

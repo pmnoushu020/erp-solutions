@@ -6,6 +6,7 @@ import { Plus, Pencil, Trash2, X, Loader2, CheckCircle2, AlertCircle } from "luc
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
+import { AmountInput } from "@/components/AmountInput";
 
 interface SupplierOption { id: string; name: string; nameAr: string | null; }
 interface InvoiceOption { id: string; invoiceNumber: string; supplierId: string; }
@@ -234,7 +235,7 @@ export default function DebitNotesPage() {
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold">{isAr ? "المبلغ" : "Amount"} *</label>
-                <input type="number" min={0} step="0.01" required value={amount} onChange={(e) => setAmount(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm" />
+                <AmountInput required value={amount} onChange={(e) => setAmount(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm" />
               </div>
               <div className="sm:col-span-2">
                 <label className="mb-1 block text-xs font-semibold">{isAr ? "الوصف / البند" : "Description"}</label>

@@ -20,6 +20,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { InvoiceCustomFieldsInputs } from "@/components/InvoiceCustomFieldsInputs";
 import type { InvoiceCustomFieldConfig } from "@/lib/custom-fields";
+import { AmountInput } from "@/components/AmountInput";
 
 interface ChartAccountOption {
   id: string;
@@ -865,15 +866,12 @@ export function AssetForm({ assetId }: { assetId?: string }) {
                     <span className="text-rose-500">*</span>
                   </label>
                   <div className="flex">
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
+                    <AmountInput
                       required
                       value={purchaseCost}
                       onChange={(e) => setPurchaseCost(e.target.value)}
-                      placeholder="00.00"
-                      className="w-full rounded-s-xs border border-slate-200 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                      placeholder="0.00"
+                      className="w-full rounded-s-xs border border-slate-200 px-3 py-2.5 text-end text-sm focus:border-blue-500 focus:outline-none"
                     />
                     <select
                       value={currency}
@@ -999,14 +997,11 @@ export function AssetForm({ assetId }: { assetId?: string }) {
                     {isAr ? "قيمة الخردة" : "Salvage Value"}
                   </label>
                   <div className="flex">
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
+                    <AmountInput
                       value={salvageValue}
                       onChange={(e) => setSalvageValue(e.target.value)}
-                      placeholder="00.00"
-                      className="w-full rounded-s-xs border border-slate-200 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                      placeholder="0.00"
+                      className="w-full rounded-s-xs border border-slate-200 px-3 py-2.5 text-end text-sm focus:border-blue-500 focus:outline-none"
                     />
                     <span className="inline-flex items-center rounded-e-xs border border-s-0 border-slate-200 bg-slate-50 px-3 text-sm text-slate-500">
                       {currency}

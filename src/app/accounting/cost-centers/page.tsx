@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
+import { AmountInput } from "@/components/AmountInput";
 
 type CostCenterType =
   | "DEPARTMENT"
@@ -1135,14 +1136,11 @@ export default function CostCentersPage() {
                     <label className="mb-1 block text-xs font-medium text-slate-700">
                       {isAr ? `الحد الأقصى (${currency})` : `Budget Limit (${currency})`}
                     </label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
+                    <AmountInput
                       value={budgetLimit}
                       onChange={(e) => setBudgetLimit(e.target.value)}
                       placeholder="0.00"
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end font-mono text-sm"
                     />
                   </div>
                   <div>

@@ -8,6 +8,7 @@ import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
 import { SupplierFormModal } from "@/components/purchases/SupplierFormModal";
 import { ProductFormModal } from "@/components/inventory/ProductFormModal";
+import { AmountInput } from "@/components/AmountInput";
 import {
   PurchaseInvoiceVoucherModal,
   type VoucherInvoiceData,
@@ -706,15 +707,15 @@ export default function PurchaseInvoicesPage() {
                     </div>
                     <div className="sm:col-span-2">
                       <label className="block text-[10px] text-slate-500">{isAr ? "الكمية" : "Qty"}</label>
-                      <input type="number" min={0.01} step="0.01" value={it.quantity} onChange={(e) => setItems((prev) => prev.map((r) => (r.key === it.key ? { ...r, quantity: e.target.value } : r)))} className="w-full rounded border border-slate-300 px-2 py-1.5 text-end text-xs" />
+                      <AmountInput value={it.quantity} onChange={(e) => setItems((prev) => prev.map((r) => (r.key === it.key ? { ...r, quantity: e.target.value } : r)))} className="w-full rounded border border-slate-300 px-2 py-1.5 text-end text-xs" />
                     </div>
                     <div className="sm:col-span-2">
                       <label className="block text-[10px] text-slate-500">{isAr ? "التكلفة" : "Unit Cost"}</label>
-                      <input type="number" min={0} step="0.01" value={it.unitCost} onChange={(e) => setItems((prev) => prev.map((r) => (r.key === it.key ? { ...r, unitCost: e.target.value } : r)))} className="w-full rounded border border-slate-300 px-2 py-1.5 text-end text-xs" />
+                      <AmountInput value={it.unitCost} onChange={(e) => setItems((prev) => prev.map((r) => (r.key === it.key ? { ...r, unitCost: e.target.value } : r)))} className="w-full rounded border border-slate-300 px-2 py-1.5 text-end text-xs" />
                     </div>
                     <div className="sm:col-span-2">
                       <label className="block text-[10px] text-slate-500">{isAr ? "الضريبة %" : "VAT %"}</label>
-                      <input type="number" min={0} max={100} step="0.01" value={it.taxRate} onChange={(e) => setItems((prev) => prev.map((r) => (r.key === it.key ? { ...r, taxRate: e.target.value } : r)))} className="w-full rounded border border-slate-300 px-2 py-1.5 text-end text-xs" />
+                      <AmountInput value={it.taxRate} onChange={(e) => setItems((prev) => prev.map((r) => (r.key === it.key ? { ...r, taxRate: e.target.value } : r)))} className="w-full rounded border border-slate-300 px-2 py-1.5 text-end text-xs" />
                     </div>
                     <div className="flex justify-end sm:col-span-1">
                       <button type="button" onClick={() => setItems((prev) => (prev.length > 1 ? prev.filter((r) => r.key !== it.key) : [newItem(defaultTax)]))} className="rounded p-1.5 text-rose-500 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button>
@@ -804,7 +805,7 @@ export default function PurchaseInvoicesPage() {
                       </div>
                       <div>
                         <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "قيمة الخصم" : "Discount Value"}</label>
-                        <input type="number" min={0} step="0.01" value={discountValue} onChange={(e) => setDiscountValue(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm" />
+                        <AmountInput value={discountValue} onChange={(e) => setDiscountValue(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm" />
                       </div>
                       <div>
                         <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "وصف التسوية" : "Adjustment Label"}</label>
@@ -812,7 +813,7 @@ export default function PurchaseInvoicesPage() {
                       </div>
                       <div>
                         <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "مبلغ التسوية (+/-)" : "Adjustment (+/-)"}</label>
-                        <input type="number" step="0.01" value={adjustmentAmount} onChange={(e) => setAdjustmentAmount(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm" />
+                        <AmountInput allowNegative value={adjustmentAmount} onChange={(e) => setAdjustmentAmount(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm" />
                       </div>
                     </div>
                   )}
@@ -820,14 +821,14 @@ export default function PurchaseInvoicesPage() {
                   {optionTab === "SHIPPING" && (
                     <div className="max-w-xs">
                       <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? `رسوم الشحن (${currency})` : `Shipping Fee (${currency})`}</label>
-                      <input type="number" min={0} step="0.01" value={shippingFee} onChange={(e) => setShippingFee(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm" />
+                      <AmountInput value={shippingFee} onChange={(e) => setShippingFee(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm" />
                     </div>
                   )}
 
                   {optionTab === "DEPOSIT" && (
                     <div className="max-w-xs">
                       <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? `الدفعة المقدمة (${currency})` : `Deposit / Advance (${currency})`}</label>
-                      <input type="number" min={0} step="0.01" value={depositAmount} onChange={(e) => setDepositAmount(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm" />
+                      <AmountInput value={depositAmount} onChange={(e) => setDepositAmount(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm" />
                     </div>
                   )}
 
@@ -994,7 +995,7 @@ export default function PurchaseInvoicesPage() {
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "المبلغ" : "Amount"} *</label>
-                <input type="number" min={0.01} step="0.01" required value={payAmount} onChange={(e) => setPayAmount(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm" />
+                <AmountInput required value={payAmount} onChange={(e) => setPayAmount(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm" />
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>

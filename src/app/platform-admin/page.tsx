@@ -25,6 +25,7 @@ import {
 import { useAuth } from "@/components/AuthProvider";
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
+import { AmountInput } from "@/components/AmountInput";
 import type {
   SubscriptionPlanConfig,
   SubscriptionPreset,
@@ -1162,15 +1163,11 @@ export default function PlatformAdminPage() {
                       </option>
                     ))}
                   </select>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    max="100"
+                  <AmountInput
                     value={cTaxRate}
                     onChange={(e) => setCTaxRate(e.target.value)}
                     placeholder="Tax %"
-                    className="w-1/2 rounded-xs border border-slate-300 px-2.5 py-2 font-mono text-xs"
+                    className="w-1/2 rounded-xs border border-slate-300 px-2.5 py-2 text-end font-mono text-xs"
                   />
                 </div>
               </div>
@@ -1767,9 +1764,7 @@ export default function PlatformAdminPage() {
                       <label className="mb-1 block text-xs font-semibold text-slate-700">
                         Base Price ({mCurrency})
                       </label>
-                      <input
-                        type="number"
-                        min={0}
+                      <AmountInput
                         value={mSub.basePrice}
                         onChange={(e) =>
                           setMSub({
@@ -1777,7 +1772,7 @@ export default function PlatformAdminPage() {
                             basePrice: Math.max(0, Number(e.target.value) || 0),
                           })
                         }
-                        className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-xs"
+                        className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-end text-xs"
                       />
                     </div>
                     <div>

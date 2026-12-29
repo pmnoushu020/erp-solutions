@@ -16,6 +16,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
+import { AmountInput } from "@/components/AmountInput";
 
 type StocktakingStatus = "DRAFT" | "IN_PROGRESS" | "SETTLED";
 
@@ -945,10 +946,7 @@ export default function ManageStocktakingsPage() {
                           <label className="mb-1 block text-[11px] font-medium text-slate-500">
                             {isAr ? "كمية النظام" : "System Qty"}
                           </label>
-                          <input
-                            type="number"
-                            min={0}
-                            step="0.01"
+                          <AmountInput
                             value={item.systemQty}
                             onChange={(e) =>
                               updateItemField(
@@ -964,10 +962,7 @@ export default function ManageStocktakingsPage() {
                           <label className="mb-1 block text-[11px] font-medium text-slate-500">
                             {isAr ? "الجرد الفعلي" : "Counted Qty"}
                           </label>
-                          <input
-                            type="number"
-                            min={0}
-                            step="0.01"
+                          <AmountInput
                             value={item.countedQty}
                             onChange={(e) =>
                               updateItemField(

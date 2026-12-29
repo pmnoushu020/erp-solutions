@@ -14,6 +14,7 @@ import { useLanguage } from "./LanguageProvider";
 import { useWorkspace } from "./WorkspaceProvider";
 import { useAuth } from "./AuthProvider";
 import { SAAS_MODULE_REGISTRY } from "@/lib/modules";
+import { AmountInput } from "./AmountInput";
 
 export function WorkspaceSettings() {
   const { t, locale } = useLanguage();
@@ -276,14 +277,10 @@ export function WorkspaceSettings() {
             <label className="mb-1.5 block text-sm font-medium text-slate-700">
               {t.settings.defaultTaxRate}
             </label>
-            <input
-              type="number"
-              min={0}
-              max={100}
-              step="0.01"
+            <AmountInput
               value={defaultTaxRate}
               onChange={(e) => setDefaultTaxRate(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm"
             />
           </div>
           <div>

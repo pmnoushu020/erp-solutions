@@ -17,6 +17,7 @@ import {
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
+import { AmountInput } from "@/components/AmountInput";
 
 interface AccountOption {
   id: string;
@@ -949,10 +950,7 @@ export default function ExpensesPage() {
                       {isAr ? "المبلغ" : "Amount"} *
                     </label>
                     <div className="flex">
-                      <input
-                        type="number"
-                        min={0}
-                        step="0.01"
+                      <AmountInput
                         required
                         value={amount}
                         onChange={(e) => setAmount(e.target.value)}
@@ -1019,11 +1017,7 @@ export default function ExpensesPage() {
                     <label className="mb-1 block text-xs font-semibold text-slate-700">
                       {isAr ? "نسبة الضريبة %" : "Tax Rate (%)"}
                     </label>
-                    <input
-                      type="number"
-                      min={0}
-                      max={100}
-                      step="0.01"
+                    <AmountInput
                       disabled={
                         taxType === "NO_TAX" ||
                         taxType === "EXEMPT" ||

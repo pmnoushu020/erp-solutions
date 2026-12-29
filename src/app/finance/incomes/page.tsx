@@ -5,6 +5,7 @@ import { Plus, Pencil, Trash2, X, Loader2, CheckCircle2, AlertCircle } from "luc
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
+import { AmountInput } from "@/components/AmountInput";
 
 interface AccountOption { id: string; name: string; nameAr: string | null; type: string; }
 interface IncomeRecord {
@@ -304,11 +305,11 @@ export default function IncomesPage() {
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "المبلغ" : "Amount"} *</label>
-                <input type="number" min={0} step="0.01" required value={amount} onChange={(e) => setAmount(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm" />
+                <AmountInput required value={amount} onChange={(e) => setAmount(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm" />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "الضريبة %" : "VAT %"}</label>
-                <input type="number" min={0} max={100} step="0.01" value={taxRate} onChange={(e) => setTaxRate(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm" />
+                <AmountInput value={taxRate} onChange={(e) => setTaxRate(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm" />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">{isAr ? "الخزينة / الحساب البنكي" : "Treasury / Bank Account"}</label>

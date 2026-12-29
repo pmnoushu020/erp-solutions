@@ -15,6 +15,7 @@ import {
   Database,
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
+import { AmountInput } from "@/components/AmountInput";
 
 interface ProductsSettings {
   // Configuration
@@ -739,16 +740,12 @@ export default function ProductsSettingsPage() {
             <label className="mb-1.5 block text-xs font-medium text-slate-700">
               {isAr ? "نسبة الضريبة الافتراضية (%)" : "Default Tax Rate (%)"}
             </label>
-            <input
-              type="number"
-              min={0}
-              max={100}
-              step="0.01"
+            <AmountInput
               value={settings.defaultTaxRate}
               onChange={(e) =>
                 update("defaultTaxRate", Number(e.target.value) || 0)
               }
-              className="w-full rounded-xs border border-slate-200 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              className="w-full rounded-xs border border-slate-200 px-3 py-2 text-end text-sm focus:border-blue-500 focus:outline-none"
             />
           </div>
 
@@ -773,15 +770,12 @@ export default function ProductsSettingsPage() {
             <label className="mb-1.5 block text-xs font-medium text-slate-700">
               {isAr ? "هامش الربح الافتراضي (%)" : "Default Profit Margin (%)"}
             </label>
-            <input
-              type="number"
-              min={0}
-              step="0.01"
+            <AmountInput
               value={settings.defaultProfitMargin}
               onChange={(e) =>
                 update("defaultProfitMargin", Number(e.target.value) || 0)
               }
-              className="w-full rounded-xs border border-slate-200 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              className="w-full rounded-xs border border-slate-200 px-3 py-2 text-end text-sm focus:border-blue-500 focus:outline-none"
             />
           </div>
         </div>

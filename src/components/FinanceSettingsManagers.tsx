@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Plus, Pencil, Trash2, X, Loader2, Save } from "lucide-react";
 import { useWorkspace } from "@/components/WorkspaceProvider";
+import { AmountInput } from "@/components/AmountInput";
 
 export interface FinanceCategoryItem {
   id: string;
@@ -382,16 +383,12 @@ export function IncomeExpensesSettingsManager({
             <label className="mb-1 block text-xs font-medium text-slate-700">
               {isAr ? "الضريبة الافتراضية %" : "Default VAT (%)"}
             </label>
-            <input
-              type="number"
-              min={0}
-              max={100}
-              step="0.01"
+            <AmountInput
               value={form.defaultTaxRate}
               onChange={(e) =>
                 setField("defaultTaxRate", Number(e.target.value) || 0)
               }
-              className="w-full rounded-xs border border-slate-200 px-3 py-2 text-sm"
+              className="w-full rounded-xs border border-slate-200 px-3 py-2 text-end text-sm"
             />
           </div>
           <div>
