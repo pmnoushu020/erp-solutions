@@ -176,8 +176,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       shortcut: "F9",
       labelEn: "Purchase",
       labelAr: "مشتريات",
-      href: "/purchases/invoices?new=1",
-      modalTarget: "/purchases/invoices",
+      href: "/purchases/invoices/new",
       activeMatch: (p) => p.startsWith("/purchases/invoices"),
       allowed: can("purchases", "create"),
       colorCls: "hover:border-indigo-300 hover:bg-indigo-50/70",
@@ -2215,8 +2214,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <>
                       <span>/</span>
                       <span className="font-semibold text-emerald-700">
-                        {pathname.startsWith("/purchases/invoices")
-                          ? t.nav.purchaseInvoices
+                        {pathname === "/purchases/invoices/new"
+                          ? locale === "ar"
+                            ? "إنشاء فاتورة مشتريات"
+                            : "Create Purchase Invoice"
+                          : pathname.startsWith("/purchases/invoices")
+                            ? t.nav.purchaseInvoices
                           : pathname.startsWith("/purchases/refunds")
                             ? t.nav.purchaseRefunds
                             : pathname.startsWith("/purchases/debit-notes")
