@@ -5,8 +5,14 @@ import { round2 } from "@/lib/calculations";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
 import { ensureStarterChartOfAccounts } from "@/lib/accounting";
 import { requireAuthorizedUser } from "@/lib/auth";
-import { syncAllClientsAndReceivableAccounts } from "@/lib/client-ledger-sync";
-import { syncAllSuppliersAndPayableAccounts } from "@/lib/supplier-ledger-sync";
+import {
+  readClientLedgerLinks,
+  syncAllClientsAndReceivableAccounts,
+} from "@/lib/client-ledger-sync";
+import {
+  readSupplierLedgerLinks,
+  syncAllSuppliersAndPayableAccounts,
+} from "@/lib/supplier-ledger-sync";
 import { syncAllUnpostedTransactionsOnce } from "@/lib/erp-journal-sync";
 
 function collectDescendantIds(
@@ -41,9 +47,29 @@ function collectDescendantIds(
   return Array.from(ids);
 }
 
+function mapVoucherType(sourceType: string): { en: string; ar: string } {
+  const map: Record<string, { en: string; ar: string }> = {
+    SALES_INVOICE: { en: "Sales", ar: "مبيعات" },
+    CLIENT_PAYMENT: { en: "Receipt", ar: "سند قبض" },
+    CREDIT_NOTE: { en: "Credit Note", ar: "إشعار دائن" },
+    REFUND_RECEIPT: { en: "Refund", ar: "استرداد عميل" },
+    PURCHASE_INVOICE: { en: "Purchase", ar: "مشتريات" },
+    SUPPLIER_PAYMENT: { en: "Payment", ar: "سند صرف" },
+    PURCHASE_REFUND: { en: "Pur. Refund", ar: "استرداد مورد" },
+    DEBIT_NOTE: { en: "Debit Note", ar: "إشعار مدين" },
+    EXPENSE: { en: "Expense", ar: "مصروف" },
+    INCOME: { en: "Income", ar: "إيراد" },
+    TREASURY_TRANSFER: { en: "Contra / Transfer", ar: "تحويل" },
+    PAYROLL: { en: "Payroll", ar: "رواتب" },
+    PAY_RUN: { en: "Payroll", ar: "رواتب" },
+    MANUAL: { en: "Journal", ar: "قيد يومية" },
+  };
+  return map[sourceType.toUpperCase()] ?? { en: sourceType, ar: sourceType };
+}
+
 /**
  * GET /api/accounting/ledger?accountId=...&from=YYYY-MM-DD&to=YYYY-MM-DD&includeDrafts=false
- * Returns a focused, date-ranged ledger statement for a single selected account (or group).
+ * Returns a voucher-style Account Statement for a single selected account (or group).
  */
 export async function GET(request: NextRequest) {
   try {
@@ -107,17 +133,129 @@ export async function GET(request: NextRequest) {
     }
 
     const targetIds = collectDescendantIds(selectedAccount, accounts);
+    const targetIdSet = new Set(targetIds);
     const baseOpeningBalance = round2(
       accounts
-        .filter((a) => targetIds.includes(a.id))
+        .filter((a) => targetIdSet.has(a.id))
         .reduce((sum, a) => sum + Number(a.balance), 0)
     );
+
+    // Resolve party / bank account details if this ChartAccount maps to a Client, Supplier, or Treasury
+    let partyDetails: {
+      kind: "CLIENT" | "SUPPLIER" | "BANK" | "LEDGER";
+      code: string;
+      accountNumber: string;
+      name: string;
+      nameAr: string | null;
+      address: string | null;
+      phone: string | null;
+      taxId: string | null;
+    } = {
+      kind: "LEDGER",
+      code: selectedAccount.code,
+      accountNumber: selectedAccount.code,
+      name: selectedAccount.name,
+      nameAr: selectedAccount.nameAr,
+      address: null,
+      phone: null,
+      taxId: null,
+    };
+
+    const [clientLinks, supplierLinks, linkedTreasury] = await Promise.all([
+      Promise.resolve(readClientLedgerLinks(workspace.accountingSettings)),
+      Promise.resolve(readSupplierLedgerLinks(workspace.accountingSettings)),
+      prisma.treasuryAccount.findFirst({
+        where: { workspaceId: workspace.id, chartAccountId: selectedAccount.id },
+        select: {
+          accountCode: true,
+          name: true,
+          nameAr: true,
+          bankName: true,
+          accountNumber: true,
+          iban: true,
+        },
+      }),
+    ]);
+
+    const matchedClientId = Object.entries(clientLinks).find(
+      ([, code]) => code === selectedAccount.code
+    )?.[0];
+    const matchedSupplierId = Object.entries(supplierLinks).find(
+      ([, code]) => code === selectedAccount.code
+    )?.[0];
+
+    if (matchedClientId) {
+      const client = await prisma.client.findFirst({
+        where: { id: matchedClientId, workspaceId: workspace.id },
+        select: {
+          clientCode: true,
+          name: true,
+          nameAr: true,
+          address: true,
+          city: true,
+          phone: true,
+          vatNumber: true,
+        },
+      });
+      if (client) {
+        const fullAddr = [client.address, client.city].filter(Boolean).join(", ");
+        partyDetails = {
+          kind: "CLIENT",
+          code: selectedAccount.code,
+          accountNumber: client.clientCode,
+          name: client.name,
+          nameAr: client.nameAr,
+          address: fullAddr || null,
+          phone: client.phone,
+          taxId: client.vatNumber,
+        };
+      }
+    } else if (matchedSupplierId) {
+      const sup = await prisma.supplier.findFirst({
+        where: { id: matchedSupplierId, workspaceId: workspace.id },
+        select: {
+          supplierCode: true,
+          name: true,
+          nameAr: true,
+          address: true,
+          city: true,
+          phone: true,
+          vatNumber: true,
+        },
+      });
+      if (sup) {
+        const fullAddr = [sup.address, sup.city].filter(Boolean).join(", ");
+        partyDetails = {
+          kind: "SUPPLIER",
+          code: selectedAccount.code,
+          accountNumber: sup.supplierCode,
+          name: sup.name,
+          nameAr: sup.nameAr,
+          address: fullAddr || null,
+          phone: sup.phone,
+          taxId: sup.vatNumber,
+        };
+      }
+    } else if (linkedTreasury) {
+      partyDetails = {
+        kind: "BANK",
+        code: selectedAccount.code,
+        accountNumber:
+          linkedTreasury.accountNumber ||
+          linkedTreasury.iban ||
+          linkedTreasury.accountCode,
+        name: linkedTreasury.name,
+        nameAr: linkedTreasury.nameAr,
+        address: linkedTreasury.bankName,
+        phone: null,
+        taxId: null,
+      };
+    }
 
     const statusFilter = includeDrafts
       ? { not: "REVERSED" }
       : { equals: "POSTED" };
 
-    // Calculate prior movements strictly before `fromStr` so Opening Balance reflects From-date carry-forward
     let priorMovement = 0;
     if (fromStr) {
       const fromDate = new Date(`${fromStr}T00:00:00.000Z`);
@@ -176,6 +314,17 @@ export async function GET(request: NextRequest) {
             referenceNo: true,
             description: true,
             status: true,
+            lines: {
+              select: {
+                id: true,
+                accountId: true,
+                debit: true,
+                credit: true,
+                account: {
+                  select: { id: true, code: true, name: true, nameAr: true },
+                },
+              },
+            },
           },
         },
       },
@@ -196,6 +345,18 @@ export async function GET(request: NextRequest) {
       periodCredit = round2(periodCredit + credit);
       running = round2(running + debit - credit);
 
+      // Determine traditional Tally-style counter-account ("To ..." when Debit, "By ..." when Credit)
+      const siblingLines = line.journalEntry.lines.filter(
+        (l) => l.id !== line.id && !targetIdSet.has(l.accountId)
+      );
+      const preferredCounter =
+        debit > 0
+          ? siblingLines.find((l) => Number(l.credit) > 0) ?? siblingLines[0]
+          : siblingLines.find((l) => Number(l.debit) > 0) ?? siblingLines[0];
+
+      const vchTypeMeta = mapVoucherType(line.journalEntry.sourceType);
+      const toBy = debit > 0 ? "To" : "By";
+
       return {
         id: line.id,
         journalEntryId: line.journalEntry.id,
@@ -203,7 +364,14 @@ export async function GET(request: NextRequest) {
         entryDate: line.journalEntry.entryDate.toISOString(),
         currency: line.journalEntry.currency,
         sourceType: line.journalEntry.sourceType,
+        vchType: vchTypeMeta.en,
+        vchTypeAr: vchTypeMeta.ar,
+        vchNo: line.journalEntry.referenceNo || line.journalEntry.entryNumber,
         referenceNo: line.journalEntry.referenceNo,
+        toBy,
+        counterAccountName: preferredCounter?.account.name ?? null,
+        counterAccountNameAr: preferredCounter?.account.nameAr ?? null,
+        counterAccountCode: preferredCounter?.account.code ?? null,
         entryDescription: line.journalEntry.description,
         lineDescription: line.description,
         status: line.journalEntry.status,
@@ -241,6 +409,7 @@ export async function GET(request: NextRequest) {
         accountType: selectedAccount.accountType,
         isGroup: selectedAccount.isGroup,
         includedAccountsCount: targetIds.length,
+        partyDetails,
       },
       from: fromStr,
       to: toStr,
@@ -251,6 +420,6 @@ export async function GET(request: NextRequest) {
       transactions,
     });
   } catch (error) {
-    return handleApiError(error, "Failed to load account ledger");
+    return handleApiError(error, "Failed to load account statement");
   }
 }

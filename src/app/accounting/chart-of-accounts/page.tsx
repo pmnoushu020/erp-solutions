@@ -705,13 +705,13 @@ export default function ChartOfAccountsPage() {
                           href={`/accounting/ledger?accountId=${acc.id}`}
                           title={
                             isAr
-                              ? "عرض كشف حساب الأستاذ (من - إلى)"
-                              : "View Account Ledger (From - To)"
+                              ? "عرض كشف الحساب (من - إلى)"
+                              : "View Account Statement (From - To)"
                           }
                           className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-[11px] font-semibold text-[#2b58c8] hover:bg-blue-100"
                         >
                           <BookOpen className="h-3.5 w-3.5" />
-                          <span>{isAr ? "الأستاذ" : "Ledger"}</span>
+                          <span>{isAr ? "كشف الحساب" : "Statement"}</span>
                         </Link>
                         <button
                           type="button"
