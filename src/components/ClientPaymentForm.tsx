@@ -7,7 +7,6 @@ import {
   Save,
   ArrowLeft,
   FolderPlus,
-  X,
   CheckCircle2,
   BookOpen,
   FileText,
@@ -17,6 +16,10 @@ import { useLanguage } from "./LanguageProvider";
 import { useWorkspace } from "./WorkspaceProvider";
 import { AmountInput } from "./AmountInput";
 import { SearchableSelect } from "./SearchableSelect";
+import {
+  AccountFormModal,
+  type ChartAccountRecord,
+} from "./accounting/AccountFormModal";
 import { makeMutationId, useSync } from "./SyncProvider";
 import { offlineDb } from "@/lib/offline-db";
 import type { ClientRecord } from "./ClientForm";
@@ -32,16 +35,18 @@ interface InvoiceOption {
   client: { id: string };
 }
 
-interface ChartAccountOption {
+type ChartAccountOption = ChartAccountRecord;
+
+interface SavedLedgerReceipt {
   id: string;
-  code: string;
-  name: string;
-  nameAr: string | null;
-  accountType: string;
-  parentCode: string | null;
-  isGroup: boolean;
-  isActive: boolean;
-  description?: string | null;
+  entryNumber: string;
+  ledgerId: string;
+  ledgerCode: string;
+  ledgerName: string;
+  depositLabel: string;
+  amount: number;
+  currency: string;
+  entryDate: string;
 }
 
 interface TreasuryBankOption {
@@ -66,42 +71,12 @@ interface DepositChoice {
   treasuryId: string | null;
 }
 
-type LedgerFilterGroup =
-  | "ALL"
-  | "CLIENT"
-  | "INCOME"
-  | "CAPITAL_LIAB"
-  | "SUPPLIER_EXP"
-  | "OTHER";
-
-interface SavedLedgerReceipt {
-  id: string;
-  entryNumber: string;
-  ledgerId: string;
-  ledgerCode: string;
-  ledgerName: string;
-  depositLabel: string;
-  amount: number;
-  currency: string;
-  entryDate: string;
-}
-
-const ACCOUNT_TYPE_OPTIONS = [
-  { value: "INCOME", en: "Income / Revenue", ar: "إيرادات" },
-  { value: "LIABILITY", en: "Liability / Payable / Loan", ar: "التزامات / قروض" },
-  { value: "EQUITY", en: "Equity / Capital", ar: "حقوق الملكية / رأس المال" },
-  { value: "ASSET", en: "Asset / Receivable / Cash / Bank", ar: "أصول / ذمم مدينة / نقد / بنك" },
-  { value: "EXPENSE", en: "Expense", ar: "مصروفات" },
-];
-
 export function ClientPaymentForm() {
   const router = useRouter();
   const { t, locale } = useLanguage();
   const isAr = locale === "ar";
-  const { workspace, activeLanguages } = useWorkspace();
+  const { workspace } = useWorkspace();
   const { isOnline, dbConnected, enqueueMutation } = useSync();
-  const showArabicFields =
-    isAr || activeLanguages.some((l) => l.code === "ar");
   const companyCurrency = workspace.defaultCurrency || "SAR";
 
   const [clients, setClients] = useState<ClientRecord[]>([]);
@@ -112,7 +87,6 @@ export function ClientPaymentForm() {
     Record<string, string>
   >({});
 
-  const [ledgerFilter, setLedgerFilter] = useState<LedgerFilterGroup>("ALL");
   const [loadingData, setLoadingData] = useState(true);
 
   const [selectedLedgerId, setSelectedLedgerId] = useState("");
@@ -126,16 +100,8 @@ export function ClientPaymentForm() {
   const [referenceNo, setReferenceNo] = useState("");
   const [notes, setNotes] = useState("");
 
-  // Quick Add Ledger modal state
-  const [showAddLedger, setShowAddLedger] = useState(false);
-  const [newLedgerParentCode, setNewLedgerParentCode] = useState("4000");
-  const [newLedgerType, setNewLedgerType] = useState("INCOME");
-  const [newLedgerCode, setNewLedgerCode] = useState("");
-  const [newLedgerName, setNewLedgerName] = useState("");
-  const [newLedgerNameAr, setNewLedgerNameAr] = useState("");
-  const [newLedgerDesc, setNewLedgerDesc] = useState("");
-  const [savingLedger, setSavingLedger] = useState(false);
-  const [ledgerError, setLedgerError] = useState<string | null>(null);
+  // Quick Add Account modal (shared native Chart of Accounts form)
+  const [showAddAccount, setShowAddAccount] = useState(false);
 
   const [savedLedgerReceipt, setSavedLedgerReceipt] =
     useState<SavedLedgerReceipt | null>(null);
@@ -222,11 +188,6 @@ export function ClientPaymentForm() {
 
   const activePostingLedgers = useMemo(
     () => accounts.filter((a) => a.isActive && !a.isGroup),
-    [accounts]
-  );
-
-  const groupAccounts = useMemo(
-    () => accounts.filter((a) => a.isActive && a.isGroup),
     [accounts]
   );
 
@@ -365,53 +326,57 @@ export function ClientPaymentForm() {
     [activeDepositChoices, selectedDepositKey]
   );
 
+  const accountByCode = useMemo(
+    () => new Map(accounts.map((a) => [a.code, a])),
+    [accounts]
+  );
+
+  const treasuryLinkedChartIds = useMemo(
+    () =>
+      new Set(
+        treasuries
+          .map((tr) => tr.chartAccountId)
+          .filter((id): id is string => Boolean(id))
+      ),
+    [treasuries]
+  );
+
+  // Exclude company Cash & Bank accounts (used via Bank/Cash or Contra entries, not Receipt source)
+  const isCashOrBankAccount = useCallback(
+    (acc: ChartAccountOption) => {
+      if (treasuryLinkedChartIds.has(acc.id)) return true;
+      if (acc.code.startsWith("1101") || acc.code.startsWith("1102")) {
+        return true;
+      }
+      let cursor: string | null | undefined = acc.parentCode;
+      const visited = new Set<string>();
+      while (cursor && !visited.has(cursor)) {
+        visited.add(cursor);
+        if (cursor === "1101" || cursor === "1102") return true;
+        cursor = accountByCode.get(cursor)?.parentCode;
+      }
+      return (
+        acc.accountType === "ASSET" &&
+        /\b(cash|petty cash|bank|treasury|safe)\b/i.test(acc.name)
+      );
+    },
+    [treasuryLinkedChartIds, accountByCode]
+  );
+
   const isClientAccount = useCallback(
     (acc: ChartAccountOption) =>
       Boolean(accountToClientId[acc.id]) || acc.parentCode === "1200",
     [accountToClientId]
   );
 
-  const isSupplierOrExpenseAccount = useCallback(
-    (acc: ChartAccountOption) =>
-      acc.parentCode === "2100" ||
-      acc.code.startsWith("210") ||
-      acc.accountType === "EXPENSE",
-    []
+  const selectableAccounts = useMemo(
+    () => activePostingLedgers.filter((acc) => !isCashOrBankAccount(acc)),
+    [activePostingLedgers, isCashOrBankAccount]
   );
 
-  const filteredLedgers = useMemo(() => {
-    return activePostingLedgers.filter((acc) => {
-      if (ledgerFilter === "CLIENT") return isClientAccount(acc);
-      if (ledgerFilter === "INCOME")
-        return acc.accountType === "INCOME" || acc.accountType === "REVENUE";
-      if (ledgerFilter === "CAPITAL_LIAB")
-        return (
-          (acc.accountType === "EQUITY" || acc.accountType === "LIABILITY") &&
-          !isSupplierOrExpenseAccount(acc)
-        );
-      if (ledgerFilter === "SUPPLIER_EXP")
-        return isSupplierOrExpenseAccount(acc);
-      if (ledgerFilter === "OTHER")
-        return (
-          !isClientAccount(acc) &&
-          acc.accountType !== "INCOME" &&
-          acc.accountType !== "REVENUE" &&
-          acc.accountType !== "EQUITY" &&
-          acc.accountType !== "LIABILITY" &&
-          acc.accountType !== "EXPENSE"
-        );
-      return true;
-    });
-  }, [
-    activePostingLedgers,
-    ledgerFilter,
-    isClientAccount,
-    isSupplierOrExpenseAccount,
-  ]);
-
   const selectedLedger = useMemo(
-    () => activePostingLedgers.find((a) => a.id === selectedLedgerId) ?? null,
-    [activePostingLedgers, selectedLedgerId]
+    () => selectableAccounts.find((a) => a.id === selectedLedgerId) ?? null,
+    [selectableAccounts, selectedLedgerId]
   );
 
   const usingOfflineClientFallback =
@@ -430,124 +395,6 @@ export function ClientPaymentForm() {
     }
     return [];
   }, [invoices, linkedClientId, selectedLedgerId]);
-
-  const suggestNextCode = useCallback(
-    (parentCode: string, list: ChartAccountOption[]) => {
-      const used = new Set(list.map((a) => a.code));
-      const base = parentCode || "410";
-      const children = list
-        .filter((a) => a.parentCode === parentCode)
-        .map((a) => a.code);
-      if (children.length > 0) {
-        const last = children[children.length - 1];
-        const m = last.match(/^(.*?)(\d+)$/);
-        if (m) {
-          const prefix = m[1];
-          const len = m[2].length;
-          let seq = Number.parseInt(m[2], 10) + 1;
-          while (seq < 99999) {
-            const candidate = `${prefix}${String(seq).padStart(len, "0")}`;
-            if (!used.has(candidate)) return candidate;
-            seq += 1;
-          }
-        }
-      }
-      for (let i = 1; i < 1000; i += 1) {
-        const candidate = `${base}-${String(i).padStart(3, "0")}`;
-        if (!used.has(candidate)) return candidate;
-      }
-      return `${base}-${Date.now().toString(36).slice(-4)}`;
-    },
-    []
-  );
-
-  const openAddLedgerModal = () => {
-    const defaultParent =
-      ledgerFilter === "CLIENT"
-        ? "1200"
-        : ledgerFilter === "CAPITAL_LIAB"
-          ? "3000"
-          : ledgerFilter === "SUPPLIER_EXP"
-            ? "5000"
-            : ledgerFilter === "OTHER"
-              ? "1100"
-              : "4000";
-    const matchedParent =
-      groupAccounts.find((g) => g.code === defaultParent) ??
-      groupAccounts[0] ??
-      null;
-    const pCode = matchedParent?.code ?? "";
-    setNewLedgerParentCode(pCode);
-    setNewLedgerType(matchedParent?.accountType ?? "INCOME");
-    setNewLedgerCode(suggestNextCode(pCode, accounts));
-    setNewLedgerName("");
-    setNewLedgerNameAr("");
-    setNewLedgerDesc("");
-    setLedgerError(null);
-    setShowAddLedger(true);
-  };
-
-  const handleParentGroupChange = (nextParent: string) => {
-    setNewLedgerParentCode(nextParent);
-    const parentAcc = groupAccounts.find((g) => g.code === nextParent);
-    if (parentAcc) {
-      setNewLedgerType(parentAcc.accountType);
-    }
-    setNewLedgerCode(suggestNextCode(nextParent, accounts));
-  };
-
-  const handleCreateLedger = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newLedgerCode.trim() || !newLedgerName.trim()) {
-      setLedgerError(
-        isAr
-          ? "رمز واسم حساب الأستاذ مطلوبان."
-          : "Ledger code and name are required."
-      );
-      return;
-    }
-    setSavingLedger(true);
-    setLedgerError(null);
-    try {
-      const res = await fetch("/api/accounting/chart-of-accounts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          code: newLedgerCode.trim(),
-          name: newLedgerName.trim(),
-          nameAr: showArabicFields ? newLedgerNameAr.trim() || null : null,
-          accountType: newLedgerType,
-          parentCode: newLedgerParentCode || null,
-          accountLevel: "SUB",
-          isActive: true,
-          description: newLedgerDesc.trim() || null,
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        setLedgerError(
-          json.error ||
-            (isAr ? "تعذر إنشاء حساب الأستاذ." : "Failed to create ledger.")
-        );
-        return;
-      }
-
-      const createdId = json.account?.id as string | undefined;
-      await fetchData();
-      setLedgerFilter("ALL");
-      if (createdId) {
-        setSelectedLedgerId(createdId);
-      }
-      setInvoiceId("");
-      setShowAddLedger(false);
-    } catch {
-      setLedgerError(
-        isAr ? "خطأ في الاتصال بالخادم." : "Network error creating ledger."
-      );
-    } finally {
-      setSavingLedger(false);
-    }
-  };
 
   const handleLedgerChange = (nextId: string) => {
     setSelectedLedgerId(nextId);
@@ -918,54 +765,23 @@ export function ClientPaymentForm() {
 
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {/* Ledger / Client Selection */}
+            {/* Account Selection */}
             <div>
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <label className="text-sm font-semibold text-slate-700">
-                  {isAr
-                    ? "حساب الأستاذ / العميل"
-                    : "Ledger / Client Account"}{" "}
+                  {isAr ? "الحساب" : "Account"}{" "}
                   <span className="text-rose-500">*</span>
                 </label>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {!usingOfflineClientFallback && (
-                    <div className="inline-flex flex-wrap rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs font-semibold">
-                      {(
-                        [
-                          { id: "ALL", en: "All", ar: "الكل" },
-                          { id: "CLIENT", en: "Client", ar: "عميل" },
-                          { id: "INCOME", en: "Income", ar: "إيراد" },
-                          { id: "CAPITAL_LIAB", en: "Capital / Liab", ar: "رأسمال/التزام" },
-                          { id: "SUPPLIER_EXP", en: "Supplier / Exp", ar: "مورد/مصروف" },
-                          { id: "OTHER", en: "Other", ar: "أخرى" },
-                        ] as const
-                      ).map((tab) => (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          onClick={() => setLedgerFilter(tab.id)}
-                          className={`rounded-md px-2 py-1 transition ${
-                            ledgerFilter === tab.id
-                              ? "bg-slate-900 text-white"
-                              : "text-slate-700 hover:text-slate-900"
-                          }`}
-                        >
-                          {isAr ? tab.ar : tab.en}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  {isOnline && dbConnected && (
-                    <button
-                      type="button"
-                      onClick={openAddLedgerModal}
-                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 cursor-pointer"
-                    >
-                      <FolderPlus className="h-3.5 w-3.5" />
-                      <span>{isAr ? "+ إضافة حساب أستاذ" : "+ Add Ledger"}</span>
-                    </button>
-                  )}
-                </div>
+                {isOnline && dbConnected && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAddAccount(true)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+                  >
+                    <FolderPlus className="h-3.5 w-3.5" />
+                    <span>{isAr ? "+ إضافة حساب" : "+ Add Account"}</span>
+                  </button>
+                )}
               </div>
 
               {usingOfflineClientFallback ? (
@@ -992,10 +808,10 @@ export function ClientPaymentForm() {
                   disabled={loadingData}
                   placeholder={
                     isAr
-                      ? "ابحث باسم أو رمز حساب الأستاذ / العميل..."
-                      : "Search any ledger or client account..."
+                      ? "ابحث باسم أو رمز الحساب..."
+                      : "Search any account..."
                   }
-                  options={filteredLedgers.map((acc) => {
+                  options={selectableAccounts.map((acc) => {
                     const clientTag = isClientAccount(acc)
                       ? isAr
                         ? "عميل"
@@ -1232,158 +1048,20 @@ export function ClientPaymentForm() {
         </div>
       </form>
 
-      {/* Quick Add Ledger Modal */}
-      {showAddLedger && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-          <form
-            onSubmit={handleCreateLedger}
-            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl"
-          >
-            <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-lg font-bold text-slate-900">
-                  {isAr ? "إضافة حساب أستاذ جديد" : "Add New Ledger"}
-                </h3>
-                <p className="text-xs text-slate-500">
-                  {isAr
-                    ? "يتم إضافته في دليل الحسابات (وإذا كان تحت الذمم المدينة يُنشأ له عميل مرتبط تلقائياً)."
-                    : "Creates a ledger in Chart of Accounts (selecting Accounts Receivable also links a Client automatically)."}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAddLedger(false)}
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            {ledgerError && (
-              <div className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-                {ledgerError}
-              </div>
-            )}
-
-            <div className="space-y-3.5">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {isAr ? "تحت المجموعة (الحساب الرئيسي)" : "Under Parent Group"}
-                </label>
-                <SearchableSelect
-                  value={newLedgerParentCode}
-                  onChange={(val) => handleParentGroupChange(val)}
-                  placeholder={isAr ? "اختر المجموعة..." : "Select parent group..."}
-                  options={groupAccounts.map((g) => ({
-                    value: g.code,
-                    label: `${g.code} — ${isAr && g.nameAr ? g.nameAr : g.name} (${g.accountType})`,
-                    keywords: `${g.code} ${g.name} ${g.nameAr ?? ""} ${g.accountType}`,
-                  }))}
-                  className="py-2 text-sm"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    {isAr ? "رمز الحساب *" : "Ledger Code *"}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={newLedgerCode}
-                    onChange={(e) => setNewLedgerCode(e.target.value)}
-                    placeholder="e.g. 4105"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    {isAr ? "تصنيف الحساب *" : "Account Type *"}
-                  </label>
-                  <select
-                    value={newLedgerType}
-                    onChange={(e) => setNewLedgerType(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                  >
-                    {ACCOUNT_TYPE_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {isAr ? opt.ar : opt.en}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {isAr ? "اسم حساب الأستاذ *" : "Ledger Name *"}
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newLedgerName}
-                  onChange={(e) => setNewLedgerName(e.target.value)}
-                  placeholder="e.g. Rental Income / Owner Capital / Client Name"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-
-              {showArabicFields && (
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    الاسم بالعربية (اختياري)
-                  </label>
-                  <input
-                    type="text"
-                    value={newLedgerNameAr}
-                    onChange={(e) => setNewLedgerNameAr(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
-              )}
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {isAr ? "الوصف (اختياري)" : "Description (Optional)"}
-                </label>
-                <input
-                  type="text"
-                  value={newLedgerDesc}
-                  onChange={(e) => setNewLedgerDesc(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-            </div>
-
-            <div className="mt-5 flex justify-end gap-2 border-t border-slate-100 pt-4">
-              <button
-                type="button"
-                onClick={() => setShowAddLedger(false)}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                {t.common.cancel}
-              </button>
-              <button
-                type="submit"
-                disabled={savingLedger}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60 cursor-pointer"
-              >
-                <FolderPlus className="h-3.5 w-3.5" />
-                <span>
-                  {savingLedger
-                    ? isAr
-                      ? "جاري الحفظ..."
-                      : "Creating..."
-                    : isAr
-                      ? "حفظ واختيار الحساب"
-                      : "Save & Select Ledger"}
-                </span>
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <AccountFormModal
+        open={showAddAccount}
+        accounts={accounts}
+        preset={{ accountType: "ASSET", accountLevel: "SUB" }}
+        onClose={() => setShowAddAccount(false)}
+        onSaved={async (createdAcc) => {
+          await fetchData();
+          if (!createdAcc.isGroup) {
+            setSelectedLedgerId(createdAcc.id);
+            setInvoiceId("");
+            setSavedLedgerReceipt(null);
+          }
+        }}
+      />
     </>
   );
 }
