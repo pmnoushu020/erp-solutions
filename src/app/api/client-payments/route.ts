@@ -222,7 +222,8 @@ export async function POST(request: NextRequest) {
       return created;
     });
 
-    await syncClientPaymentJournal(workspace.id, clientPayment.id);
+    const depositAccountId = cleanOptionalString(body.depositAccountId);
+    await syncClientPaymentJournal(workspace.id, clientPayment.id, depositAccountId);
     if (invoiceId) {
       await syncSalesInvoiceJournal(workspace.id, invoiceId);
     }

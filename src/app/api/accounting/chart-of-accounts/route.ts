@@ -5,6 +5,7 @@ import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
 import { ensureStarterChartOfAccounts } from "@/lib/accounting";
 import { requireAuthorizedUser } from "@/lib/auth";
 import {
+  readClientLedgerLinks,
   syncAllClientsAndReceivableAccounts,
   syncReceivableAccountCreated,
 } from "@/lib/client-ledger-sync";
@@ -23,12 +24,21 @@ export async function GET() {
     await syncAllClientsAndReceivableAccounts(workspace.id);
     await syncAllSuppliersAndPayableAccounts(workspace.id);
 
-    const accounts = await prisma.chartAccount.findMany({
-      where: { workspaceId: workspace.id },
-      orderBy: [{ code: "asc" }],
-    });
+    const [accounts, ws] = await Promise.all([
+      prisma.chartAccount.findMany({
+        where: { workspaceId: workspace.id },
+        orderBy: [{ code: "asc" }],
+      }),
+      prisma.workspace.findUnique({
+        where: { id: workspace.id },
+        select: { accountingSettings: true },
+      }),
+    ]);
 
-    return NextResponse.json({ accounts });
+    return NextResponse.json({
+      accounts,
+      clientLedgerLinks: readClientLedgerLinks(ws?.accountingSettings),
+    });
   } catch (error) {
     return handleApiError(error, "Failed to load chart of accounts");
   }

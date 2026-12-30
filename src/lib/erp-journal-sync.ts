@@ -32,6 +32,7 @@ export interface ErpJournalLinks {
   transfers: Record<string, string>;
   purchaseRefunds: Record<string, string>;
   debitNotes: Record<string, string>;
+  clientPaymentDepositAccounts?: Record<string, string>;
   backfilledV1?: boolean;
 }
 
@@ -92,6 +93,9 @@ export function readErpJournalLinks(raw: unknown): ErpJournalLinks {
     transfers: normalizeMap(rawLinks.transfers),
     purchaseRefunds: normalizeMap(rawLinks.purchaseRefunds),
     debitNotes: normalizeMap(rawLinks.debitNotes),
+    clientPaymentDepositAccounts: normalizeMap(
+      rawLinks.clientPaymentDepositAccounts
+    ),
     backfilledV1: rawLinks.backfilledV1 === true,
   };
 }
@@ -531,7 +535,8 @@ export async function syncSalesInvoiceJournal(
 
 export async function syncClientPaymentJournal(
   workspaceId: string,
-  paymentId: string
+  paymentId: string,
+  explicitDepositAccountId?: string | null
 ) {
   const pay = await prisma.clientPayment.findFirst({
     where: { id: paymentId, workspaceId },
@@ -539,11 +544,36 @@ export async function syncClientPaymentJournal(
   });
   if (!pay) return null;
 
-  const lookup = await resolveAccountLookup(workspaceId);
+  let lookup = await resolveAccountLookup(workspaceId);
+  const existingLinks = readErpJournalLinks(lookup.accountingSettings);
+  const cleanedDepositId =
+    typeof explicitDepositAccountId === "string" && explicitDepositAccountId.trim()
+      ? explicitDepositAccountId.trim()
+      : existingLinks.clientPaymentDepositAccounts?.[pay.id] || null;
+
+  if (
+    typeof explicitDepositAccountId === "string" &&
+    explicitDepositAccountId.trim() &&
+    existingLinks.clientPaymentDepositAccounts?.[pay.id] !==
+      explicitDepositAccountId.trim()
+  ) {
+    existingLinks.clientPaymentDepositAccounts = {
+      ...(existingLinks.clientPaymentDepositAccounts ?? {}),
+      [pay.id]: explicitDepositAccountId.trim(),
+    };
+    await saveErpJournalLinks(workspaceId, existingLinks);
+    lookup = await resolveAccountLookup(workspaceId);
+  }
+
   const settings = readAccountingSettings(lookup.accountingSettings);
   const amount = round2(Math.max(0, Number(pay.amount)));
   const clientAcc = lookup.pickClientAccount(pay.clientId);
-  const treasuryAcc = lookup.pickTreasuryAccount(null, pay.paymentMethod);
+  const explicitAcc = cleanedDepositId
+    ? lookup.accountsById.get(cleanedDepositId)
+    : undefined;
+  const treasuryAcc =
+    (explicitAcc && !explicitAcc.isGroup ? explicitAcc : undefined) ??
+    lookup.pickTreasuryAccount(null, pay.paymentMethod);
 
   const canPost =
     pay.status === "COMPLETED" &&

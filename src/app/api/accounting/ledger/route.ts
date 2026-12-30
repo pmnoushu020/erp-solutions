@@ -59,6 +59,8 @@ function mapVoucherType(sourceType: string): { en: string; ar: string } {
     DEBIT_NOTE: { en: "Debit Note", ar: "إشعار مدين" },
     EXPENSE: { en: "Expense", ar: "مصروف" },
     INCOME: { en: "Income", ar: "إيراد" },
+    RECEIPT: { en: "Receipt", ar: "سند قبض" },
+    PAYMENT: { en: "Payment", ar: "سند صرف" },
     TREASURY_TRANSFER: { en: "Contra / Transfer", ar: "تحويل" },
     PAYROLL: { en: "Payroll", ar: "رواتب" },
     PAY_RUN: { en: "Payroll", ar: "رواتب" },
