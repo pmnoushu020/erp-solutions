@@ -19,6 +19,7 @@ import { useLanguage } from "./LanguageProvider";
 import { useWorkspace } from "./WorkspaceProvider";
 import { AmountInput } from "./AmountInput";
 import { SearchableSelect } from "./SearchableSelect";
+import { TaxRateSelector } from "./TaxRateSelector";
 import { makeMutationId, useSync } from "./SyncProvider";
 import { offlineDb } from "@/lib/offline-db";
 import {
@@ -192,6 +193,7 @@ export function CreditNoteForm() {
   const handleInvoiceChange = async (nextInvId: string) => {
     setInvoiceId(nextInvId);
     if (!nextInvId) return;
+    taxEditedRef.current = true;
     const found = invoices.find((i) => i.id === nextInvId);
     if (found) {
       if (!clientId) setClientId(found.client.id);
@@ -260,6 +262,15 @@ export function CreditNoteForm() {
       })),
     [rows]
   );
+
+  const taxEditedRef = useRef(false);
+
+  useEffect(() => {
+    if (taxEditedRef.current) return;
+    const nextTax = String(Number(workspace.defaultTaxRate ?? 15));
+    setDefaultTaxRate(nextTax);
+    setRows((prev) => prev.map((row) => ({ ...row, taxRate: nextTax })));
+  }, [workspace.defaultTaxRate]);
 
   const totals = useMemo(
     () =>
@@ -582,12 +593,14 @@ export function CreditNoteForm() {
             </div>
             <div>
               <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                {t.invoices.defaultVat}
+                {taxLabel === "VAT" ? t.invoices.defaultVat : `Default ${taxLabel} %`}
               </label>
-              <AmountInput
+              <TaxRateSelector
                 value={defaultTaxRate}
-                onValueChange={handleDefaultTaxChange}
-                className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-end text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                onChange={(val) => {
+                  taxEditedRef.current = true;
+                  handleDefaultTaxChange(val);
+                }}
               />
             </div>
           </div>
@@ -642,7 +655,7 @@ export function CreditNoteForm() {
                 <th className="w-28 pb-2.5 px-2 text-end">
                   {t.invoices.discount}
                 </th>
-                <th className="w-24 pb-2.5 px-2 text-end">
+                <th className="w-32 pb-2.5 px-2 text-end">
                   {taxLabel === "VAT" ? t.invoices.vatPct : `${taxLabel} %`}
                 </th>
                 <th className="w-36 pb-2.5 px-2 text-end">
@@ -709,12 +722,13 @@ export function CreditNoteForm() {
                       />
                     </td>
                     <td className="py-2.5 px-2">
-                      <AmountInput
+                      <TaxRateSelector
+                        compact
                         value={row.taxRate}
-                        onChange={(e) =>
-                          updateRow(row.key, "taxRate", e.target.value)
-                        }
-                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-end font-mono text-sm focus:border-emerald-500 focus:outline-none"
+                        onChange={(val) => {
+                          taxEditedRef.current = true;
+                          updateRow(row.key, "taxRate", val);
+                        }}
                       />
                     </td>
                     <td className="whitespace-nowrap py-2.5 px-2 text-end font-semibold text-slate-800">

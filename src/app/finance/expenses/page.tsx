@@ -112,7 +112,7 @@ const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
 
 export default function ExpensesPage() {
   const { t, locale } = useLanguage();
-  const { workspace, activeCurrencies, arabicEnabled } = useWorkspace();
+  const { workspace, activeCurrencies, arabicEnabled, taxLabel, activeTaxSlabs } = useWorkspace();
   const isAr = locale === "ar";
   const defaultCurrency = workspace.defaultCurrency || "SAR";
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -229,7 +229,8 @@ export default function ExpensesPage() {
     setAmount("0");
     setCurrency(defaultCurrency);
     setTaxType("EXCLUSIVE");
-    setTaxCode(defaultTaxRate === 15 ? "VAT_15" : "CUSTOM");
+    const matchedSlab = taxCodes.find((tc) => Math.abs(Number(tc.rate) - defaultTaxRate) < 0.001);
+    setTaxCode(matchedSlab ? matchedSlab.id : `RATE_${defaultTaxRate}`);
     setTaxRate(String(defaultTaxRate));
     setExpenseDate(new Date().toISOString().slice(0, 10));
     setPaymentMethod("BANK_TRANSFER");
@@ -271,22 +272,27 @@ export default function ExpensesPage() {
 
   const handleTaxPresetChange = (preset: string) => {
     setTaxCode(preset);
-    if (preset === "VAT_15") {
-      setTaxRate("15");
-      if (taxType === "NO_TAX" || taxType === "EXEMPT" || taxType === "ZERO_RATED") {
-        setTaxType("EXCLUSIVE");
-      }
-    } else if (preset === "VAT_5") {
-      setTaxRate("5");
-      if (taxType === "NO_TAX" || taxType === "EXEMPT" || taxType === "ZERO_RATED") {
-        setTaxType("EXCLUSIVE");
-      }
-    } else if (preset === "ZERO") {
+    if (preset === "ZERO") {
       setTaxRate("0");
-    } else {
-      const found = taxCodes.find((tc) => tc.id === preset);
-      if (found) {
-        setTaxRate(String(Number(found.rate)));
+      return;
+    }
+    if (preset === "CUSTOM") {
+      return;
+    }
+    if (preset.startsWith("RATE_")) {
+      const rateVal = preset.slice(5);
+      setTaxRate(rateVal);
+      if (Number(rateVal) > 0 && (taxType === "NO_TAX" || taxType === "EXEMPT" || taxType === "ZERO_RATED")) {
+        setTaxType("EXCLUSIVE");
+      }
+      return;
+    }
+    const found = taxCodes.find((tc) => tc.id === preset);
+    if (found) {
+      const rateNum = Number(found.rate);
+      setTaxRate(String(rateNum));
+      if (rateNum > 0 && (taxType === "NO_TAX" || taxType === "EXEMPT" || taxType === "ZERO_RATED")) {
+        setTaxType("EXCLUSIVE");
       }
     }
   };
@@ -295,8 +301,8 @@ export default function ExpensesPage() {
     setTaxType(nextType);
     if (nextType === "NO_TAX" || nextType === "EXEMPT" || nextType === "ZERO_RATED") {
       setTaxRate("0");
-    } else if (Number(taxRate) === 0 && taxCode === "VAT_15") {
-      setTaxRate("15");
+    } else if (Number(taxRate) === 0 && taxCode !== "ZERO") {
+      setTaxRate(String(defaultTaxRate));
     }
   };
 
@@ -1002,14 +1008,28 @@ export default function ExpensesPage() {
                       }
                       className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm disabled:bg-slate-100"
                     >
-                      <option value="VAT_15">VAT 15%</option>
-                      <option value="VAT_5">VAT 5%</option>
-                      <option value="ZERO">Zero (0%)</option>
-                      {taxCodes.map((tc) => (
-                        <option key={tc.id} value={tc.id}>
-                          {isAr && tc.nameAr ? tc.nameAr : tc.name} ({Number(tc.rate)}%)
-                        </option>
-                      ))}
+                      {taxCodes.length > 0
+                        ? taxCodes.map((tc) => (
+                            <option key={tc.id} value={tc.id}>
+                              {isAr && tc.nameAr ? tc.nameAr : tc.name} ({Number(tc.rate)}%)
+                            </option>
+                          ))
+                        : activeTaxSlabs.map((slab) => (
+                            <option key={`slab-${slab.id}-${slab.rate}`} value={`RATE_${slab.rate}`}>
+                              {isAr && slab.nameAr ? slab.nameAr : slab.name} ({slab.rate}%)
+                            </option>
+                          ))}
+                      {!taxCodes.some((tc) => Math.abs(Number(tc.rate) - defaultTaxRate) < 0.001) &&
+                        (taxCodes.length > 0 ||
+                          !activeTaxSlabs.some((s) => Math.abs(Number(s.rate) - defaultTaxRate) < 0.001)) && (
+                          <option value={`RATE_${defaultTaxRate}`}>
+                            {taxLabel} {defaultTaxRate}% ({isAr ? "افتراضي" : "Default"})
+                          </option>
+                        )}
+                      {!taxCodes.some((tc) => Number(tc.rate) === 0) &&
+                        (taxCodes.length > 0 || !activeTaxSlabs.some((s) => Number(s.rate) === 0)) && (
+                          <option value="ZERO">{isAr ? "صفري (0%)" : "Zero (0%)"}</option>
+                        )}
                       <option value="CUSTOM">{isAr ? "نسبة مخصصة" : "Custom Rate %"}</option>
                     </select>
                   </div>

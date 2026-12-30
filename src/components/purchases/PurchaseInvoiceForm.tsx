@@ -23,6 +23,7 @@ import { SupplierFormModal } from "@/components/purchases/SupplierFormModal";
 import { ProductFormModal } from "@/components/inventory/ProductFormModal";
 import { AmountInput } from "@/components/AmountInput";
 import { SearchableSelect } from "@/components/SearchableSelect";
+import { TaxRateSelector } from "@/components/TaxRateSelector";
 
 export interface PurchaseAttachment {
   name: string;
@@ -101,6 +102,7 @@ interface DraftItem {
   quantity: string;
   unitCost: string;
   taxRate: string;
+  taxEdited?: boolean;
 }
 
 interface SavedInvoiceSummary {
@@ -121,6 +123,7 @@ function newDraftItem(defaultTax: number): DraftItem {
     quantity: "1",
     unitCost: "0",
     taxRate: String(defaultTax),
+    taxEdited: false,
   };
 }
 
@@ -142,7 +145,7 @@ export function PurchaseInvoiceForm({
 }) {
   const router = useRouter();
   const { t, locale } = useLanguage();
-  const { workspace } = useWorkspace();
+  const { workspace, taxLabel, loading: workspaceLoading } = useWorkspace();
   const isAr = locale === "ar";
   const currency = workspace.defaultCurrency || "SAR";
   const defaultTax = Number(workspace.defaultTaxRate ?? 15);
@@ -228,9 +231,20 @@ export function PurchaseInvoiceForm({
           quantity: String(Number(it.quantity)),
           unitCost: String(Number(it.unitCost)),
           taxRate: String(Number(it.taxRate)),
+          taxEdited: true,
         }))
       : [newDraftItem(defaultTax)]
   );
+
+  useEffect(() => {
+    if (!editingInvoice && !workspaceLoading) {
+      setItems((prev) =>
+        prev.map((r) =>
+          r.taxEdited || r.productId ? r : { ...r, taxRate: String(defaultTax) }
+        )
+      );
+    }
+  }, [editingInvoice, workspaceLoading, defaultTax]);
 
   const [showSupplierModal, setShowSupplierModal] = useState(false);
   const [showProductModal, setShowProductModal] = useState(false);
@@ -707,8 +721,8 @@ export function PurchaseInvoiceForm({
                 <th className="pb-2.5 px-2 text-end w-[13%]">
                   {isAr ? "التكلفة" : "Unit Cost"}
                 </th>
-                <th className="pb-2.5 px-2 text-end w-[9%]">
-                  {isAr ? "الضريبة %" : "VAT %"}
+                <th className="pb-2.5 px-2 text-end w-[14%]">
+                  {isAr ? "الضريبة %" : `${taxLabel} %`}
                 </th>
                 <th className="pb-2.5 ps-2 text-end w-[11%]">
                   {isAr ? "الإجمالي" : "Total (Incl. VAT)"}
@@ -812,18 +826,18 @@ export function PurchaseInvoiceForm({
                       />
                     </td>
                     <td className="py-2.5 px-2">
-                      <AmountInput
+                      <TaxRateSelector
+                        compact
                         value={it.taxRate}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           setItems((prev) =>
                             prev.map((r) =>
                               r.key === it.key
-                                ? { ...r, taxRate: e.target.value }
+                                ? { ...r, taxRate: val, taxEdited: true }
                                 : r
                             )
                           )
                         }
-                        className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-end font-mono text-sm"
                       />
                     </td>
                     <td className="py-2.5 ps-2 text-end font-mono text-sm font-semibold text-slate-900">

@@ -208,7 +208,7 @@ const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
 export function AssetForm({ assetId }: { assetId?: string }) {
   const router = useRouter();
   const { locale, t } = useLanguage();
-  const { workspace, activeCurrencies } = useWorkspace();
+  const { workspace, activeCurrencies, taxLabel, activeTaxSlabs } = useWorkspace();
   const isAr = locale === "ar";
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -920,14 +920,33 @@ export function AssetForm({ assetId }: { assetId?: string }) {
                     className="w-full rounded-xs border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700"
                   >
                     <option value="">{isAr ? "يرجى الاختيار" : "Please Select"}</option>
-                    <option value="VAT_15">VAT 15%</option>
+                    {taxCodes.length > 0
+                      ? taxCodes.map((tc) => (
+                          <option key={tc.id} value={tc.name}>
+                            {isAr && tc.nameAr ? tc.nameAr : tc.name} ({Number(tc.rate)}%)
+                          </option>
+                        ))
+                      : activeTaxSlabs.map((slab) => (
+                          <option key={`t1-${slab.id}-${slab.rate}`} value={slab.name}>
+                            {isAr && slab.nameAr ? slab.nameAr : slab.name} ({slab.rate}%)
+                          </option>
+                        ))}
+                    {!taxCodes.some(
+                      (tc) =>
+                        Math.abs(Number(tc.rate) - Number(workspace.defaultTaxRate ?? 15)) < 0.001
+                    ) &&
+                      (taxCodes.length > 0 ||
+                        !activeTaxSlabs.some(
+                          (s) =>
+                            Math.abs(Number(s.rate) - Number(workspace.defaultTaxRate ?? 15)) < 0.001
+                        )) && (
+                        <option value="DEFAULT">
+                          {taxLabel} {Number(workspace.defaultTaxRate ?? 15)}% (
+                          {isAr ? "افتراضي" : "Default"})
+                        </option>
+                      )}
                     <option value="ZERO">Zero Rated (0%)</option>
                     <option value="EXEMPT">Exempt (0%)</option>
-                    {taxCodes.map((tc) => (
-                      <option key={tc.id} value={tc.name}>
-                        {isAr && tc.nameAr ? tc.nameAr : tc.name} ({Number(tc.rate)}%)
-                      </option>
-                    ))}
                   </select>
                 </div>
                 <div>
@@ -940,8 +959,18 @@ export function AssetForm({ assetId }: { assetId?: string }) {
                     className="w-full rounded-xs border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700"
                   >
                     <option value="">{isAr ? "يرجى الاختيار" : "Please Select"}</option>
-                    <option value="VAT_15">VAT 15%</option>
-                    <option value="WHT_5">Withholding Tax 5%</option>
+                    {taxCodes.length > 0
+                      ? taxCodes.map((tc) => (
+                          <option key={`t2-${tc.id}`} value={tc.name}>
+                            {isAr && tc.nameAr ? tc.nameAr : tc.name} ({Number(tc.rate)}%)
+                          </option>
+                        ))
+                      : activeTaxSlabs.map((slab) => (
+                          <option key={`t2-${slab.id}-${slab.rate}`} value={slab.name}>
+                            {isAr && slab.nameAr ? slab.nameAr : slab.name} ({slab.rate}%)
+                          </option>
+                        ))}
+                    <option value="WHT_5">Withholding Tax</option>
                     <option value="ZERO">Zero Rated (0%)</option>
                   </select>
                 </div>

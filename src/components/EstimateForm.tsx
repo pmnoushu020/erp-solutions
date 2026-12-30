@@ -19,6 +19,7 @@ import { useLanguage } from "./LanguageProvider";
 import { useWorkspace } from "./WorkspaceProvider";
 import { AmountInput } from "./AmountInput";
 import { SearchableSelect } from "./SearchableSelect";
+import { TaxRateSelector } from "./TaxRateSelector";
 import { makeMutationId, useSync } from "./SyncProvider";
 import { offlineDb } from "@/lib/offline-db";
 import {
@@ -155,7 +156,17 @@ export function EstimateForm() {
     if (found) applyClientDefaults(found);
   };
 
+  const taxEditedRef = useRef(false);
+
+  useEffect(() => {
+    if (taxEditedRef.current) return;
+    const nextTax = String(Number(workspace.defaultTaxRate ?? 15));
+    setDefaultTaxRate(nextTax);
+    setRows((prev) => prev.map((row) => ({ ...row, taxRate: nextTax })));
+  }, [workspace.defaultTaxRate]);
+
   const handleDefaultTaxChange = (nextRate: string) => {
+    taxEditedRef.current = true;
     const prevRate = defaultTaxRate;
     setDefaultTaxRate(nextRate);
     setRows((prev) =>
@@ -166,6 +177,9 @@ export function EstimateForm() {
   };
 
   const updateRow = (key: string, field: keyof LineRow, value: string) => {
+    if (field === "taxRate") {
+      taxEditedRef.current = true;
+    }
     setRows((prev) =>
       prev.map((row) => (row.key === key ? { ...row, [field]: value } : row))
     );
@@ -502,12 +516,11 @@ export function EstimateForm() {
             </div>
             <div>
               <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                {t.invoices.defaultVat}
+                {taxLabel === "VAT" ? t.invoices.defaultVat : `Default ${taxLabel} %`}
               </label>
-              <AmountInput
+              <TaxRateSelector
                 value={defaultTaxRate}
-                onValueChange={handleDefaultTaxChange}
-                className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-end text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                onChange={handleDefaultTaxChange}
               />
             </div>
           </div>
@@ -549,7 +562,7 @@ export function EstimateForm() {
                 <th className="w-28 pb-2.5 px-2 text-end">
                   {t.invoices.discount}
                 </th>
-                <th className="w-24 pb-2.5 px-2 text-end">
+                <th className="w-32 pb-2.5 px-2 text-end">
                   {taxLabel === "VAT" ? t.invoices.vatPct : `${taxLabel} %`}
                 </th>
                 <th className="w-36 pb-2.5 px-2 text-end">
@@ -616,12 +629,12 @@ export function EstimateForm() {
                       />
                     </td>
                     <td className="py-2.5 px-2">
-                      <AmountInput
+                      <TaxRateSelector
+                        compact
                         value={row.taxRate}
-                        onChange={(e) =>
-                          updateRow(row.key, "taxRate", e.target.value)
+                        onChange={(val) =>
+                          updateRow(row.key, "taxRate", val)
                         }
-                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-end font-mono text-sm focus:border-emerald-500 focus:outline-none"
                       />
                     </td>
                     <td className="whitespace-nowrap py-2.5 px-2 text-end font-semibold text-slate-800">

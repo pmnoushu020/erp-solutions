@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2, Save, ArrowLeft, UserPlus, X } from "lucide-react";
 import { useLanguage } from "./LanguageProvider";
 import { useWorkspace } from "./WorkspaceProvider";
 import { AmountInput } from "./AmountInput";
 import { SearchableSelect } from "./SearchableSelect";
+import { TaxRateSelector } from "./TaxRateSelector";
 import { makeMutationId, useSync } from "./SyncProvider";
 import { offlineDb } from "@/lib/offline-db";
 import {
@@ -120,7 +121,17 @@ export function RecurringInvoiceForm() {
     if (found?.currency) setCurrency(found.currency);
   };
 
+  const taxEditedRef = useRef(false);
+
+  useEffect(() => {
+    if (taxEditedRef.current) return;
+    const nextTax = String(Number(workspace.defaultTaxRate ?? 15));
+    setDefaultTaxRate(nextTax);
+    setRows((prev) => prev.map((row) => ({ ...row, taxRate: nextTax })));
+  }, [workspace.defaultTaxRate]);
+
   const handleDefaultTaxChange = (nextRate: string) => {
+    taxEditedRef.current = true;
     const prevRate = defaultTaxRate;
     setDefaultTaxRate(nextRate);
     setRows((prev) =>
@@ -131,6 +142,9 @@ export function RecurringInvoiceForm() {
   };
 
   const updateRow = (key: string, field: keyof LineRow, value: string) => {
+    if (field === "taxRate") {
+      taxEditedRef.current = true;
+    }
     setRows((prev) =>
       prev.map((row) => (row.key === key ? { ...row, [field]: value } : row))
     );
@@ -488,12 +502,11 @@ export function RecurringInvoiceForm() {
 
           <div>
             <label className="mb-1.5 block text-sm font-medium text-slate-700">
-              {t.invoices.defaultVat}
+              {taxLabel === "VAT" ? t.invoices.defaultVat : `Default ${taxLabel} %`}
             </label>
-            <AmountInput
+            <TaxRateSelector
               value={defaultTaxRate}
-              onValueChange={handleDefaultTaxChange}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end text-sm"
+              onChange={handleDefaultTaxChange}
             />
           </div>
         </div>
@@ -534,7 +547,7 @@ export function RecurringInvoiceForm() {
                 <th className="w-28 pb-2.5 px-2 text-end">
                   {t.invoices.discount}
                 </th>
-                <th className="w-24 pb-2.5 px-2 text-end">
+                <th className="w-32 pb-2.5 px-2 text-end">
                   {taxLabel === "VAT" ? t.invoices.vatPct : `${taxLabel} %`}
                 </th>
                 <th className="w-36 pb-2.5 px-2 text-end">
@@ -601,12 +614,12 @@ export function RecurringInvoiceForm() {
                       />
                     </td>
                     <td className="py-2.5 px-2">
-                      <AmountInput
+                      <TaxRateSelector
+                        compact
                         value={row.taxRate}
-                        onChange={(e) =>
-                          updateRow(row.key, "taxRate", e.target.value)
+                        onChange={(val) =>
+                          updateRow(row.key, "taxRate", val)
                         }
-                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-end font-mono text-sm"
                       />
                     </td>
                     <td className="whitespace-nowrap py-2.5 px-2 text-end font-semibold text-slate-800">

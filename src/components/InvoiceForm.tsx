@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Plus,
@@ -23,6 +23,8 @@ import {
 } from "./InvoiceDocumentLayout";
 import { InvoiceCustomFieldsInputs } from "./InvoiceCustomFieldsInputs";
 import { AmountInput } from "./AmountInput";
+import { TaxRateSelector } from "./TaxRateSelector";
+import { ProductFormModal } from "./inventory/ProductFormModal";
 import { SearchableSelect } from "./SearchableSelect";
 import {
   isCustomFieldEmpty,
@@ -42,6 +44,7 @@ import { formatCurrency, toDateInputValue } from "@/lib/format";
 
 interface LineRow {
   key: string;
+  productId?: string;
   description: string;
   descriptionAr: string;
   itemNote: string;
@@ -50,6 +53,7 @@ interface LineRow {
   costPrice: string;
   discount: string;
   taxRate: string;
+  taxEdited?: boolean;
 }
 
 function createEmptyLine(defaultTaxRate: string): LineRow {
@@ -91,6 +95,68 @@ export function InvoiceForm() {
   const [dueDate, setDueDate] = useState(toDateInputValue(defaultDue));
   const [currency, setCurrency] = useState(workspace.defaultCurrency || "SAR");
   const [defaultTaxRate, setDefaultTaxRate] = useState(workspaceTaxStr);
+  const taxEditedRef = useRef(false);
+  const [products, setProducts] = useState<
+    Array<{
+      id: string;
+      code: string;
+      type: "PRODUCT" | "SERVICE";
+      name: string;
+      nameAr: string | null;
+      unit: string;
+      costPrice: string | number;
+      sellingPrice: string | number;
+      taxRate: string | number;
+      isActive?: boolean;
+    }>
+  >([]);
+  const [showProductModal, setShowProductModal] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/inventory/products", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data && Array.isArray(data.products)) {
+          setProducts(data.products);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (taxEditedRef.current) return;
+    const nextTax = String(Number(workspace.defaultTaxRate ?? 15));
+    setDefaultTaxRate(nextTax);
+    setRows((prev) =>
+      prev.map((row) => (row.taxEdited ? row : { ...row, taxRate: nextTax }))
+    );
+  }, [workspace.defaultTaxRate]);
+
+  const applyProductToRow = (rowKey: string, prodId: string) => {
+    const found = products.find((p) => p.id === prodId);
+    setRows((prev) =>
+      prev.map((r) => {
+        if (r.key !== rowKey) return r;
+        if (!found) return { ...r, productId: "" };
+        return {
+          ...r,
+          productId: found.id,
+          description: found.name,
+          descriptionAr: found.nameAr ?? r.descriptionAr,
+          unitPrice: String(Number(found.sellingPrice ?? 0)),
+          costPrice: String(Number(found.costPrice ?? 0)),
+          taxRate: String(
+            Number(found.taxRate ?? workspace.defaultTaxRate ?? 15)
+          ),
+          taxEdited: true,
+        };
+      })
+    );
+  };
   const [discountType, setDiscountType] = useState<DiscountType>("FIXED");
   const [discountValue, setDiscountValue] = useState("0");
   const [notes, setNotes] = useState(workspace.defaultInvoiceNotes ?? "");
@@ -637,12 +703,14 @@ export function InvoiceForm() {
             </div>
             <div>
               <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                {t.invoices.defaultVat}
+                {taxLabel === "VAT" ? t.invoices.defaultVat : `Default ${taxLabel} %`}
               </label>
-              <AmountInput
+              <TaxRateSelector
                 value={defaultTaxRate}
-                onChange={(e) => handleDefaultTaxChange(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-end font-mono text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                onChange={(val) => {
+                  taxEditedRef.current = true;
+                  handleDefaultTaxChange(val);
+                }}
               />
             </div>
           </div>
@@ -679,14 +747,26 @@ export function InvoiceForm() {
             )}
           </div>
           {activeTab === "items" && (
-            <button
-              type="button"
-              onClick={addRow}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100"
-            >
-              <Plus className="h-4 w-4" />
-              <span>{t.invoices.addLineItem}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowProductModal(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm font-semibold text-sky-700 hover:bg-sky-100"
+              >
+                <Plus className="h-4 w-4" />
+                <span>
+                  {locale === "ar" ? "إضافة منتج / خدمة" : "Add Product / Service"}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={addRow}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100"
+              >
+                <Plus className="h-4 w-4" />
+                <span>{t.invoices.addLineItem}</span>
+              </button>
+            </div>
           )}
         </div>
 
@@ -835,7 +915,7 @@ export function InvoiceForm() {
                 <th className="w-28 pb-2.5 px-2 text-end">
                   {t.invoices.discount}
                 </th>
-                <th className="w-24 pb-2.5 px-2 text-end">
+                <th className="w-32 pb-2.5 px-2 text-end">
                   {taxLabel === "VAT" ? t.invoices.vatPct : `${taxLabel} %`}
                 </th>
                 <th className="w-36 pb-2.5 px-2 text-end">
@@ -850,15 +930,38 @@ export function InvoiceForm() {
                 return (
                   <tr key={row.key}>
                     <td className="py-2.5 pe-2">
-                      <input
-                        type="text"
-                        value={row.description}
-                        onChange={(e) =>
-                          updateRow(row.key, "description", e.target.value)
-                        }
-                        placeholder="Service or product description"
-                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm focus:border-emerald-500 focus:outline-none"
-                      />
+                      <div className="space-y-1">
+                        {products.length > 0 && (
+                          <SearchableSelect
+                            value={row.productId ?? ""}
+                            onChange={(val) => applyProductToRow(row.key, val)}
+                            placeholder={
+                              locale === "ar"
+                                ? "-- اختر منتج / خدمة (اختياري) --"
+                                : "-- Select Product / Service (Optional) --"
+                            }
+                            options={products
+                              .filter((p) => p.isActive !== false)
+                              .map((p) => ({
+                                value: p.id,
+                                label: `${p.code} — ${
+                                  locale === "ar" && p.nameAr ? p.nameAr : p.name
+                                } (${Number(p.taxRate ?? 0)}% ${taxLabel})`,
+                                keywords: `${p.code} ${p.name} ${p.nameAr ?? ""} ${p.type}`,
+                              }))}
+                            className="py-1 text-xs"
+                          />
+                        )}
+                        <input
+                          type="text"
+                          value={row.description}
+                          onChange={(e) =>
+                            updateRow(row.key, "description", e.target.value)
+                          }
+                          placeholder="Service or product description"
+                          className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm focus:border-emerald-500 focus:outline-none"
+                        />
+                      </div>
                       {workspace.enableItemNotes && (
                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                           <input
@@ -945,12 +1048,19 @@ export function InvoiceForm() {
                       />
                     </td>
                     <td className="py-2.5 px-2">
-                      <AmountInput
+                      <TaxRateSelector
+                        compact
                         value={row.taxRate}
-                        onChange={(e) =>
-                          updateRow(row.key, "taxRate", e.target.value)
-                        }
-                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-end font-mono text-sm focus:border-emerald-500 focus:outline-none"
+                        onChange={(val) => {
+                          taxEditedRef.current = true;
+                          setRows((prev) =>
+                            prev.map((r) =>
+                              r.key === row.key
+                                ? { ...r, taxRate: val, taxEdited: true }
+                                : r
+                            )
+                          );
+                        }}
                       />
                     </td>
                     <td className="whitespace-nowrap py-2.5 px-2 text-end font-semibold text-slate-800">
@@ -1245,6 +1355,43 @@ export function InvoiceForm() {
           </div>
         </div>
       )}
+
+      <ProductFormModal
+        open={showProductModal}
+        onClose={() => setShowProductModal(false)}
+        onSaved={(saved) => {
+          setProducts((prev) => [saved, ...prev.filter((p) => p.id !== saved.id)]);
+          setRows((prev) => {
+            const emptyIdx = prev.findIndex(
+              (r) => !r.productId && !r.description.trim()
+            );
+            const filledRow: LineRow = {
+              key:
+                emptyIdx >= 0
+                  ? prev[emptyIdx].key
+                  : Math.random().toString(36).slice(2, 10),
+              productId: saved.id,
+              description: saved.name,
+              descriptionAr: saved.nameAr ?? "",
+              itemNote: "",
+              quantity: "1",
+              unitPrice: String(Number(saved.sellingPrice ?? 0)),
+              costPrice: String(Number(saved.costPrice ?? 0)),
+              discount: "0",
+              taxRate: String(
+                Number(saved.taxRate ?? workspace.defaultTaxRate ?? 15)
+              ),
+              taxEdited: true,
+            };
+            if (emptyIdx >= 0) {
+              return prev.map((r, i) => (i === emptyIdx ? filledRow : r));
+            }
+            return [...prev, filledRow];
+          });
+          taxEditedRef.current = true;
+          setShowProductModal(false);
+        }}
+      />
     </div>
   );
 }

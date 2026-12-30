@@ -173,7 +173,9 @@ export default function TaxSettingsPage() {
       >
         <div>
           <label className="mb-1.5 block text-xs font-bold text-slate-700">
-            {isAr ? "نسبة ضريبة القيمة المضافة الافتراضية (%)" : "Default Workspace VAT Rate (%)"}
+            {isAr
+              ? "نسبة الضريبة الافتراضية (%)"
+              : `Default Workspace ${countryProfile?.taxSystemName ? countryProfile.taxSystemName.split(" ")[0] : "Tax"} Rate (%)`}
           </label>
           <div className="flex items-center gap-2">
             <AmountInput

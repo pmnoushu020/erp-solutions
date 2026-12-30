@@ -12,11 +12,29 @@ export async function GET() {
     const auth = await requireAuthorizedUser();
     if (auth.errorResponse) return auth.errorResponse;
 
-    const [workspace, supportWorkspaceId] = await Promise.all([
+    const [workspace, supportWorkspaceId, taxCodes] = await Promise.all([
       getOrCreateDefaultWorkspace(),
       auth.user.isPlatformOwner ? getActiveSupportWorkspaceId() : Promise.resolve(null),
+      (async () => {
+        const ws = await getOrCreateDefaultWorkspace();
+        return prisma.zatcaTaxCode.findMany({
+          where: { workspaceId: ws.id, isActive: true },
+          orderBy: [{ rate: "desc" }, { name: "asc" }],
+          select: {
+            id: true,
+            taxCategory: true,
+            name: true,
+            nameAr: true,
+            rate: true,
+            description: true,
+          },
+        });
+      })(),
     ]);
-    return NextResponse.json({ workspace, supportWorkspaceId });
+    return NextResponse.json({
+      workspace: { ...workspace, taxCodes },
+      supportWorkspaceId,
+    });
   } catch (error) {
     return handleApiError(error, "Failed to load workspace settings");
   }

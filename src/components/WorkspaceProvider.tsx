@@ -38,6 +38,15 @@ export interface LanguageConfigItem {
 export type InvoicingMethodValue = "BOTH" | "PRINT" | "EMAIL_PDF";
 export type InvoiceLayoutValue = "CLASSIC" | "MODERN" | "MINIMAL";
 
+export interface WorkspaceTaxSlab {
+  id?: string;
+  taxCategory: string;
+  name: string;
+  nameAr: string | null;
+  rate: number;
+  description?: string | null;
+}
+
 export interface WorkspaceData {
   id: string;
   slug: string;
@@ -63,6 +72,14 @@ export interface WorkspaceData {
   systemSettings?: Record<string, unknown> | null;
   currencies: CurrencyConfigItem[];
   languages: LanguageConfigItem[];
+  taxCodes?: Array<{
+    id: string;
+    taxCategory: string;
+    name: string;
+    nameAr: string | null;
+    rate: string | number;
+    description?: string | null;
+  }>;
 }
 
 const FALLBACK_WORKSPACE: WorkspaceData = {
@@ -106,6 +123,7 @@ interface WorkspaceContextValue {
   countryProfile: CountryZonePreset;
   arabicEnabled: boolean;
   taxLabel: string;
+  activeTaxSlabs: WorkspaceTaxSlab[];
   supportWorkspaceId: string | null;
   isSupportMode: boolean;
   activeCurrencies: CurrencyConfigItem[];
@@ -202,6 +220,29 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     [workspace.languages, arabicEnabled]
   );
 
+  const activeTaxSlabs = useMemo<WorkspaceTaxSlab[]>(() => {
+    const dbCodes = Array.isArray(workspace.taxCodes)
+      ? workspace.taxCodes
+      : [];
+    if (dbCodes.length > 0) {
+      return dbCodes.map((tc) => ({
+        id: tc.id,
+        taxCategory: tc.taxCategory,
+        name: tc.name,
+        nameAr: tc.nameAr,
+        rate: Number(tc.rate) || 0,
+        description: tc.description ?? null,
+      }));
+    }
+    return countryProfile.taxCodes.map((tc) => ({
+      taxCategory: tc.taxCategory,
+      name: tc.name,
+      nameAr: tc.nameAr,
+      rate: tc.rate,
+      description: tc.description,
+    }));
+  }, [workspace.taxCodes, countryProfile.taxCodes]);
+
   return (
     <WorkspaceContext.Provider
       value={{
@@ -209,6 +250,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         countryProfile,
         arabicEnabled,
         taxLabel,
+        activeTaxSlabs,
         supportWorkspaceId,
         isSupportMode: Boolean(supportWorkspaceId),
         activeCurrencies,

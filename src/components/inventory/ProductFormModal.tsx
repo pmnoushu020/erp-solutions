@@ -11,6 +11,7 @@ import {
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { AmountInput } from "@/components/AmountInput";
+import { TaxRateSelector } from "@/components/TaxRateSelector";
 
 export interface ItemGroupOption {
   id: string;
@@ -99,6 +100,7 @@ export function ProductFormModal({
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [isDraggingPhoto, setIsDraggingPhoto] = useState(false);
   const photoInputRef = useRef<HTMLInputElement>(null);
+  const taxEditedRef = useRef(false);
   const [pActive, setPActive] = useState(true);
   const [savingProduct, setSavingProduct] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -118,6 +120,7 @@ export function ProductFormModal({
       setPCostPrice(String(Number(initialProduct.costPrice)));
       setPSellingPrice(String(Number(initialProduct.sellingPrice)));
       setPTaxRate(String(Number(initialProduct.taxRate)));
+      taxEditedRef.current = true;
       setPStockQty(String(Number(initialProduct.stockQty)));
       setPLowStock(String(Number(initialProduct.lowStockAlert)));
       setPDescription(initialProduct.description ?? "");
@@ -136,6 +139,7 @@ export function ProductFormModal({
       setPCostPrice("0");
       setPSellingPrice("0");
       setPTaxRate(String(Number(workspace.defaultTaxRate ?? 15)));
+      taxEditedRef.current = false;
       setPStockQty("0");
       setPLowStock("5");
       setPDescription("");
@@ -145,6 +149,12 @@ export function ProductFormModal({
     setPhotoError(null);
     setIsDraggingPhoto(false);
     setError(null);
+  }, [open, initialProduct]);
+
+  useEffect(() => {
+    if (open && !initialProduct && !taxEditedRef.current) {
+      setPTaxRate(String(Number(workspace.defaultTaxRate ?? 15)));
+    }
   }, [open, initialProduct, workspace.defaultTaxRate]);
 
   useEffect(() => {
@@ -464,10 +474,12 @@ export function ProductFormModal({
               <label className="mb-1 block text-xs font-semibold text-slate-700">
                 {isAr ? "الضريبة %" : `${taxLabel} %`}
               </label>
-              <AmountInput
+              <TaxRateSelector
                 value={pTaxRate}
-                onChange={(e) => setPTaxRate(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end font-mono text-sm"
+                onChange={(val) => {
+                  taxEditedRef.current = true;
+                  setPTaxRate(val);
+                }}
               />
             </div>
           </div>
