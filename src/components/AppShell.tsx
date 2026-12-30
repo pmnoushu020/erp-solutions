@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -280,41 +280,49 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, [voucherDropdown]);
 
+  const quickVoucherKeyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
+
   useEffect(() => {
-    if (isCloudAdminOnly || !authUser || pathname.startsWith("/login")) return;
-    const onKeyDown = (e: KeyboardEvent) => {
+    quickVoucherKeyHandlerRef.current = (e: KeyboardEvent) => {
+      if (isCloudAdminOnly || !authUser || pathname.startsWith("/login")) return;
       if (e.ctrlKey || e.metaKey || e.shiftKey) return;
-      const target = e.target as HTMLElement | null;
-      const tag = target?.tagName;
-      if (
-        tag === "INPUT" ||
-        tag === "TEXTAREA" ||
-        tag === "SELECT" ||
-        target?.isContentEditable
-      ) {
-        return;
-      }
+      const keyUpper = (e.key || e.code || "").toUpperCase();
       let targetKey: string | null = null;
       if (!e.altKey) {
-        if (e.key === "F4") targetKey = "contra";
-        else if (e.key === "F5") targetKey = "payments";
-        else if (e.key === "F6") targetKey = "receipts";
-        else if (e.key === "F7") targetKey = "journals";
-        else if (e.key === "F8") targetKey = "sales";
-        else if (e.key === "F9") targetKey = "purchase";
+        if (keyUpper === "F4") targetKey = "contra";
+        else if (keyUpper === "F5") targetKey = "payments";
+        else if (keyUpper === "F6") targetKey = "receipts";
+        else if (keyUpper === "F7") targetKey = "journals";
+        else if (keyUpper === "F8") targetKey = "sales";
+        else if (keyUpper === "F9") targetKey = "purchase";
       } else {
-        if (e.key === "F5") targetKey = "debit-note";
-        else if (e.key === "F6") targetKey = "credit-note";
+        if (keyUpper === "F5") targetKey = "debit-note";
+        else if (keyUpper === "F6") targetKey = "credit-note";
       }
       if (!targetKey) return;
       const match = quickVouchers.find((v) => v.key === targetKey && v.allowed);
       if (!match) return;
       e.preventDefault();
-      openQuickVoucher(match.href, match.modalTarget);
+      e.stopPropagation();
+      const active = document.activeElement as HTMLElement | null;
+      if (active && typeof active.blur === "function" && active !== document.body) {
+        active.blur();
+      }
+      const primaryOption = match.subOptions?.find((s) => s.allowed) ?? null;
+      openQuickVoucher(
+        primaryOption?.href ?? match.href,
+        primaryOption?.modalTarget ?? match.modalTarget
+      );
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
   });
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      quickVoucherKeyHandlerRef.current(e);
+    };
+    window.addEventListener("keydown", onKeyDown, { capture: true });
+    return () => window.removeEventListener("keydown", onKeyDown, { capture: true });
+  }, []);
 
   useEffect(() => {
     setClickedTab(null);
