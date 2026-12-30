@@ -11,6 +11,7 @@ import {
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
 import { sanitizeCustomFieldValues } from "@/lib/custom-fields";
 import { requireAuthorizedUser } from "@/lib/auth";
+import { syncSalesInvoiceJournal } from "@/lib/erp-journal-sync";
 
 const VALID_STATUSES: InvoiceStatus[] = [
   "DRAFT",
@@ -244,6 +245,8 @@ export async function POST(request: NextRequest) {
         items: { orderBy: { sortOrder: "asc" } },
       },
     });
+
+    await syncSalesInvoiceJournal(workspace.id, invoice.id);
 
     return NextResponse.json({ invoice }, { status: 201 });
   } catch (error) {

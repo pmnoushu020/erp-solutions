@@ -5,6 +5,7 @@ import { round2, toNumber } from "@/lib/calculations";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
 import { recalcAccountBalance } from "@/lib/finance";
 import { requireAuthorizedUser } from "@/lib/auth";
+import { syncExpenseJournal } from "@/lib/erp-journal-sync";
 
 function readObj(raw: unknown): Record<string, unknown> {
   return raw && typeof raw === "object" && !Array.isArray(raw)
@@ -270,6 +271,7 @@ export async function POST(request: NextRequest) {
     if (treasuryAccountId) {
       await recalcAccountBalance(treasuryAccountId);
     }
+    await syncExpenseJournal(workspace.id, expense.id);
 
     return NextResponse.json({ expense }, { status: 201 });
   } catch (error) {

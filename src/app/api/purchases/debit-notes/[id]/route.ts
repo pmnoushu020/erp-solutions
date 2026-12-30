@@ -3,6 +3,10 @@ import { prisma } from "@/lib/prisma";
 import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { round2, toNumber } from "@/lib/calculations";
 import { requireAuthorizedUser } from "@/lib/auth";
+import {
+  deleteErpJournalLink,
+  syncDebitNoteJournal,
+} from "@/lib/erp-journal-sync";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -94,6 +98,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         items: true,
       },
     });
+    await syncDebitNoteJournal(debitNote.workspaceId, debitNote.id);
     return NextResponse.json({ debitNote });
   } catch (error) {
     return handleApiError(error, "Failed to update debit note");
@@ -106,7 +111,8 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
     if (auth.errorResponse) return auth.errorResponse;
 
     const { id } = await context.params;
-    await prisma.debitNote.delete({ where: { id } });
+    const deleted = await prisma.debitNote.delete({ where: { id } });
+    await deleteErpJournalLink(deleted.workspaceId, "debitNotes", id);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return handleApiError(error, "Failed to delete debit note");

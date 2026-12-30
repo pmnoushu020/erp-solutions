@@ -3,6 +3,10 @@ import { CreditNoteStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { handleApiError } from "@/lib/api-utils";
 import { requireAuthorizedUser } from "@/lib/auth";
+import {
+  deleteErpJournalLink,
+  syncCreditNoteJournal,
+} from "@/lib/erp-journal-sync";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -78,6 +82,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       },
     });
 
+    await syncCreditNoteJournal(creditNote.workspaceId, creditNote.id);
+
     return NextResponse.json({ creditNote });
   } catch (error) {
     return handleApiError(error, "Failed to update credit note");
@@ -90,7 +96,8 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
     if (auth.errorResponse) return auth.errorResponse;
 
     const { id } = await context.params;
-    await prisma.creditNote.delete({ where: { id } });
+    const deleted = await prisma.creditNote.delete({ where: { id } });
+    await deleteErpJournalLink(deleted.workspaceId, "creditNotes", id);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return handleApiError(error, "Failed to delete credit note");

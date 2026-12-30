@@ -4,6 +4,7 @@ import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { round2, toNumber } from "@/lib/calculations";
 import { recalcAccountBalance } from "@/lib/finance";
 import { requireAnyAuthorizedUser } from "@/lib/auth-helpers";
+import { syncTreasuryTransferJournal } from "@/lib/erp-journal-sync";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -138,6 +139,19 @@ export async function POST(request: NextRequest, context: RouteContext) {
       recalcAccountBalance(fromAcc.id),
       recalcAccountBalance(toAcc.id),
     ]);
+
+    await syncTreasuryTransferJournal({
+      workspaceId: fromAcc.workspaceId,
+      transferKey: `${outNumber}-${inNumber}`,
+      fromTreasuryId: fromAcc.id,
+      toTreasuryId: toAcc.id,
+      fromName: fromAcc.name,
+      toName: toAcc.name,
+      amount,
+      currency: fromCurrency,
+      transferDate: validDate,
+      referenceNo: outNumber,
+    });
 
     return NextResponse.json(
       { ok: true, outNumber, inNumber, depositAmount },

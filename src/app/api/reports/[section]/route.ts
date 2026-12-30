@@ -11,6 +11,7 @@ import {
 } from "@/lib/module-reports";
 import { readAiWorkspaceState } from "@/lib/ai-assistant";
 import { requireAuthorizedUser } from "@/lib/auth";
+import { syncAllUnpostedTransactionsOnce } from "@/lib/erp-journal-sync";
 
 interface RouteContext {
   params: Promise<{ section: string }>;
@@ -59,6 +60,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
       return NextResponse.json(await buildPurchasesReport(reportParams));
     }
     if (section === "accounting") {
+      await syncAllUnpostedTransactionsOnce(workspace.id);
       return NextResponse.json(await buildAccountingReport(reportParams));
     }
     if (section === "clients") {

@@ -5,6 +5,7 @@ import { round2, toNumber } from "@/lib/calculations";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
 import { recalcAccountBalance } from "@/lib/finance";
 import { requireAuthorizedUser } from "@/lib/auth";
+import { syncIncomeJournal } from "@/lib/erp-journal-sync";
 
 async function generateNextIncomeNumber(workspaceId: string): Promise<string> {
   const latest = await prisma.income.findFirst({
@@ -94,6 +95,7 @@ export async function POST(request: NextRequest) {
     if (treasuryAccountId) {
       await recalcAccountBalance(treasuryAccountId);
     }
+    await syncIncomeJournal(workspace.id, income.id);
 
     return NextResponse.json({ income }, { status: 201 });
   } catch (error) {

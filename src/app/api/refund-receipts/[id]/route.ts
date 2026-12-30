@@ -3,6 +3,10 @@ import { RefundPaymentStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { handleApiError } from "@/lib/api-utils";
 import { requireAuthorizedUser } from "@/lib/auth";
+import {
+  deleteErpJournalLink,
+  syncRefundReceiptJournal,
+} from "@/lib/erp-journal-sync";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -75,6 +79,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       },
     });
 
+    await syncRefundReceiptJournal(refundReceipt.workspaceId, refundReceipt.id);
+
     return NextResponse.json({ refundReceipt });
   } catch (error) {
     return handleApiError(error, "Failed to update refund receipt");
@@ -87,7 +93,8 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
     if (auth.errorResponse) return auth.errorResponse;
 
     const { id } = await context.params;
-    await prisma.refundReceipt.delete({ where: { id } });
+    const deleted = await prisma.refundReceipt.delete({ where: { id } });
+    await deleteErpJournalLink(deleted.workspaceId, "refundReceipts", id);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return handleApiError(error, "Failed to delete refund receipt");

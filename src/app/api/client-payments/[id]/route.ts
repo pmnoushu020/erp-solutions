@@ -4,6 +4,11 @@ import { prisma } from "@/lib/prisma";
 import { handleApiError } from "@/lib/api-utils";
 import { syncInvoicePaidTotal } from "../route";
 import { requireAuthorizedUser } from "@/lib/auth";
+import {
+  deleteErpJournalLink,
+  syncClientPaymentJournal,
+  syncSalesInvoiceJournal,
+} from "@/lib/erp-journal-sync";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -53,7 +58,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
     const existing = await prisma.clientPayment.findUnique({
       where: { id },
-      select: { id: true, status: true, invoiceId: true },
+      select: { id: true, workspaceId: true, status: true, invoiceId: true },
     });
 
     if (!existing) {
@@ -84,6 +89,11 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       return updated;
     });
 
+    await syncClientPaymentJournal(existing.workspaceId, clientPayment.id);
+    if (existing.invoiceId) {
+      await syncSalesInvoiceJournal(existing.workspaceId, existing.invoiceId);
+    }
+
     return NextResponse.json({ clientPayment });
   } catch (error) {
     return handleApiError(error, "Failed to update client payment");
@@ -98,7 +108,7 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
     const { id } = await context.params;
     const existing = await prisma.clientPayment.findUnique({
       where: { id },
-      select: { id: true, invoiceId: true },
+      select: { id: true, workspaceId: true, invoiceId: true },
     });
 
     if (!existing) {
@@ -114,6 +124,11 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
         await syncInvoicePaidTotal(tx, existing.invoiceId);
       }
     });
+
+    await deleteErpJournalLink(existing.workspaceId, "clientPayments", id);
+    if (existing.invoiceId) {
+      await syncSalesInvoiceJournal(existing.workspaceId, existing.invoiceId);
+    }
 
     return NextResponse.json({ ok: true });
   } catch (error) {

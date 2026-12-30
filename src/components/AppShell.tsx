@@ -411,6 +411,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       isActive: pathname.startsWith("/accounting/chart-of-accounts"),
     },
     {
+      href: "/accounting/ledger",
+      label: locale === "ar" ? "كشف حساب الأستاذ" : "Account Ledger",
+      icon: FileText,
+      isActive: pathname.startsWith("/accounting/ledger"),
+    },
+    {
       href: "/accounting/cost-centers",
       label: t.nav.costCenters,
       icon: Target,
@@ -1956,7 +1962,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             ? t.nav.journalEntries
                             : pathname.startsWith("/accounting/chart-of-accounts")
                               ? t.nav.chartOfAccounts
-                              : pathname.startsWith("/accounting/cost-centers")
+                              : pathname.startsWith("/accounting/ledger")
+                                ? locale === "ar"
+                                  ? "كشف حساب الأستاذ"
+                                  : "Account Ledger"
+                                : pathname.startsWith("/accounting/cost-centers")
                                 ? t.nav.costCenters
                                 : pathname.startsWith("/accounting/assets")
                                   ? t.nav.assets

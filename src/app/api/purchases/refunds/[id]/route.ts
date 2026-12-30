@@ -3,6 +3,10 @@ import { prisma } from "@/lib/prisma";
 import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { round2, toNumber } from "@/lib/calculations";
 import { requireAuthorizedUser } from "@/lib/auth";
+import {
+  deleteErpJournalLink,
+  syncPurchaseRefundJournal,
+} from "@/lib/erp-journal-sync";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -44,6 +48,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         notes: body.notes !== undefined ? cleanOptionalString(body.notes) : existing.notes,
       },
     });
+    await syncPurchaseRefundJournal(refund.workspaceId, refund.id);
     return NextResponse.json({ refund });
   } catch (error) {
     return handleApiError(error, "Failed to update purchase refund");
@@ -56,7 +61,8 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
     if (auth.errorResponse) return auth.errorResponse;
 
     const { id } = await context.params;
-    await prisma.purchaseRefund.delete({ where: { id } });
+    const deleted = await prisma.purchaseRefund.delete({ where: { id } });
+    await deleteErpJournalLink(deleted.workspaceId, "purchaseRefunds", id);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return handleApiError(error, "Failed to delete purchase refund");

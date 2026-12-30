@@ -10,6 +10,7 @@ import {
 } from "@/lib/calculations";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
 import { requireAuthorizedUser } from "@/lib/auth";
+import { syncCreditNoteJournal } from "@/lib/erp-journal-sync";
 
 const VALID_STATUSES: CreditNoteStatus[] = [
   "DRAFT",
@@ -265,6 +266,8 @@ export async function POST(request: NextRequest) {
         items: { orderBy: { sortOrder: "asc" } },
       },
     });
+
+    await syncCreditNoteJournal(workspace.id, creditNote.id);
 
     return NextResponse.json({ creditNote }, { status: 201 });
   } catch (error) {

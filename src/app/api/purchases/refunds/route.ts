@@ -4,6 +4,7 @@ import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { round2, toNumber } from "@/lib/calculations";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
 import { requireAuthorizedUser } from "@/lib/auth";
+import { syncPurchaseRefundJournal } from "@/lib/erp-journal-sync";
 
 async function generateNextRefundNumber(workspaceId: string): Promise<string> {
   const latest = await prisma.purchaseRefund.findFirst({
@@ -95,6 +96,8 @@ export async function POST(request: NextRequest) {
         purchaseInvoice: { select: { id: true, invoiceNumber: true } },
       },
     });
+
+    await syncPurchaseRefundJournal(workspace.id, refund.id);
 
     return NextResponse.json({ refund }, { status: 201 });
   } catch (error) {

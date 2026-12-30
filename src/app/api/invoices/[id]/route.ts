@@ -4,6 +4,10 @@ import { prisma } from "@/lib/prisma";
 import { handleApiError } from "@/lib/api-utils";
 import { sanitizeCustomFieldValues } from "@/lib/custom-fields";
 import { requireAuthorizedUser } from "@/lib/auth";
+import {
+  deleteErpJournalLink,
+  syncSalesInvoiceJournal,
+} from "@/lib/erp-journal-sync";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -96,6 +100,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       },
     });
 
+    await syncSalesInvoiceJournal(invoice.workspaceId, invoice.id);
+
     return NextResponse.json({ invoice });
   } catch (error) {
     return handleApiError(error, "Failed to update invoice");
@@ -108,7 +114,8 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
     if (auth.errorResponse) return auth.errorResponse;
 
     const { id } = await context.params;
-    await prisma.invoice.delete({ where: { id } });
+    const deleted = await prisma.invoice.delete({ where: { id } });
+    await deleteErpJournalLink(deleted.workspaceId, "salesInvoices", id);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return handleApiError(error, "Failed to delete invoice");

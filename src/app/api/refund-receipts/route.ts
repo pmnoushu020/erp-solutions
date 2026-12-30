@@ -5,6 +5,7 @@ import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { round2, toNumber } from "@/lib/calculations";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
 import { requireAuthorizedUser } from "@/lib/auth";
+import { syncRefundReceiptJournal } from "@/lib/erp-journal-sync";
 
 const VALID_STATUSES: RefundPaymentStatus[] = [
   "PENDING",
@@ -170,6 +171,8 @@ export async function POST(request: NextRequest) {
         invoice: { select: { id: true, invoiceNumber: true } },
       },
     });
+
+    await syncRefundReceiptJournal(workspace.id, refundReceipt.id);
 
     return NextResponse.json({ refundReceipt }, { status: 201 });
   } catch (error) {

@@ -5,6 +5,10 @@ import { round2, toNumber } from "@/lib/calculations";
 import { recalcAccountBalance } from "@/lib/finance";
 import { computeExpenseTax } from "../route";
 import { requireAuthorizedUser } from "@/lib/auth";
+import {
+  deleteErpJournalLink,
+  syncExpenseJournal,
+} from "@/lib/erp-journal-sync";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -103,6 +107,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
     if (existing.treasuryAccountId) await recalcAccountBalance(existing.treasuryAccountId);
     if (nextAccId && nextAccId !== existing.treasuryAccountId) await recalcAccountBalance(nextAccId);
+    await syncExpenseJournal(expense.workspaceId, expense.id);
 
     return NextResponse.json({ expense });
   } catch (error) {
@@ -118,6 +123,7 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
     const { id } = await context.params;
     const deleted = await prisma.expense.delete({ where: { id } });
     if (deleted.treasuryAccountId) await recalcAccountBalance(deleted.treasuryAccountId);
+    await deleteErpJournalLink(deleted.workspaceId, "expenses", deleted.id);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return handleApiError(error, "Failed to delete expense");

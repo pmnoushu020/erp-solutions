@@ -4,6 +4,7 @@ import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { round2, toNumber } from "@/lib/calculations";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
 import { requireAuthorizedUser } from "@/lib/auth";
+import { syncDebitNoteJournal } from "@/lib/erp-journal-sync";
 
 async function generateNextDebitNoteNumber(workspaceId: string): Promise<string> {
   const latest = await prisma.debitNote.findFirst({
@@ -129,6 +130,8 @@ export async function POST(request: NextRequest) {
         items: true,
       },
     });
+
+    await syncDebitNoteJournal(workspace.id, debitNote.id);
 
     return NextResponse.json({ debitNote }, { status: 201 });
   } catch (error) {

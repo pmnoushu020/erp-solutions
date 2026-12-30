@@ -5,6 +5,10 @@ import { cleanOptionalString, handleApiError } from "@/lib/api-utils";
 import { round2, toNumber } from "@/lib/calculations";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace";
 import { requireAuthorizedUser } from "@/lib/auth";
+import {
+  syncClientPaymentJournal,
+  syncSalesInvoiceJournal,
+} from "@/lib/erp-journal-sync";
 
 const VALID_STATUSES: PaymentStatus[] = [
   "PENDING",
@@ -217,6 +221,11 @@ export async function POST(request: NextRequest) {
 
       return created;
     });
+
+    await syncClientPaymentJournal(workspace.id, clientPayment.id);
+    if (invoiceId) {
+      await syncSalesInvoiceJournal(workspace.id, invoiceId);
+    }
 
     return NextResponse.json({ clientPayment }, { status: 201 });
   } catch (error) {

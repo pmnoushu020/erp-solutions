@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   Plus,
   Pencil,
@@ -11,6 +12,7 @@ import {
   ChevronDown,
   FolderTree,
   FolderPlus,
+  BookOpen,
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
@@ -586,7 +588,12 @@ export default function ChartOfAccountsPage() {
                     }
                   >
                     <td className="px-4 py-3 font-mono text-slate-900">
-                      {acc.code}
+                      <Link
+                        href={`/accounting/ledger?accountId=${acc.id}`}
+                        className="hover:text-[#2b58c8] hover:underline"
+                      >
+                        {acc.code}
+                      </Link>
                     </td>
                     <td className="px-4 py-3">
                       <div
@@ -609,9 +616,12 @@ export default function ChartOfAccountsPage() {
                         ) : depth > 0 ? (
                           <span className="text-slate-400">↳</span>
                         ) : null}
-                        <span className="text-slate-900">
+                        <Link
+                          href={`/accounting/ledger?accountId=${acc.id}`}
+                          className="text-slate-900 hover:text-[#2b58c8] hover:underline"
+                        >
                           {isAr && acc.nameAr ? acc.nameAr : acc.name}
-                        </span>
+                        </Link>
                       </div>
                     </td>
                     <td className="px-4 py-3">
@@ -691,6 +701,18 @@ export default function ChartOfAccountsPage() {
                             </button>
                           </>
                         )}
+                        <Link
+                          href={`/accounting/ledger?accountId=${acc.id}`}
+                          title={
+                            isAr
+                              ? "عرض كشف حساب الأستاذ (من - إلى)"
+                              : "View Account Ledger (From - To)"
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-[11px] font-semibold text-[#2b58c8] hover:bg-blue-100"
+                        >
+                          <BookOpen className="h-3.5 w-3.5" />
+                          <span>{isAr ? "الأستاذ" : "Ledger"}</span>
+                        </Link>
                         <button
                           type="button"
                           onClick={() => openEdit(acc)}
