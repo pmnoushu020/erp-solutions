@@ -173,16 +173,16 @@ export default function TreasuryTransferView({
   );
 
   // Contra logic:
-  // If Bank is selected on From side -> do NOT show Bank on To side (show Cash accounts only).
-  // Symmetrically, if Cash is selected on From side -> show Bank accounts (unless no Bank exists).
+  // - Never transfer to the same account (id !== fromId).
+  // - Cash cannot transfer to Cash (To shows Bank accounts only).
+  // - Bank can transfer to Cash OR any other different Bank account.
   const availableToAccounts = useMemo(() => {
     const others = contraAccounts.filter((a) => a.id !== fromId);
     if (!fromAccount) return others;
-    if (fromAccount.kind === "BANK") {
-      return others.filter((a) => a.kind !== "BANK");
+    if (fromAccount.kind === "CASH") {
+      return others.filter((a) => a.kind !== "CASH");
     }
-    const nonSameKind = others.filter((a) => a.kind !== fromAccount.kind);
-    return nonSameKind.length > 0 ? nonSameKind : others;
+    return others;
   }, [contraAccounts, fromId, fromAccount]);
 
   // Keep `toId` valid whenever `fromId` changes
@@ -487,14 +487,14 @@ export default function TreasuryTransferView({
 
           <div>
             <label className="mb-1.5 block text-xs font-medium text-slate-600">
-              {fromAccount?.kind === "BANK"
+              {fromAccount?.kind === "CASH"
                 ? isAr
-                  ? "حساب النقدية"
-                  : "Cash Account"
-                : fromAccount?.kind === "CASH"
+                  ? "حساب البنك"
+                  : "Bank Account"
+                : fromAccount?.kind === "BANK"
                   ? isAr
-                    ? "حساب البنك"
-                    : "Bank Account"
+                    ? "حساب النقدية / بنك آخر"
+                    : "Cash / Other Bank Account"
                   : isAr
                     ? "الحساب (نقدية / بنك)"
                     : "Cash / Bank Account"}{" "}
@@ -504,14 +504,14 @@ export default function TreasuryTransferView({
               value={toId}
               onChange={(val) => setToId(val)}
               placeholder={
-                fromAccount?.kind === "BANK"
+                fromAccount?.kind === "CASH"
                   ? isAr
-                    ? "اختر حساب النقدية"
-                    : "Choose Cash Account"
-                  : fromAccount?.kind === "CASH"
+                    ? "اختر حساب البنك"
+                    : "Choose Bank Account"
+                  : fromAccount?.kind === "BANK"
                     ? isAr
-                      ? "اختر حساب البنك"
-                      : "Choose Bank Account"
+                      ? "اختر حساب النقدية أو بنك آخر"
+                      : "Choose Cash or Another Bank Account"
                     : isAr
                       ? "اختر الحساب"
                       : "Choose Account"
