@@ -110,11 +110,16 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       body.treasuryAccountId !== undefined
         ? cleanOptionalString(body.treasuryAccountId)
         : undefined;
+    const nextPaidFromArg =
+      body.paidFromAccountId !== undefined
+        ? cleanOptionalString(body.paidFromAccountId)
+        : undefined;
     const { journal, treasuryAccountId: resolvedTreasuryId } =
       await syncSupplierPaymentJournal(
         existing.workspaceId,
         payment.id,
-        nextTreasuryArg
+        nextTreasuryArg,
+        nextPaidFromArg
       );
 
     if (prevTreasuryId) {

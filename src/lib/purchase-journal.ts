@@ -13,6 +13,7 @@ export interface PurchaseJournalLinks {
   invoices: Record<string, string>;
   payments: Record<string, string>;
   paymentTreasuries: Record<string, string>;
+  paymentPaidFromAccounts?: Record<string, string>;
   backfilledV1?: boolean;
 }
 
@@ -49,6 +50,7 @@ export function readPurchaseJournalLinks(raw: unknown): PurchaseJournalLinks {
     invoices: normalizeMap(rawLinks.invoices),
     payments: normalizeMap(rawLinks.payments),
     paymentTreasuries: normalizeMap(rawLinks.paymentTreasuries),
+    paymentPaidFromAccounts: normalizeMap(rawLinks.paymentPaidFromAccounts),
     backfilledV1: rawLinks.backfilledV1 === true,
   };
 }
@@ -426,7 +428,8 @@ export async function deletePurchaseInvoiceJournal(
 export async function syncSupplierPaymentJournal(
   workspaceId: string,
   paymentId: string,
-  treasuryAccountId?: string | null
+  treasuryAccountId?: string | null,
+  explicitPaidFromAccountId?: string | null
 ): Promise<{ journal: JournalSummary | null; treasuryAccountId: string | null }> {
   const payment = await prisma.supplierPayment.findFirst({
     where: { id: paymentId, workspaceId },
@@ -446,17 +449,36 @@ export async function syncSupplierPaymentJournal(
     treasuryAccountId === undefined
       ? currentLinks.paymentTreasuries[payment.id] ?? null
       : treasuryAccountId;
+  const resolvedPaidFromId =
+    explicitPaidFromAccountId === undefined
+      ? currentLinks.paymentPaidFromAccounts?.[payment.id] ?? null
+      : explicitPaidFromAccountId;
 
   const {
     accountingSettings,
     supplierPayableAcc,
-    paymentCreditAcc,
+    paymentCreditAcc: defaultCreditAcc,
   } = await resolvePurchaseAccounts(
     workspaceId,
     payment.supplierId,
     resolvedTreasuryId,
     payment.paymentMethod
   );
+
+  const explicitAcc = resolvedPaidFromId
+    ? await prisma.chartAccount.findFirst({
+        where: { id: resolvedPaidFromId, workspaceId, isGroup: false },
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          accountType: true,
+          parentCode: true,
+          isGroup: true,
+        },
+      })
+    : null;
+  const paymentCreditAcc = explicitAcc ?? defaultCreditAcc;
 
   const settings = readAccountingSettings(accountingSettings);
   const jc = settings.journalConfig;
@@ -466,6 +488,12 @@ export async function syncSupplierPaymentJournal(
     links.paymentTreasuries[payment.id] = resolvedTreasuryId;
   } else {
     delete links.paymentTreasuries[payment.id];
+  }
+  links.paymentPaidFromAccounts = { ...(links.paymentPaidFromAccounts ?? {}) };
+  if (resolvedPaidFromId) {
+    links.paymentPaidFromAccounts[payment.id] = resolvedPaidFromId;
+  } else {
+    delete links.paymentPaidFromAccounts[payment.id];
   }
 
   const linkedJournalId = links.payments[payment.id];

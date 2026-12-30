@@ -20,6 +20,11 @@ import {
   AccountFormModal,
   type ChartAccountRecord,
 } from "./accounting/AccountFormModal";
+import {
+  buildBankAndCashChoices,
+  isCashOrBankAccount,
+  type TreasuryAccountLite,
+} from "@/lib/account-helpers";
 import { makeMutationId, useSync } from "./SyncProvider";
 import { offlineDb } from "@/lib/offline-db";
 import type { ClientRecord } from "./ClientForm";
@@ -49,27 +54,14 @@ interface SavedLedgerReceipt {
   entryDate: string;
 }
 
-interface TreasuryBankOption {
-  id: string;
-  accountCode: string;
-  type: string;
-  name: string;
-  nameAr: string | null;
-  bankName: string | null;
-  accountNumber: string | null;
-  currency: string;
-  isDefault: boolean;
-  isActive: boolean;
-  chartAccountId: string | null;
-}
-
-interface DepositChoice {
-  key: string; // e.g. "treasury:<id>" or "coa:<id>"
+type TreasuryBankOption = TreasuryAccountLite;
+type DepositChoice = {
+  key: string;
   label: string;
   keywords: string;
   chartAccountId: string;
   treasuryId: string | null;
-}
+};
 
 export function ClientPaymentForm() {
   const router = useRouter();
@@ -191,113 +183,40 @@ export function ClientPaymentForm() {
     [accounts]
   );
 
-  const defaultBankLedger = useMemo(
-    () =>
-      activePostingLedgers.find(
-        (a) =>
-          a.code === "1102" ||
-          a.code.startsWith("1102") ||
-          a.parentCode === "1102" ||
-          /bank/i.test(a.name)
-      ) ?? activePostingLedgers.find((a) => a.accountType === "ASSET"),
-    [activePostingLedgers]
+  const { bankChoices, cashChoices } = useMemo(
+    () => buildBankAndCashChoices(treasuries, activePostingLedgers, isAr),
+    [treasuries, activePostingLedgers, isAr]
   );
 
-  const defaultCashLedger = useMemo(
-    () =>
-      activePostingLedgers.find(
-        (a) =>
-          a.code === "1101" ||
-          a.code.startsWith("1101") ||
-          a.parentCode === "1101" ||
-          /cash/i.test(a.name)
-      ) ?? activePostingLedgers.find((a) => a.accountType === "ASSET"),
-    [activePostingLedgers]
+  const accountByCode = useMemo(
+    () => new Map(accounts.map((a) => [a.code, a])),
+    [accounts]
   );
 
-  // Build Bank & Cash options combining TreasuryAccounts (multiple banks) + Bank/Cash ChartAccounts
-  const bankChoices: DepositChoice[] = useMemo(() => {
-    const list: DepositChoice[] = [];
-    const linkedCoaIds = new Set<string>();
+  const treasuryLinkedChartIds = useMemo(
+    () =>
+      new Set(
+        treasuries
+          .map((tr) => tr.chartAccountId)
+          .filter((id): id is string => Boolean(id))
+      ),
+    [treasuries]
+  );
 
-    for (const tr of treasuries.filter(
-      (x) => x.isActive && x.type === "BANK_ACCOUNT"
-    )) {
-      const resolvedCoaId = tr.chartAccountId || defaultBankLedger?.id || "";
-      if (tr.chartAccountId) linkedCoaIds.add(tr.chartAccountId);
-      const displayName = isAr && tr.nameAr ? tr.nameAr : tr.name;
-      const bankMeta = [tr.bankName, tr.accountNumber]
-        .filter(Boolean)
-        .join(" · ");
-      list.push({
-        key: `treasury:${tr.id}`,
-        label: bankMeta
-          ? `${displayName} — ${bankMeta} (${tr.accountCode})`
-          : `${displayName} (${tr.accountCode})`,
-        keywords: `${tr.name} ${tr.nameAr ?? ""} ${tr.bankName ?? ""} ${tr.accountNumber ?? ""} ${tr.accountCode}`,
-        chartAccountId: resolvedCoaId,
-        treasuryId: tr.id,
-      });
-    }
+  const isClientAccount = useCallback(
+    (acc: ChartAccountOption) =>
+      Boolean(accountToClientId[acc.id]) || acc.parentCode === "1200",
+    [accountToClientId]
+  );
 
-    for (const acc of activePostingLedgers) {
-      if (linkedCoaIds.has(acc.id)) continue;
-      if (
-        acc.accountType === "ASSET" &&
-        (acc.code.startsWith("1102") ||
-          acc.parentCode === "1102" ||
-          /bank/i.test(acc.name))
-      ) {
-        list.push({
-          key: `coa:${acc.id}`,
-          label: `${acc.code} — ${isAr && acc.nameAr ? acc.nameAr : acc.name}`,
-          keywords: `${acc.code} ${acc.name} ${acc.nameAr ?? ""}`,
-          chartAccountId: acc.id,
-          treasuryId: null,
-        });
-      }
-    }
-    return list;
-  }, [treasuries, activePostingLedgers, defaultBankLedger, isAr]);
-
-  const cashChoices: DepositChoice[] = useMemo(() => {
-    const list: DepositChoice[] = [];
-    const linkedCoaIds = new Set<string>();
-
-    for (const tr of treasuries.filter(
-      (x) => x.isActive && x.type !== "BANK_ACCOUNT"
-    )) {
-      const resolvedCoaId = tr.chartAccountId || defaultCashLedger?.id || "";
-      if (tr.chartAccountId) linkedCoaIds.add(tr.chartAccountId);
-      const displayName = isAr && tr.nameAr ? tr.nameAr : tr.name;
-      list.push({
-        key: `treasury:${tr.id}`,
-        label: `${displayName} (${tr.accountCode})`,
-        keywords: `${tr.name} ${tr.nameAr ?? ""} ${tr.accountCode}`,
-        chartAccountId: resolvedCoaId,
-        treasuryId: tr.id,
-      });
-    }
-
-    for (const acc of activePostingLedgers) {
-      if (linkedCoaIds.has(acc.id)) continue;
-      if (
-        acc.accountType === "ASSET" &&
-        (acc.code.startsWith("1101") ||
-          acc.parentCode === "1101" ||
-          /cash|safe|treasury/i.test(acc.name))
-      ) {
-        list.push({
-          key: `coa:${acc.id}`,
-          label: `${acc.code} — ${isAr && acc.nameAr ? acc.nameAr : acc.name}`,
-          keywords: `${acc.code} ${acc.name} ${acc.nameAr ?? ""}`,
-          chartAccountId: acc.id,
-          treasuryId: null,
-        });
-      }
-    }
-    return list;
-  }, [treasuries, activePostingLedgers, defaultCashLedger, isAr]);
+  const selectableAccounts = useMemo(
+    () =>
+      activePostingLedgers.filter(
+        (acc) =>
+          !isCashOrBankAccount(acc, treasuryLinkedChartIds, accountByCode)
+      ),
+    [activePostingLedgers, treasuryLinkedChartIds, accountByCode]
+  );
 
   const activeDepositChoices = useMemo(() => {
     if (paymentMethod === "CASH") {
@@ -324,54 +243,6 @@ export function ClientPaymentForm() {
       activeDepositChoices[0] ??
       null,
     [activeDepositChoices, selectedDepositKey]
-  );
-
-  const accountByCode = useMemo(
-    () => new Map(accounts.map((a) => [a.code, a])),
-    [accounts]
-  );
-
-  const treasuryLinkedChartIds = useMemo(
-    () =>
-      new Set(
-        treasuries
-          .map((tr) => tr.chartAccountId)
-          .filter((id): id is string => Boolean(id))
-      ),
-    [treasuries]
-  );
-
-  // Exclude company Cash & Bank accounts (used via Bank/Cash or Contra entries, not Receipt source)
-  const isCashOrBankAccount = useCallback(
-    (acc: ChartAccountOption) => {
-      if (treasuryLinkedChartIds.has(acc.id)) return true;
-      if (acc.code.startsWith("1101") || acc.code.startsWith("1102")) {
-        return true;
-      }
-      let cursor: string | null | undefined = acc.parentCode;
-      const visited = new Set<string>();
-      while (cursor && !visited.has(cursor)) {
-        visited.add(cursor);
-        if (cursor === "1101" || cursor === "1102") return true;
-        cursor = accountByCode.get(cursor)?.parentCode;
-      }
-      return (
-        acc.accountType === "ASSET" &&
-        /\b(cash|petty cash|bank|treasury|safe)\b/i.test(acc.name)
-      );
-    },
-    [treasuryLinkedChartIds, accountByCode]
-  );
-
-  const isClientAccount = useCallback(
-    (acc: ChartAccountOption) =>
-      Boolean(accountToClientId[acc.id]) || acc.parentCode === "1200",
-    [accountToClientId]
-  );
-
-  const selectableAccounts = useMemo(
-    () => activePostingLedgers.filter((acc) => !isCashOrBankAccount(acc)),
-    [activePostingLedgers, isCashOrBankAccount]
   );
 
   const selectedLedger = useMemo(

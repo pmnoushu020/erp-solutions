@@ -10,6 +10,7 @@ import {
   syncReceivableAccountCreated,
 } from "@/lib/client-ledger-sync";
 import {
+  readSupplierLedgerLinks,
   syncAllSuppliersAndPayableAccounts,
   syncPayableAccountCreated,
 } from "@/lib/supplier-ledger-sync";
@@ -38,6 +39,7 @@ export async function GET() {
     return NextResponse.json({
       accounts,
       clientLedgerLinks: readClientLedgerLinks(ws?.accountingSettings),
+      supplierLedgerLinks: readSupplierLedgerLinks(ws?.accountingSettings),
     });
   } catch (error) {
     return handleApiError(error, "Failed to load chart of accounts");

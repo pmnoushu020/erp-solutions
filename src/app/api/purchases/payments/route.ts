@@ -56,7 +56,7 @@ export async function GET() {
     if (auth.errorResponse) return auth.errorResponse;
 
     const workspace = await getOrCreateDefaultWorkspace();
-    const [journalMaps, payments, suppliers, invoices, treasuryAccounts] = await Promise.all([
+    const [journalMaps, payments, ledgerPayments, suppliers, invoices, treasuryAccounts] = await Promise.all([
       getPurchaseJournalSummaryMaps(workspace.id),
       prisma.supplierPayment.findMany({
         where: { workspaceId: workspace.id },
@@ -75,6 +75,17 @@ export async function GET() {
             },
           },
           purchaseInvoice: { select: { id: true, invoiceNumber: true, total: true } },
+        },
+      }),
+      prisma.journalEntry.findMany({
+        where: { workspaceId: workspace.id, sourceType: "PAYMENT" },
+        orderBy: [{ entryDate: "desc" }, { createdAt: "desc" }],
+        include: {
+          lines: {
+            include: {
+              account: { select: { id: true, code: true, name: true, nameAr: true } },
+            },
+          },
         },
       }),
       prisma.supplier.findMany({
@@ -96,6 +107,11 @@ export async function GET() {
           name: true,
           nameAr: true,
           type: true,
+          bankName: true,
+          accountNumber: true,
+          isDefault: true,
+          isActive: true,
+          chartAccountId: true,
           currentBalance: true,
         },
       }),
@@ -107,6 +123,7 @@ export async function GET() {
         treasuryAccountId: journalMaps.paymentTreasuries[p.id] ?? null,
         journalEntry: journalMaps.paymentJournals[p.id] ?? null,
       })),
+      ledgerPayments,
       suppliers,
       invoices,
       treasuryAccounts,
@@ -131,6 +148,7 @@ export async function POST(request: NextRequest) {
     const manualPaymentNumber = cleanOptionalString(body.paymentNumber);
     const purchaseInvoiceId = cleanOptionalString(body.purchaseInvoiceId);
     const treasuryAccountId = cleanOptionalString(body.treasuryAccountId);
+    const paidFromAccountId = cleanOptionalString(body.paidFromAccountId);
     const status = cleanOptionalString(body.status) ?? "COMPLETED";
     const paymentDateRaw = body.paymentDate ? new Date(String(body.paymentDate)) : new Date();
     const safePaymentDate = Number.isNaN(paymentDateRaw.getTime()) ? new Date() : paymentDateRaw;
@@ -180,7 +198,12 @@ export async function POST(request: NextRequest) {
     }
 
     const { journal, treasuryAccountId: resolvedTreasuryId } =
-      await syncSupplierPaymentJournal(workspace.id, payment.id, treasuryAccountId);
+      await syncSupplierPaymentJournal(
+        workspace.id,
+        payment.id,
+        treasuryAccountId,
+        paidFromAccountId
+      );
 
     if (resolvedTreasuryId) {
       await recalcAccountBalance(resolvedTreasuryId);
