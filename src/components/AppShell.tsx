@@ -223,18 +223,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       shortcut: "F5",
       labelEn: "Payments",
       labelAr: "مدفوعات",
-      href: "/purchases/payments?new=1",
-      modalTarget: "/purchases/payments",
+      href: "/purchases/payments/new",
       activeMatch: (p) =>
         p.startsWith("/purchases/payments") || p.startsWith("/finance/expenses"),
       allowed: can("purchases", "create") || can("finance", "create"),
       colorCls: "hover:border-amber-300 hover:bg-amber-50/70",
       subOptions: [
         {
-          labelEn: "Supplier Payment Voucher",
-          labelAr: "سند صرف مورد",
-          href: "/purchases/payments?new=1",
-          modalTarget: "/purchases/payments",
+          labelEn: "Payment Voucher (Account / Supplier)",
+          labelAr: "سند صرف (حساب / مورد)",
+          href: "/purchases/payments/new",
           allowed: can("purchases", "create"),
         },
         {
@@ -2225,8 +2223,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                               ? t.nav.debitNotes
                               : pathname.startsWith("/purchases/suppliers")
                                 ? t.nav.manageSuppliers
-                                : pathname.startsWith("/purchases/payments")
-                                  ? t.nav.suppliersPayments
+                                : pathname === "/purchases/payments/new"
+                                  ? locale === "ar"
+                                    ? "تسجيل سند صرف"
+                                    : "Record Payment Voucher"
+                                  : pathname.startsWith("/purchases/payments")
+                                    ? t.nav.suppliersPayments
                                   : pathname.startsWith("/purchases/reports")
                                     ? locale === "ar"
                                       ? "تقارير المشتريات"

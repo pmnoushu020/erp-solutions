@@ -14,24 +14,21 @@ import {
   PieChart,
   SlidersHorizontal,
   Printer,
-  FolderPlus,
   BookOpen,
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
-import { AmountInput } from "@/components/AmountInput";
 import { SearchableSelect } from "@/components/SearchableSelect";
-import { useQuickNewVoucher } from "@/hooks/useQuickNewVoucher";
+import type { ChartAccountRecord } from "@/components/accounting/AccountFormModal";
 import {
-  AccountFormModal,
-  type ChartAccountRecord,
-} from "@/components/accounting/AccountFormModal";
-import {
-  buildBankAndCashChoices,
   isCashOrBankAccount,
   type TreasuryAccountLite,
 } from "@/lib/account-helpers";
+import {
+  PaymentVoucherForm,
+  type EditableSupplierPayment,
+} from "@/components/purchases/PaymentVoucherForm";
 import {
   SupplierPaymentReceiptModal,
   type ReceiptPaymentData,
@@ -46,14 +43,6 @@ interface SupplierOption {
   vatNumber?: string | null;
   address?: string | null;
   city?: string | null;
-}
-
-interface InvoiceOption {
-  id: string;
-  invoiceNumber: string;
-  supplierId: string;
-  total: string | number;
-  paidAmount: string | number;
 }
 
 interface TreasuryOption extends TreasuryAccountLite {
@@ -141,8 +130,6 @@ export default function SuppliersPaymentsPage() {
 
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [ledgerPayments, setLedgerPayments] = useState<LedgerPaymentEntry[]>([]);
-  const [suppliers, setSuppliers] = useState<SupplierOption[]>([]);
-  const [invoices, setInvoices] = useState<InvoiceOption[]>([]);
   const [treasuries, setTreasuries] = useState<TreasuryOption[]>([]);
   const [accounts, setAccounts] = useState<ChartAccountRecord[]>([]);
   const [supplierLedgerLinks, setSupplierLedgerLinks] = useState<
@@ -150,7 +137,6 @@ export default function SuppliersPaymentsPage() {
   >({});
 
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [showStats, setShowStats] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -174,24 +160,8 @@ export default function SuppliersPaymentsPage() {
     dateTo: "",
   });
 
-  // Add/Edit Modal state
-  const [showModal, setShowModal] = useState(false);
-  const [showAddAccount, setShowAddAccount] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [paymentNumber, setPaymentNumber] = useState("");
-  const [selectedAccountId, setSelectedAccountId] = useState("");
-  const [purchaseInvoiceId, setPurchaseInvoiceId] = useState("");
-  const [selectedDepositKey, setSelectedDepositKey] = useState("");
-  const [depositManual, setDepositManual] = useState(false);
-  const [amount, setAmount] = useState("0");
-  const [paymentMethod, setPaymentMethod] = useState("BANK_TRANSFER");
-  const [status, setStatus] = useState("COMPLETED");
-  const [paymentDate, setPaymentDate] = useState(
-    new Date().toISOString().slice(0, 10)
-  );
-  const [referenceNo, setReferenceNo] = useState("");
-  const [notes, setNotes] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [editingPayment, setEditingPayment] =
+    useState<EditableSupplierPayment | null>(null);
   const [viewingPayment, setViewingPayment] =
     useState<ReceiptPaymentData | null>(null);
 
@@ -208,8 +178,6 @@ export default function SuppliersPaymentsPage() {
       setLedgerPayments(
         Array.isArray(data.ledgerPayments) ? data.ledgerPayments : []
       );
-      setSuppliers(Array.isArray(data.suppliers) ? data.suppliers : []);
-      setInvoices(Array.isArray(data.invoices) ? data.invoices : []);
       setTreasuries(
         Array.isArray(data.treasuryAccounts) ? data.treasuryAccounts : []
       );
@@ -227,15 +195,6 @@ export default function SuppliersPaymentsPage() {
   useEffect(() => {
     void loadData();
   }, [loadData]);
-
-  // Reverse map: ChartAccount.id -> Supplier.id
-  const accountToSupplierId = useMemo(() => {
-    const rev: Record<string, string> = {};
-    for (const [sId, accId] of Object.entries(supplierLedgerLinks)) {
-      rev[accId] = sId;
-    }
-    return rev;
-  }, [supplierLedgerLinks]);
 
   const activePostingLedgers = useMemo(
     () => accounts.filter((a) => a.isActive && !a.isGroup),
@@ -257,12 +216,6 @@ export default function SuppliersPaymentsPage() {
     [treasuries]
   );
 
-  const isSupplierAccount = useCallback(
-    (acc: ChartAccountRecord) =>
-      Boolean(accountToSupplierId[acc.id]) || acc.parentCode === "2100",
-    [accountToSupplierId]
-  );
-
   const selectableAccounts = useMemo(
     () =>
       activePostingLedgers.filter(
@@ -271,54 +224,6 @@ export default function SuppliersPaymentsPage() {
       ),
     [activePostingLedgers, treasuryLinkedChartIds, accountByCode]
   );
-
-  const { bankChoices, cashChoices } = useMemo(
-    () => buildBankAndCashChoices(treasuries, activePostingLedgers, isAr),
-    [treasuries, activePostingLedgers, isAr]
-  );
-
-  const activeDepositChoices = useMemo(() => {
-    if (paymentMethod === "CASH") {
-      return cashChoices.length > 0 ? cashChoices : bankChoices;
-    }
-    return bankChoices.length > 0 ? bankChoices : cashChoices;
-  }, [paymentMethod, bankChoices, cashChoices]);
-
-  useEffect(() => {
-    if (activeDepositChoices.length === 0) return;
-    const stillValid = activeDepositChoices.some(
-      (c) => c.key === selectedDepositKey
-    );
-    if (!depositManual || !stillValid) {
-      setSelectedDepositKey(activeDepositChoices[0].key);
-      setDepositManual(false);
-    }
-  }, [activeDepositChoices, selectedDepositKey, depositManual]);
-
-  const selectedDeposit = useMemo(
-    () =>
-      activeDepositChoices.find((c) => c.key === selectedDepositKey) ??
-      activeDepositChoices[0] ??
-      null,
-    [activeDepositChoices, selectedDepositKey]
-  );
-
-  const selectedAccount = useMemo(
-    () => selectableAccounts.find((a) => a.id === selectedAccountId) ?? null,
-    [selectableAccounts, selectedAccountId]
-  );
-
-  const linkedSupplierId = accountToSupplierId[selectedAccountId] ?? "";
-
-  const availableInvoices = useMemo(() => {
-    if (linkedSupplierId) {
-      return invoices.filter((i) => i.supplierId === linkedSupplierId);
-    }
-    if (!selectedAccountId) {
-      return invoices;
-    }
-    return [];
-  }, [invoices, linkedSupplierId, selectedAccountId]);
 
   const unifiedRows = useMemo<UnifiedPaymentRow[]>(() => {
     const supplierRows: UnifiedPaymentRow[] = payments.map((p) => ({
@@ -414,192 +319,6 @@ export default function SuppliersPaymentsPage() {
     });
   };
 
-  const openAdd = () => {
-    setEditingId(null);
-    setPaymentNumber("");
-    setSelectedAccountId("");
-    setPurchaseInvoiceId("");
-    setDepositManual(false);
-    setAmount("0");
-    setPaymentMethod("BANK_TRANSFER");
-    setStatus("COMPLETED");
-    setPaymentDate(new Date().toISOString().slice(0, 10));
-    setReferenceNo("");
-    setNotes("");
-    setError(null);
-    setShowModal(true);
-  };
-
-  useQuickNewVoucher(!loading, "/purchases/payments", openAdd);
-
-  const openEdit = (p: PaymentRecord) => {
-    setEditingId(p.id);
-    setPaymentNumber(p.paymentNumber);
-    setSelectedAccountId(supplierLedgerLinks[p.supplierId] ?? "");
-    setPurchaseInvoiceId(p.purchaseInvoiceId ?? "");
-    setPaymentMethod(p.paymentMethod);
-    if (p.treasuryAccountId) {
-      setSelectedDepositKey(`treasury:${p.treasuryAccountId}`);
-      setDepositManual(true);
-    } else {
-      setDepositManual(false);
-    }
-    setAmount(String(Number(p.amount)));
-    setStatus(p.status);
-    setPaymentDate(p.paymentDate.slice(0, 10));
-    setReferenceNo(p.referenceNo ?? "");
-    setNotes(p.notes ?? "");
-    setError(null);
-    setShowModal(true);
-  };
-
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-
-    if (!selectedAccountId) {
-      setError(isAr ? "يرجى اختيار الحساب." : "Please select an account.");
-      return;
-    }
-
-    const numAmount = Number(amount);
-    if (!Number.isFinite(numAmount) || numAmount <= 0) {
-      setError(
-        isAr
-          ? "يجب أن يكون المبلغ أكبر من صفر."
-          : "Amount must be greater than zero."
-      );
-      return;
-    }
-
-    const resolvedPaidFromChartId = selectedDeposit?.chartAccountId || "";
-    if (!resolvedPaidFromChartId && !linkedSupplierId) {
-      setError(
-        isAr
-          ? "يرجى اختيار البنك أو حساب النقدية."
-          : "Please select a Bank / Cash account."
-      );
-      return;
-    }
-
-    setSaving(true);
-    try {
-      // Path 1: Supplier Payment (creates/updates SupplierPayment + Purchase Invoice allocation + Journal Entry)
-      if (linkedSupplierId || editingId) {
-        const targetSupplierId =
-          linkedSupplierId ||
-          payments.find((p) => p.id === editingId)?.supplierId ||
-          "";
-        if (!targetSupplierId) {
-          setError(
-            isAr
-              ? "تعذر ربط الحساب بمورد للتعديل."
-              : "Could not resolve linked supplier for this payment."
-          );
-          return;
-        }
-        const url = editingId
-          ? `/api/purchases/payments/${editingId}`
-          : "/api/purchases/payments";
-        const res = await fetch(url, {
-          method: editingId ? "PATCH" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            paymentNumber: paymentNumber.trim() || null,
-            supplierId: targetSupplierId,
-            purchaseInvoiceId: purchaseInvoiceId || null,
-            treasuryAccountId: selectedDeposit?.treasuryId || null,
-            paidFromAccountId: resolvedPaidFromChartId || null,
-            currency,
-            amount: numAmount,
-            paymentMethod,
-            status,
-            paymentDate,
-            referenceNo: referenceNo.trim() || null,
-            notes: notes.trim() || null,
-          }),
-        });
-        const json = await res.json();
-        if (!res.ok) {
-          setError(
-            json.error ||
-              (isAr ? "فشل حفظ الدفعة" : "Failed to save payment.")
-          );
-          return;
-        }
-        setShowModal(false);
-        await loadData();
-        setNotice(isAr ? "تم حفظ سند الصرف." : "Payment saved.");
-        setTimeout(() => setNotice(null), 3000);
-        return;
-      }
-
-      // Path 2: General Ledger Payment (Expenses, Liabilities, Equity/Drawings, Assets, etc.)
-      if (resolvedPaidFromChartId === selectedAccountId) {
-        setError(
-          isAr
-            ? "لا يمكن أن يكون الحساب المدفوع له وحساب البنك/النقدية نفس الحساب."
-            : "Account and Bank / Cash account cannot be the same."
-        );
-        return;
-      }
-
-      const accLabel = selectedAccount
-        ? `${selectedAccount.code} ${selectedAccount.name}`
-        : "Ledger Account";
-      const bankLabel = selectedDeposit?.label ?? "Bank / Cash";
-      const desc = notes.trim()
-        ? `Payment to ${accLabel} — ${notes.trim()}`
-        : `Payment to ${accLabel} from ${bankLabel}`;
-
-      const res = await fetch("/api/accounting/journal-entries", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          entryDate: paymentDate,
-          currency,
-          referenceNo: referenceNo.trim() || null,
-          sourceType: "PAYMENT",
-          description: desc,
-          status: status === "COMPLETED" ? "POSTED" : "DRAFT",
-          notes: `Method: ${paymentMethod} (${bankLabel})${notes.trim() ? ` | ${notes.trim()}` : ""}`,
-          lines: [
-            {
-              accountId: selectedAccountId,
-              description: `Paid to ${accLabel}`,
-              debit: numAmount,
-              credit: 0,
-            },
-            {
-              accountId: resolvedPaidFromChartId,
-              description: `Paid from ${bankLabel}`,
-              debit: 0,
-              credit: numAmount,
-            },
-          ],
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        setError(
-          json.error ||
-            (isAr ? "فشل حفظ سند الصرف." : "Failed to save payment voucher.")
-        );
-        return;
-      }
-      setShowModal(false);
-      await loadData();
-      setNotice(
-        isAr
-          ? `تم تسجيل سند الصرف ${json.entry?.entryNumber ?? ""}.`
-          : `Payment voucher ${json.entry?.entryNumber ?? ""} saved.`
-      );
-      setTimeout(() => setNotice(null), 3500);
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const handleDelete = async (row: UnifiedPaymentRow) => {
     if (!window.confirm(isAr ? "هل تريد حذف هذه الدفعة؟" : "Delete this payment?")) {
       return;
@@ -648,14 +367,13 @@ export default function SuppliersPaymentsPage() {
               <span>{isAr ? "التقارير" : "Reports"}</span>
             </Link>
 
-            <button
-              type="button"
-              onClick={openAdd}
-              className="inline-flex items-center gap-1.5 rounded-xs bg-[#5cb071] px-4 py-2 text-sm font-semibold text-white hover:bg-[#4ea063] cursor-pointer"
+            <Link
+              href="/purchases/payments/new"
+              className="inline-flex items-center gap-1.5 rounded-xs bg-[#5cb071] px-4 py-2 text-sm font-semibold text-white hover:bg-[#4ea063]"
             >
               <Plus className="h-4 w-4" strokeWidth={2.5} />
               <span>{isAr ? "إضافة دفعة" : "Add Payment"}</span>
-            </button>
+            </Link>
           </div>
         </div>
 
@@ -876,7 +594,7 @@ export default function SuppliersPaymentsPage() {
                     {isAr ? "رقم الدفعة" : "Payment #"}
                   </th>
                   <th className="px-4 py-3 text-start">
-                    {isAr ? "الحساب / المورد" : "Account / Payee"}
+                    {isAr ? "الحساب / المستفيد" : "Account / Payee"}
                   </th>
                   <th className="px-4 py-3 text-start">
                     {isAr ? "الفاتورة / المرجع" : "Invoice / Ref"}
@@ -970,7 +688,9 @@ export default function SuppliersPaymentsPage() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => openEdit(row.rawSupplierPayment!)}
+                              onClick={() =>
+                                setEditingPayment(row.rawSupplierPayment!)
+                              }
                               className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-50"
                             >
                               <Pencil className="h-4 w-4" />
@@ -1002,343 +722,37 @@ export default function SuppliersPaymentsPage() {
           </div>
         )}
 
-        {/* Add / Edit Payment Modal */}
-        {showModal && (
+        {/* Inline Edit Modal reuses PaymentVoucherForm cleanly */}
+        {editingPayment && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-            <form
-              onSubmit={handleSave}
-              className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
-            >
-              <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-                <div>
-                  <h3 className="text-lg font-bold text-slate-900">
-                    {editingId
-                      ? isAr
-                        ? "تعديل دفعة"
-                        : "Edit Payment"
-                      : isAr
-                        ? "إضافة سند صرف"
-                        : "Record Payment Voucher"}
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    {isAr
-                      ? "تسجيل دفعة لمورد أو أي حساب أستاذ عام."
-                      : "Log a payment to any Account or Supplier."}
-                  </p>
-                </div>
+            <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-slate-50 p-5 shadow-2xl">
+              <div className="mb-3 flex items-center justify-between">
+                <h3 className="text-lg font-bold text-slate-900">
+                  {isAr
+                    ? `تعديل سند الصرف ${editingPayment.paymentNumber}`
+                    : `Edit Payment ${editingPayment.paymentNumber}`}
+                </h3>
                 <button
                   type="button"
-                  onClick={() => setShowModal(false)}
-                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+                  onClick={() => setEditingPayment(null)}
+                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200"
                 >
                   <X className="h-5 w-5" />
                 </button>
               </div>
-
-              {error && (
-                <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-                  {error}
-                </div>
-              )}
-
-              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {/* Account * (no Cash/Bank Contra accounts, no small filter tabs) */}
-                <div>
-                  <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <label className="text-xs font-semibold text-slate-700">
-                      {isAr ? "الحساب" : "Account"}{" "}
-                      <span className="text-rose-500">*</span>
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => setShowAddAccount(true)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 cursor-pointer"
-                    >
-                      <FolderPlus className="h-3.5 w-3.5" />
-                      <span>{isAr ? "+ إضافة حساب" : "+ Add Account"}</span>
-                    </button>
-                  </div>
-                  <SearchableSelect
-                    required
-                    value={selectedAccountId}
-                    onChange={(val) => {
-                      setSelectedAccountId(val);
-                      setPurchaseInvoiceId("");
-                    }}
-                    disabled={Boolean(editingId)}
-                    placeholder={
-                      isAr ? "ابحث باسم أو رمز الحساب..." : "Search any account..."
-                    }
-                    options={selectableAccounts.map((acc) => {
-                      const tag = isSupplierAccount(acc)
-                        ? isAr
-                          ? "مورد"
-                          : "Supplier"
-                        : acc.accountType;
-                      return {
-                        value: acc.id,
-                        label: `${acc.code} — ${isAr && acc.nameAr ? acc.nameAr : acc.name} (${tag})`,
-                        keywords: `${acc.code} ${acc.name} ${acc.nameAr ?? ""} ${acc.accountType} ${tag}`,
-                      };
-                    })}
-                  />
-                </div>
-
-                {/* Purchase Invoice # (Optional) */}
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                    {isAr
-                      ? "فاتورة المشتريات # (اختياري)"
-                      : "Purchase Invoice # (Optional)"}
-                  </label>
-                  <SearchableSelect
-                    value={purchaseInvoiceId}
-                    onChange={(nextInvId) => {
-                      setPurchaseInvoiceId(nextInvId);
-                      const inv = invoices.find((i) => i.id === nextInvId);
-                      if (inv) {
-                        if (!selectedAccountId) {
-                          const mappedAccId =
-                            supplierLedgerLinks[inv.supplierId];
-                          if (mappedAccId) setSelectedAccountId(mappedAccId);
-                        }
-                        if (!referenceNo.trim()) {
-                          setReferenceNo(inv.invoiceNumber);
-                        }
-                        if (!editingId && Number(amount) === 0) {
-                          const rem = Math.max(
-                            0,
-                            Number(inv.total) - Number(inv.paidAmount)
-                          );
-                          setAmount(
-                            (rem > 0 ? rem : Number(inv.total) || 0).toFixed(2)
-                          );
-                        }
-                      }
-                    }}
-                    disabled={Boolean(selectedAccountId && !linkedSupplierId)}
-                    placeholder={
-                      selectedAccountId && !linkedSupplierId
-                        ? isAr
-                          ? "اختياري (لفواتير الموردين فقط)"
-                          : "Optional (Supplier payments only)"
-                        : isAr
-                          ? "ربط بفاتورة مشتريات (اختياري)..."
-                          : "Apply to Purchase Invoice (Optional)..."
-                    }
-                    options={availableInvoices.map((i) => {
-                      const due = Math.max(
-                        0,
-                        Number(i.total) - Number(i.paidAmount)
-                      );
-                      return {
-                        value: i.id,
-                        label: `${i.invoiceNumber} — ${currency} ${due.toFixed(2)} due`,
-                        keywords: i.invoiceNumber,
-                      };
-                    })}
-                  />
-                </div>
-
-                {/* Date */}
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                    {isAr ? "التاريخ" : "Date"}
-                  </label>
-                  <input
-                    type="date"
-                    value={paymentDate}
-                    onChange={(e) => setPaymentDate(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
-
-                {/* Amount * (company default currency badge, no Currency dropdown) */}
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                    {isAr ? "المبلغ" : "Amount"}{" "}
-                    <span className="text-rose-500">*</span>
-                    <span className="ms-2 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs font-semibold text-slate-600">
-                      {currency}
-                    </span>
-                  </label>
-                  <AmountInput
-                    required
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-end font-mono text-sm"
-                  />
-                </div>
-
-                {/* Payment Method (Bank instead of Bank Transfer) */}
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                    {isAr ? "طريقة الدفع" : "Payment Method"}
-                  </label>
-                  <select
-                    value={paymentMethod}
-                    onChange={(e) => {
-                      setPaymentMethod(e.target.value);
-                      setDepositManual(false);
-                    }}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                  >
-                    {METHODS.map((m) => (
-                      <option key={m.value} value={m.value}>
-                        {isAr ? m.ar : m.en}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Paid From Bank / Cash Account */}
-                <div>
-                  <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <label className="block text-xs font-semibold text-slate-700">
-                      {paymentMethod === "CASH"
-                        ? isAr
-                          ? "الصندوق / الخزينة"
-                          : "Cash Account"
-                        : isAr
-                          ? "البنك (اختر البنك)"
-                          : "Bank (Select Bank)"}{" "}
-                      <span className="text-rose-500">*</span>
-                    </label>
-                    <Link
-                      href="/finance/accounts"
-                      className="text-xs font-medium text-[#2b58c8] hover:underline"
-                    >
-                      {isAr ? "إدارة البنوك" : "Manage Banks"}
-                    </Link>
-                  </div>
-                  <SearchableSelect
-                    value={selectedDeposit?.key ?? ""}
-                    onChange={(val) => {
-                      setDepositManual(true);
-                      setSelectedDepositKey(val);
-                    }}
-                    disabled={activeDepositChoices.length === 0}
-                    placeholder={
-                      paymentMethod === "CASH"
-                        ? isAr
-                          ? "اختر حساب النقدية..."
-                          : "Select cash account..."
-                        : isAr
-                          ? "اختر البنك من القائمة..."
-                          : "Select bank from list..."
-                    }
-                    options={activeDepositChoices.map((c) => ({
-                      value: c.key,
-                      label: c.label,
-                      keywords: c.keywords,
-                    }))}
-                  />
-                </div>
-
-                {/* Reference # */}
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                    {isAr ? "رقم المرجع" : "Reference #"}
-                  </label>
-                  <input
-                    type="text"
-                    value={referenceNo}
-                    onChange={(e) => setReferenceNo(e.target.value)}
-                    placeholder={
-                      isAr
-                        ? "رقم الشيك / التحويل / المرجع..."
-                        : "Cheque #, Transfer Ref, or Payment Ref..."
-                    }
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
-                  />
-                </div>
-
-                {/* Status */}
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                    {isAr ? "الحالة" : "Status"}
-                  </label>
-                  <select
-                    value={status}
-                    onChange={(e) => setStatus(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                  >
-                    <option value="COMPLETED">
-                      {isAr ? "مكتمل" : "Completed"}
-                    </option>
-                    <option value="PENDING">
-                      {isAr ? "قيد الانتظار" : "Pending"}
-                    </option>
-                  </select>
-                </div>
-
-                {/* Notes */}
-                <div className="sm:col-span-2">
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                    {isAr ? "ملاحظات" : "Notes"}
-                  </label>
-                  <input
-                    type="text"
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    placeholder={
-                      isAr
-                        ? "تفاصيل إضافية للسند..."
-                        : "Optional narration or notes..."
-                    }
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
-              </div>
-
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
-                <div className="text-xs text-slate-500">
-                  {selectedAccount && selectedDeposit && (
-                    <span>
-                      <span className="font-semibold text-slate-700">
-                        {isAr ? "القيد:" : "Posting:"}
-                      </span>{" "}
-                      Dr {selectedAccount.code} {selectedAccount.name} → Cr{" "}
-                      {selectedDeposit.label}
-                    </span>
-                  )}
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowModal(false)}
-                    className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold"
-                  >
-                    {t.common.cancel}
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="inline-flex items-center gap-2 rounded-lg bg-[#5cb071] px-5 py-2 text-sm font-semibold text-white hover:bg-[#4ea063] disabled:opacity-60 cursor-pointer"
-                  >
-                    {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-                    <span>{isAr ? "حفظ الدفعة" : "Save Payment"}</span>
-                  </button>
-                </div>
-              </div>
-            </form>
+              <PaymentVoucherForm
+                editingPayment={editingPayment}
+                onCancel={() => setEditingPayment(null)}
+                onSaved={async () => {
+                  setEditingPayment(null);
+                  await loadData();
+                  setNotice(isAr ? "تم تحديث الدفعة." : "Payment updated.");
+                  setTimeout(() => setNotice(null), 3000);
+                }}
+              />
+            </div>
           </div>
         )}
-
-        {/* Shared Native Add Account Modal */}
-        <AccountFormModal
-          open={showAddAccount}
-          accounts={accounts}
-          preset={{ accountType: "EXPENSE", accountLevel: "SUB" }}
-          onClose={() => setShowAddAccount(false)}
-          onSaved={async (createdAcc) => {
-            await loadData();
-            if (!createdAcc.isGroup) {
-              setSelectedAccountId(createdAcc.id);
-              setPurchaseInvoiceId("");
-            }
-          }}
-        />
       </div>
 
       <SupplierPaymentReceiptModal
