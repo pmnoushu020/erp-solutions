@@ -2,12 +2,15 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   Check,
+  CheckCircle2,
   CloudUpload,
   FileImage,
+  FileText,
   Loader2,
+  BookOpen,
+  Plus,
   Trash2,
   Undo2,
   X,
@@ -16,16 +19,16 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { AmountInput } from "@/components/AmountInput";
 import { SearchableSelect } from "@/components/SearchableSelect";
+import type { ChartAccountRecord } from "@/components/accounting/AccountFormModal";
+import { classifyCashOrBank } from "@/lib/account-helpers";
 
-type TreasuryAccountItem = {
+interface ContraAccountItem {
   id: string;
+  code: string;
   name: string;
-  type: string;
-  currency: string;
-  currentBalance: number | string;
-  isActive: boolean;
-  allowOverdraft?: boolean;
-};
+  nameAr: string | null;
+  kind: "CASH" | "BANK";
+}
 
 type AttachmentDraft = {
   name: string;
@@ -33,6 +36,17 @@ type AttachmentDraft = {
   type: string;
   dataUrl: string;
 };
+
+interface SavedContraSummary {
+  id: string;
+  entryNumber: string;
+  fromAccountId: string;
+  toAccountId: string;
+  fromLabel: string;
+  toLabel: string;
+  amount: number;
+  currency: string;
+}
 
 const MAX_ATTACHMENT_BYTES = 2 * 1024 * 1024;
 
@@ -50,24 +64,23 @@ export default function TreasuryTransferView({
   defaultFromId?: string;
   backHref?: string;
 }) {
-  const router = useRouter();
   const { locale } = useLanguage();
-  const { activeCurrencies, workspace } = useWorkspace();
+  const { workspace } = useWorkspace();
   const isAr = locale === "ar";
+  const companyCurrency = workspace.defaultCurrency || "SAR";
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [accounts, setAccounts] = useState<TreasuryAccountItem[]>([]);
+  const [contraAccounts, setContraAccounts] = useState<ContraAccountItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [savedContra, setSavedContra] = useState<SavedContraSummary | null>(
+    null
+  );
 
-  const [fromId, setFromId] = useState(defaultFromId);
-  const [fromCurrency, setFromCurrency] = useState(workspace.defaultCurrency || "SAR");
-  const [amount, setAmount] = useState("");
-
+  const [fromId, setFromId] = useState("");
   const [toId, setToId] = useState("");
-  const [toCurrency, setToCurrency] = useState(workspace.defaultCurrency || "SAR");
-
+  const [amount, setAmount] = useState("");
   const [transferDate, setTransferDate] = useState(() =>
     toLocalDateTimeInput()
   );
@@ -75,52 +88,68 @@ export default function TreasuryTransferView({
   const [attachments, setAttachments] = useState<AttachmentDraft[]>([]);
   const [dragOver, setDragOver] = useState(false);
 
-  const currencyOptions = useMemo(() => {
-    if (activeCurrencies.length > 0) return activeCurrencies;
-    return [
-      {
-        code: workspace.defaultCurrency || "SAR",
-        name: "Saudi Riyal",
-        nameAr: "ريال سعودي",
-        symbol: "SAR",
-        exchangeRate: 1,
-        isDefault: true,
-        isActive: true,
-      },
-    ];
-  }, [activeCurrencies, workspace.defaultCurrency]);
-
   useEffect(() => {
     let active = true;
     setLoading(true);
-    fetch("/api/finance/accounts")
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("Load failed"))))
-      .then((data) => {
+    Promise.all([
+      fetch("/api/accounting/chart-of-accounts", { cache: "no-store" }).then(
+        (res) => (res.ok ? res.json() : Promise.reject(new Error("COA failed")))
+      ),
+      fetch("/api/finance/accounts", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : { accounts: [] }))
+        .catch(() => ({ accounts: [] })),
+    ])
+      .then(([coaData, finData]) => {
         if (!active) return;
-        const list: TreasuryAccountItem[] = (data.accounts || []).filter(
-          (a: TreasuryAccountItem) => a.isActive !== false
+        const rawCoa: ChartAccountRecord[] = Array.isArray(coaData.accounts)
+          ? coaData.accounts
+          : [];
+        const rawTreasuries: Array<{
+          id: string;
+          type: string;
+          chartAccountId?: string | null;
+        }> = Array.isArray(finData.accounts) ? finData.accounts : [];
+
+        const byCode = new Map(rawCoa.map((a) => [a.code, a]));
+        const items: ContraAccountItem[] = [];
+
+        for (const acc of rawCoa) {
+          if (!acc.isActive || acc.isGroup) continue;
+          const kind = classifyCashOrBank(acc, byCode);
+          if (!kind) continue;
+          items.push({
+            id: acc.id,
+            code: acc.code,
+            name: acc.name,
+            nameAr: acc.nameAr,
+            kind,
+          });
+        }
+
+        items.sort((a, b) =>
+          a.code.localeCompare(b.code, undefined, { numeric: true })
         );
-        setAccounts(list);
+        setContraAccounts(items);
+
+        // If defaultFromId is a TreasuryAccount ID, map to its ChartAccount ID
+        const matchedTreasury = defaultFromId
+          ? rawTreasuries.find((tr) => tr.id === defaultFromId)
+          : undefined;
+        const targetChartId = matchedTreasury?.chartAccountId || defaultFromId;
         const initialFrom =
-          (defaultFromId && list.find((a) => a.id === defaultFromId)) ||
-          list[0] ||
+          (targetChartId && items.find((a) => a.id === targetChartId)) ||
+          items[0] ||
           null;
         if (initialFrom) {
           setFromId(initialFrom.id);
-          setFromCurrency(initialFrom.currency || workspace.defaultCurrency || "SAR");
-        }
-        const defaultTo =
-          list.find((a) => a.id !== initialFrom?.id && a.currency) || null;
-        if (defaultTo) {
-          setToCurrency(defaultTo.currency || workspace.defaultCurrency || "SAR");
         }
       })
       .catch(() => {
         if (active) {
           setError(
             isAr
-              ? "تعذر تحميل حسابات الخزائن والبنوك"
-              : "Failed to load treasuries and bank accounts."
+              ? "تعذر تحميل حسابات النقدية والبنوك من دليل الحسابات"
+              : "Failed to load Cash and Bank accounts from Chart of Accounts."
           );
         }
       })
@@ -131,56 +160,53 @@ export default function TreasuryTransferView({
     return () => {
       active = false;
     };
-  }, [defaultFromId, isAr, workspace.defaultCurrency]);
+  }, [defaultFromId, isAr]);
 
   const fromAccount = useMemo(
-    () => accounts.find((a) => a.id === fromId) ?? null,
-    [accounts, fromId]
+    () => contraAccounts.find((a) => a.id === fromId) ?? null,
+    [contraAccounts, fromId]
   );
 
   const toAccount = useMemo(
-    () => accounts.find((a) => a.id === toId) ?? null,
-    [accounts, toId]
+    () => contraAccounts.find((a) => a.id === toId) ?? null,
+    [contraAccounts, toId]
   );
 
-  const availableToAccounts = useMemo(
-    () => accounts.filter((a) => a.id !== fromId),
-    [accounts, fromId]
-  );
+  // Contra logic:
+  // If Bank is selected on From side -> do NOT show Bank on To side (show Cash accounts only).
+  // Symmetrically, if Cash is selected on From side -> show Bank accounts (unless no Bank exists).
+  const availableToAccounts = useMemo(() => {
+    const others = contraAccounts.filter((a) => a.id !== fromId);
+    if (!fromAccount) return others;
+    if (fromAccount.kind === "BANK") {
+      return others.filter((a) => a.kind !== "BANK");
+    }
+    const nonSameKind = others.filter((a) => a.kind !== fromAccount.kind);
+    return nonSameKind.length > 0 ? nonSameKind : others;
+  }, [contraAccounts, fromId, fromAccount]);
 
-  const rateForCode = (code: string) => {
-    const found = currencyOptions.find((c) => c.code === code);
-    const r = Number(found?.exchangeRate ?? 1);
-    return Number.isFinite(r) && r > 0 ? r : 1;
+  // Keep `toId` valid whenever `fromId` changes
+  useEffect(() => {
+    if (!toId) return;
+    if (!availableToAccounts.some((a) => a.id === toId)) {
+      setToId("");
+    }
+  }, [availableToAccounts, toId]);
+
+  const formatAccountOption = (acc: ContraAccountItem) => {
+    const display = isAr && acc.nameAr ? acc.nameAr : acc.name;
+    const typeTag =
+      acc.kind === "BANK"
+        ? isAr
+          ? "بنك"
+          : "Bank"
+        : isAr
+          ? "نقدية"
+          : "Cash";
+    return `${acc.code} — ${display} (${typeTag})`;
   };
 
   const parsedAmount = Math.max(0, Number(amount) || 0);
-  const fromBefore = Number(fromAccount?.currentBalance ?? 0);
-  const fromAfter = fromBefore - parsedAmount;
-
-  const convertedAmount = useMemo(() => {
-    if (parsedAmount <= 0) return 0;
-    if (fromCurrency === toCurrency) return parsedAmount;
-    const fromRate = rateForCode(fromCurrency);
-    const toRate = rateForCode(toCurrency);
-    return Number(((parsedAmount / fromRate) * toRate).toFixed(2));
-  }, [parsedAmount, fromCurrency, toCurrency, currencyOptions]);
-
-  const toBefore = Number(toAccount?.currentBalance ?? 0);
-  const toAfter = toBefore + convertedAmount;
-
-  const handleFromChange = (nextId: string) => {
-    setFromId(nextId);
-    const nextAcc = accounts.find((a) => a.id === nextId);
-    if (nextAcc?.currency) setFromCurrency(nextAcc.currency);
-    if (toId === nextId) setToId("");
-  };
-
-  const handleToChange = (nextId: string) => {
-    setToId(nextId);
-    const nextAcc = accounts.find((a) => a.id === nextId);
-    if (nextAcc?.currency) setToCurrency(nextAcc.currency);
-  };
 
   const handleFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -218,52 +244,94 @@ export default function TreasuryTransferView({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setSavedContra(null);
 
-    if (!fromId) {
-      setError(isAr ? "يرجى اختيار خزينة المصدر" : "Please select a source treasury.");
+    if (!fromAccount) {
+      setError(
+        isAr ? "يرجى اختيار حساب المصدر" : "Please select a source account."
+      );
       return;
     }
-    if (!toId) {
-      setError(isAr ? "يرجى اختيار خزينة الوجهة" : "Please choose a destination treasury.");
+    if (!toAccount) {
+      setError(
+        isAr ? "يرجى اختيار حساب الوجهة" : "Please select a destination account."
+      );
       return;
     }
-    if (fromId === toId) {
+    if (fromAccount.id === toAccount.id) {
       setError(
         isAr
-          ? "يجب أن تكون خزينة المصدر والوجهة مختلفتين"
-          : "Source and destination treasuries must be different."
+          ? "يجب أن يكون حساب المصدر والوجهة مختلفين"
+          : "From and To accounts must be different."
       );
       return;
     }
     if (parsedAmount <= 0) {
       setError(
-        isAr ? "يجب أن يكون مبلغ التحويل أكبر من 0" : "Transfer amount must be greater than 0."
+        isAr
+          ? "يجب أن يكون المبلغ أكبر من 0"
+          : "Transfer amount must be greater than 0."
       );
       return;
     }
 
     setSubmitting(true);
     try {
-      const res = await fetch(`/api/finance/accounts/${fromId}/transfer`, {
+      const fromLabel = `${fromAccount.code} ${fromAccount.name}`;
+      const toLabel = `${toAccount.code} ${toAccount.name}`;
+      const attachmentNames =
+        attachments.length > 0
+          ? ` | Attachments: ${attachments.map((a) => a.name).join(", ")}`
+          : "";
+      const desc = notes.trim()
+        ? `Contra: ${fromLabel} → ${toLabel} — ${notes.trim()}`
+        : `Contra Transfer: ${fromLabel} → ${toLabel}`;
+
+      const res = await fetch("/api/accounting/journal-entries", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          toAccountId: toId,
-          amount: parsedAmount,
-          fromCurrency,
-          toCurrency,
-          date: transferDate,
-          notes,
-          attachments,
+          entryDate: transferDate ? transferDate.slice(0, 10) : undefined,
+          currency: companyCurrency,
+          sourceType: "TREASURY_TRANSFER",
+          description: desc,
+          status: "POSTED",
+          notes: `${notes.trim()}${attachmentNames}`.trim() || null,
+          lines: [
+            {
+              accountId: toAccount.id,
+              description: `Contra In from ${fromLabel}`,
+              debit: parsedAmount,
+              credit: 0,
+            },
+            {
+              accountId: fromAccount.id,
+              description: `Contra Out to ${toLabel}`,
+              debit: 0,
+              credit: parsedAmount,
+            },
+          ],
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || (isAr ? "فشل التحويل" : "Transfer failed."));
+        setError(data.error || (isAr ? "فشل التحويل" : "Contra transfer failed."));
         return;
       }
-      router.push(backHref);
-      router.refresh();
+
+      setSavedContra({
+        id: data.entry.id,
+        entryNumber: data.entry.entryNumber,
+        fromAccountId: fromAccount.id,
+        toAccountId: toAccount.id,
+        fromLabel,
+        toLabel,
+        amount: parsedAmount,
+        currency: companyCurrency,
+      });
+      setAmount("");
+      setNotes("");
+      setAttachments([]);
     } catch {
       setError(isAr ? "حدث خطأ غير متوقع" : "Unexpected network error.");
     } finally {
@@ -284,6 +352,19 @@ export default function TreasuryTransferView({
       onSubmit={handleSubmit}
       className="mx-auto max-w-[1180px] space-y-4 px-2 py-2"
     >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900">
+            {isAr ? "سند قيد مقابل / تحويل (Contra)" : "Contra Voucher"}
+          </h1>
+          <p className="text-xs text-slate-500">
+            {isAr
+              ? "تحويل بين حسابات النقدية والبنوك من دليل الحسابات."
+              : "Transfer between Cash and Bank accounts from Chart of Accounts."}
+          </p>
+        </div>
+      </div>
+
       {error && (
         <div className="flex items-center justify-between rounded-xs border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">
           <span>{error}</span>
@@ -294,6 +375,59 @@ export default function TreasuryTransferView({
           >
             <X className="h-4 w-4" />
           </button>
+        </div>
+      )}
+
+      {savedContra && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-950">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+              <div className="space-y-1 text-sm">
+                <p className="font-bold">
+                  {isAr
+                    ? `تم تسجيل سند التحويل ${savedContra.entryNumber} بنجاح`
+                    : `Contra Voucher ${savedContra.entryNumber} recorded`}
+                </p>
+                <p className="text-xs text-emerald-900">
+                  <span className="font-mono font-semibold">
+                    {savedContra.currency} {savedContra.amount.toFixed(2)}
+                  </span>{" "}
+                  · Dr{" "}
+                  <span className="font-medium">{savedContra.toLabel}</span> →
+                  Cr{" "}
+                  <span className="font-medium">{savedContra.fromLabel}</span>
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href={`/accounting/ledger?accountId=${savedContra.fromAccountId}`}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+              >
+                <BookOpen className="h-3.5 w-3.5" />
+                <span>{isAr ? "كشف الحساب (من)" : "Statement (From)"}</span>
+              </Link>
+              <Link
+                href={`/accounting/journal-entries/${savedContra.id}/edit`}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <FileText className="h-3.5 w-3.5" />
+                <span>{isAr ? "عرض القيد" : "View Voucher"}</span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  setSavedContra(null);
+                  setToId("");
+                }}
+                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>{isAr ? "تحويل جديد" : "New Contra"}</span>
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -308,16 +442,19 @@ export default function TreasuryTransferView({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-xs font-medium text-slate-600">
-                {isAr ? "الخزينة" : "Treasury"}
+                {isAr ? "الحساب (نقدية / بنك)" : "Cash / Bank Account"}{" "}
+                <span className="text-rose-500">*</span>
               </label>
               <SearchableSelect
                 value={fromId}
-                onChange={(val) => handleFromChange(val)}
-                placeholder={isAr ? "اختر الخزينة" : "Choose Treasury"}
-                options={accounts.map((acc) => ({
+                onChange={(val) => setFromId(val)}
+                placeholder={
+                  isAr ? "اختر حساب النقدية أو البنك" : "Choose Cash or Bank Account"
+                }
+                options={contraAccounts.map((acc) => ({
                   value: acc.id,
-                  label: acc.name,
-                  keywords: acc.name,
+                  label: formatAccountOption(acc),
+                  keywords: `${acc.code} ${acc.name} ${acc.nameAr ?? ""} ${acc.kind}`,
                 }))}
                 className="rounded-xs py-2 text-sm"
               />
@@ -325,60 +462,18 @@ export default function TreasuryTransferView({
 
             <div>
               <label className="mb-1.5 block text-xs font-medium text-slate-600">
-                {isAr ? "العملة" : "Currency"}
-              </label>
-              <select
-                value={fromCurrency}
-                onChange={(e) => setFromCurrency(e.target.value)}
-                className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-[#2b58c8]"
-              >
-                {currencyOptions.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.code}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-600">
-                {isAr ? "المبلغ" : "Amount"}
+                {isAr ? "المبلغ" : "Amount"}{" "}
+                <span className="text-rose-500">*</span>
+                <span className="ms-2 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-600">
+                  {companyCurrency}
+                </span>
               </label>
               <AmountInput
+                required
                 placeholder="0.00"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-end text-sm text-slate-800 outline-none focus:border-[#2b58c8]"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-600">
-                {isAr ? "المتاح قبل" : "Available before"}
-              </label>
-              <input
-                type="text"
-                readOnly
-                value={fromBefore.toFixed(2)}
-                className="w-full rounded-xs border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-800 outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-600">
-                {isAr ? "المتاح بعد" : "Available after"}
-              </label>
-              <input
-                type="text"
-                readOnly
-                value={fromAfter.toFixed(2)}
-                className={`w-full rounded-xs border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium outline-none ${
-                  fromAfter < 0 && fromAccount && !fromAccount.allowOverdraft
-                    ? "text-red-600"
-                    : "text-slate-800"
-                }`}
               />
             </div>
           </div>
@@ -390,66 +485,44 @@ export default function TreasuryTransferView({
             {isAr ? "إلى:" : "To:"}
           </h2>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-600">
-                {isAr ? "الخزينة" : "Treasury"}
-              </label>
-              <SearchableSelect
-                value={toId}
-                onChange={(val) => handleToChange(val)}
-                placeholder={isAr ? "اختر الخزينة" : "Choose Treasury"}
-                options={availableToAccounts.map((acc) => ({
-                  value: acc.id,
-                  label: acc.name,
-                  keywords: acc.name,
-                }))}
-                className="rounded-xs py-2 text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-600">
-                {isAr ? "عملة التحويل" : "Exchange Currency"}
-              </label>
-              <select
-                value={toCurrency}
-                onChange={(e) => setToCurrency(e.target.value)}
-                className="w-full rounded-xs border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-[#2b58c8]"
-              >
-                {currencyOptions.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.code} {isAr ? c.nameAr || c.name : c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-600">
-                {isAr ? "المتاح قبل" : "Available before"}
-              </label>
-              <input
-                type="text"
-                readOnly
-                value={toBefore.toFixed(2)}
-                className="w-full rounded-xs border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-800 outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-600">
-                {isAr ? "المتاح بعد" : "Available after"}
-              </label>
-              <input
-                type="text"
-                readOnly
-                value={toAfter.toFixed(2)}
-                className="w-full rounded-xs border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-800 outline-none"
-              />
-            </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-slate-600">
+              {fromAccount?.kind === "BANK"
+                ? isAr
+                  ? "حساب النقدية"
+                  : "Cash Account"
+                : fromAccount?.kind === "CASH"
+                  ? isAr
+                    ? "حساب البنك"
+                    : "Bank Account"
+                  : isAr
+                    ? "الحساب (نقدية / بنك)"
+                    : "Cash / Bank Account"}{" "}
+              <span className="text-rose-500">*</span>
+            </label>
+            <SearchableSelect
+              value={toId}
+              onChange={(val) => setToId(val)}
+              placeholder={
+                fromAccount?.kind === "BANK"
+                  ? isAr
+                    ? "اختر حساب النقدية"
+                    : "Choose Cash Account"
+                  : fromAccount?.kind === "CASH"
+                    ? isAr
+                      ? "اختر حساب البنك"
+                      : "Choose Bank Account"
+                    : isAr
+                      ? "اختر الحساب"
+                      : "Choose Account"
+              }
+              options={availableToAccounts.map((acc) => ({
+                value: acc.id,
+                label: formatAccountOption(acc),
+                keywords: `${acc.code} ${acc.name} ${acc.nameAr ?? ""} ${acc.kind}`,
+              }))}
+              className="rounded-xs py-2 text-sm"
+            />
           </div>
         </div>
       </div>
@@ -555,27 +628,39 @@ export default function TreasuryTransferView({
       </div>
 
       {/* Bottom Action Bar */}
-      <div className="flex items-center gap-4 rounded-xs border border-slate-200 bg-white px-4 py-3 shadow-2xs">
-        <button
-          type="submit"
-          disabled={submitting}
-          className="inline-flex items-center gap-1.5 rounded-xs bg-[#5cb071] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4ea062] disabled:opacity-60"
-        >
-          {submitting ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Check className="h-3.5 w-3.5" />
-          )}
-          <span>{isAr ? "تحويل" : "Transfer"}</span>
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xs border border-slate-200 bg-white px-4 py-3 shadow-2xs">
+        <div className="flex items-center gap-4">
+          <button
+            type="submit"
+            disabled={submitting}
+            className="inline-flex items-center gap-1.5 rounded-xs bg-[#5cb071] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4ea062] disabled:opacity-60 cursor-pointer"
+          >
+            {submitting ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Check className="h-3.5 w-3.5" />
+            )}
+            <span>{isAr ? "تحويل" : "Transfer"}</span>
+          </button>
 
-        <Link
-          href={backHref}
-          className="inline-flex items-center gap-1.5 border-b border-red-400 pb-0.5 text-xs font-medium text-red-500 hover:text-red-600"
-        >
-          <Undo2 className="h-3.5 w-3.5" />
-          <span>{isAr ? "إلغاء" : "Cancel"}</span>
-        </Link>
+          <Link
+            href={backHref}
+            className="inline-flex items-center gap-1.5 border-b border-red-400 pb-0.5 text-xs font-medium text-red-500 hover:text-red-600"
+          >
+            <Undo2 className="h-3.5 w-3.5" />
+            <span>{isAr ? "إلغاء" : "Cancel"}</span>
+          </Link>
+        </div>
+
+        {fromAccount && toAccount && (
+          <div className="text-xs text-slate-500">
+            <span className="font-semibold text-slate-700">
+              {isAr ? "القيد:" : "Posting:"}
+            </span>{" "}
+            Dr {toAccount.code} {toAccount.name} → Cr {fromAccount.code}{" "}
+            {fromAccount.name}
+          </div>
+        )}
       </div>
     </form>
   );

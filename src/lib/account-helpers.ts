@@ -23,6 +23,30 @@ export interface DepositAccountChoice {
 }
 
 /**
+ * Classifies an active posting ChartAccount as "CASH", "BANK", or null.
+ */
+export function classifyCashOrBank(
+  acc: Pick<ChartAccountRecord, "code" | "name" | "accountType" | "parentCode">,
+  accountByCode: Map<string, Pick<ChartAccountRecord, "parentCode">>
+): "CASH" | "BANK" | null {
+  if (acc.code.startsWith("1101")) return "CASH";
+  if (acc.code.startsWith("1102")) return "BANK";
+  let cursor: string | null | undefined = acc.parentCode;
+  const visited = new Set<string>();
+  while (cursor && !visited.has(cursor)) {
+    visited.add(cursor);
+    if (cursor === "1101") return "CASH";
+    if (cursor === "1102") return "BANK";
+    cursor = accountByCode.get(cursor)?.parentCode;
+  }
+  if (acc.accountType === "ASSET") {
+    if (/\bbank\b/i.test(acc.name)) return "BANK";
+    if (/\b(cash|petty cash|safe|treasury)\b/i.test(acc.name)) return "CASH";
+  }
+  return null;
+}
+
+/**
  * Identifies company Cash & Bank accounts (used for Bank/Cash payment side & Contra),
  * so they are excluded from the Receipt / Payment counterparty Account dropdown.
  */
