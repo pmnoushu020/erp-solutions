@@ -10,6 +10,7 @@ import { SupplierFormModal } from "@/components/purchases/SupplierFormModal";
 import { ProductFormModal } from "@/components/inventory/ProductFormModal";
 import { AmountInput } from "@/components/AmountInput";
 import { SearchableSelect } from "@/components/SearchableSelect";
+import { useQuickNewVoucher } from "@/hooks/useQuickNewVoucher";
 import {
   PurchaseInvoiceVoucherModal,
   type VoucherInvoiceData,
@@ -258,6 +259,8 @@ export default function PurchaseInvoicesPage() {
     setError(null);
     setShowModal(true);
   };
+
+  useQuickNewVoucher(!loading, "/purchases/invoices", openAdd);
 
   const openEdit = (inv: PurchaseInvoiceRecord) => {
     setEditingId(inv.id);

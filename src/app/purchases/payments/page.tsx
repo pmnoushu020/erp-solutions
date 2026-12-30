@@ -20,6 +20,7 @@ import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
 import { AmountInput } from "@/components/AmountInput";
 import { SearchableSelect } from "@/components/SearchableSelect";
+import { useQuickNewVoucher } from "@/hooks/useQuickNewVoucher";
 import {
   SupplierPaymentReceiptModal,
   type ReceiptPaymentData,
@@ -174,6 +175,8 @@ export default function SuppliersPaymentsPage() {
     setError(null);
     setShowModal(true);
   };
+
+  useQuickNewVoucher(!loading, "/purchases/payments", openAdd);
 
   const openEdit = (p: PaymentRecord) => {
     setEditingId(p.id);

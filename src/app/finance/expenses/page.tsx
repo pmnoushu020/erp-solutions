@@ -19,6 +19,7 @@ import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
 import { AmountInput } from "@/components/AmountInput";
 import { SearchableSelect } from "@/components/SearchableSelect";
+import { useQuickNewVoucher } from "@/hooks/useQuickNewVoucher";
 
 interface AccountOption {
   id: string;
@@ -240,6 +241,8 @@ export default function ExpensesPage() {
     setError(null);
     setShowModal(true);
   };
+
+  useQuickNewVoucher(!loading, "/finance/expenses", openAdd);
 
   const openEdit = (e: ExpenseRecord) => {
     setEditingId(e.id);

@@ -111,6 +111,213 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [aiOpen, setAiOpen] = useState(false);
   const [clickedTab, setClickedTab] = useState<string | null>(null);
   const [clickedSubHref, setClickedSubHref] = useState<string | null>(null);
+  const [voucherDropdown, setVoucherDropdown] = useState<{
+    key: "receipts" | "payments";
+    top: number;
+    left: number;
+  } | null>(null);
+
+  const openQuickVoucher = (href: string, modalTarget?: string) => {
+    setVoucherDropdown(null);
+    setSyncPopoverOpen(false);
+    setUserMenuOpen(false);
+    setMobileOpen(false);
+    if (modalTarget && pathname === modalTarget && typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("erp:new-voucher", { detail: { target: modalTarget } })
+      );
+      return;
+    }
+    router.push(href);
+  };
+
+  type QuickVoucherItem = {
+    key: string;
+    shortcut: string;
+    labelEn: string;
+    labelAr: string;
+    href: string;
+    modalTarget?: string;
+    activeMatch: (path: string) => boolean;
+    allowed: boolean;
+    colorCls: string;
+    subOptions?: Array<{
+      labelEn: string;
+      labelAr: string;
+      href: string;
+      modalTarget?: string;
+      allowed: boolean;
+    }>;
+  };
+
+  const quickVouchers: QuickVoucherItem[] = [
+    {
+      key: "sales",
+      shortcut: "F8",
+      labelEn: "Sales",
+      labelAr: "مبيعات",
+      href: "/sales/invoicing/invoices/new",
+      activeMatch: (p) => p === "/sales/invoicing/invoices/new",
+      allowed: can("sales", "create"),
+      colorCls: "hover:border-emerald-300 hover:bg-emerald-50/70",
+    },
+    {
+      key: "credit-note",
+      shortcut: "Alt+F6",
+      labelEn: "Credit Note",
+      labelAr: "إشعار دائن",
+      href: "/sales/credit-notes/new",
+      activeMatch: (p) => p.startsWith("/sales/credit-notes"),
+      allowed: can("sales", "create"),
+      colorCls: "hover:border-sky-300 hover:bg-sky-50/70",
+    },
+    {
+      key: "purchase",
+      shortcut: "F9",
+      labelEn: "Purchase",
+      labelAr: "مشتريات",
+      href: "/purchases/invoices?new=1",
+      modalTarget: "/purchases/invoices",
+      activeMatch: (p) => p.startsWith("/purchases/invoices"),
+      allowed: can("purchases", "create"),
+      colorCls: "hover:border-indigo-300 hover:bg-indigo-50/70",
+    },
+    {
+      key: "debit-note",
+      shortcut: "Alt+F5",
+      labelEn: "Debit Note",
+      labelAr: "إشعار مدين",
+      href: "/purchases/debit-notes/new",
+      activeMatch: (p) => p.startsWith("/purchases/debit-notes"),
+      allowed: can("purchases", "create"),
+      colorCls: "hover:border-violet-300 hover:bg-violet-50/70",
+    },
+    {
+      key: "receipts",
+      shortcut: "F6",
+      labelEn: "Receipts",
+      labelAr: "مقبوضات",
+      href: "/sales/client-payments/new",
+      activeMatch: (p) =>
+        p.startsWith("/sales/client-payments") || p.startsWith("/finance/incomes"),
+      allowed: can("sales", "create") || can("finance", "create"),
+      colorCls: "hover:border-teal-300 hover:bg-teal-50/70",
+      subOptions: [
+        {
+          labelEn: "Client Receipt Voucher",
+          labelAr: "سند قبض عميل",
+          href: "/sales/client-payments/new",
+          allowed: can("sales", "create"),
+        },
+        {
+          labelEn: "Other Income Receipt",
+          labelAr: "سند قبض إيراد آخر",
+          href: "/finance/incomes?new=1",
+          modalTarget: "/finance/incomes",
+          allowed: can("finance", "create"),
+        },
+      ],
+    },
+    {
+      key: "payments",
+      shortcut: "F5",
+      labelEn: "Payments",
+      labelAr: "مدفوعات",
+      href: "/purchases/payments?new=1",
+      modalTarget: "/purchases/payments",
+      activeMatch: (p) =>
+        p.startsWith("/purchases/payments") || p.startsWith("/finance/expenses"),
+      allowed: can("purchases", "create") || can("finance", "create"),
+      colorCls: "hover:border-amber-300 hover:bg-amber-50/70",
+      subOptions: [
+        {
+          labelEn: "Supplier Payment Voucher",
+          labelAr: "سند صرف مورد",
+          href: "/purchases/payments?new=1",
+          modalTarget: "/purchases/payments",
+          allowed: can("purchases", "create"),
+        },
+        {
+          labelEn: "Direct Expense Payment",
+          labelAr: "سند صرف مصروف مباشر",
+          href: "/finance/expenses?new=1",
+          modalTarget: "/finance/expenses",
+          allowed: can("finance", "create"),
+        },
+      ],
+    },
+    {
+      key: "contra",
+      shortcut: "F4",
+      labelEn: "Contra",
+      labelAr: "تحويل / قيد مقابل",
+      href: "/finance/accounts/transfer",
+      activeMatch: (p) => p.startsWith("/finance/accounts/transfer"),
+      allowed: can("finance", "create") || can("finance", "edit"),
+      colorCls: "hover:border-cyan-300 hover:bg-cyan-50/70",
+    },
+    {
+      key: "journals",
+      shortcut: "F7",
+      labelEn: "Journals",
+      labelAr: "قيود اليومية",
+      href: "/accounting/journal-entries/new",
+      activeMatch: (p) => p === "/accounting/journal-entries/new",
+      allowed: can("accounting", "create"),
+      colorCls: "hover:border-blue-300 hover:bg-blue-50/70",
+    },
+  ];
+
+  useEffect(() => {
+    setVoucherDropdown(null);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!voucherDropdown) return;
+    const close = () => setVoucherDropdown(null);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [voucherDropdown]);
+
+  useEffect(() => {
+    if (isCloudAdminOnly || !authUser || pathname.startsWith("/login")) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+      let targetKey: string | null = null;
+      if (!e.altKey) {
+        if (e.key === "F4") targetKey = "contra";
+        else if (e.key === "F5") targetKey = "payments";
+        else if (e.key === "F6") targetKey = "receipts";
+        else if (e.key === "F7") targetKey = "journals";
+        else if (e.key === "F8") targetKey = "sales";
+        else if (e.key === "F9") targetKey = "purchase";
+      } else {
+        if (e.key === "F5") targetKey = "debit-note";
+        else if (e.key === "F6") targetKey = "credit-note";
+      }
+      if (!targetKey) return;
+      const match = quickVouchers.find((v) => v.key === targetKey && v.allowed);
+      if (!match) return;
+      e.preventDefault();
+      openQuickVoucher(match.href, match.modalTarget);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
 
   useEffect(() => {
     setClickedTab(null);
@@ -1728,7 +1935,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="no-print sticky top-0 z-30 flex h-12 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-5">
+        <div className="no-print sticky top-0 z-30 bg-white">
+        <header className="flex h-12 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-5">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -2292,6 +2500,129 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             )}
           </div>
         </header>
+
+        {/* Tally-Style Top Quick Vouchers Bar */}
+        {!isCloudAdminOnly &&
+          authUser &&
+          !routeDenied &&
+          quickVouchers.some((v) => v.allowed) && (
+            <nav
+              aria-label={locale === "ar" ? "السندات السريعة" : "Quick Vouchers"}
+              className="relative flex items-center gap-2 border-b border-slate-200 bg-slate-50/95 px-4 py-1.5 sm:px-5"
+            >
+              <span className="hidden shrink-0 items-center gap-1 rounded bg-slate-200/80 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-700 md:inline-flex">
+                <ReceiptText className="h-3 w-3 text-[#2b58c8]" />
+                <span>{locale === "ar" ? "السندات" : "Vouchers"}</span>
+              </span>
+              <div className="flex flex-1 items-center gap-1.5 overflow-x-auto py-0.5">
+                {quickVouchers
+                  .filter((v) => v.allowed)
+                  .map((v) => {
+                    const isActive = v.activeMatch(pathname);
+                    const label = locale === "ar" ? v.labelAr : v.labelEn;
+                    const primaryOption =
+                      v.subOptions?.find((s) => s.allowed) ?? null;
+                    const primaryHref = primaryOption?.href ?? v.href;
+                    const primaryTarget =
+                      primaryOption?.modalTarget ?? v.modalTarget;
+                    const visibleSubs =
+                      v.subOptions?.filter((s) => s.allowed) ?? [];
+                    const hasDropdown = visibleSubs.length > 1;
+                    const isDropdownOpen = voucherDropdown?.key === v.key;
+
+                    return (
+                      <div
+                        key={v.key}
+                        className={`inline-flex shrink-0 items-center rounded-md border text-xs transition ${
+                          isActive
+                            ? "border-[#2b58c8] bg-[#eff6ff] text-slate-900 shadow-2xs"
+                            : `border-slate-200 bg-white text-slate-700 ${v.colorCls}`
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openQuickVoucher(primaryHref, primaryTarget)
+                          }
+                          title={`${v.shortcut}: ${label}`}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 font-medium whitespace-nowrap cursor-pointer"
+                        >
+                          <span className="rounded bg-[#e8f0fe] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#2b58c8]">
+                            {v.shortcut}
+                          </span>
+                          <span>{label}</span>
+                        </button>
+                        {hasDropdown && (
+                          <button
+                            type="button"
+                            onClick={(ev) => {
+                              ev.stopPropagation();
+                              if (isDropdownOpen) {
+                                setVoucherDropdown(null);
+                                return;
+                              }
+                              const rect =
+                                ev.currentTarget.getBoundingClientRect();
+                              setVoucherDropdown({
+                                key: v.key as "receipts" | "payments",
+                                top: rect.bottom + 4,
+                                left: Math.max(
+                                  8,
+                                  Math.min(
+                                    rect.right - 210,
+                                    window.innerWidth - 220
+                                  )
+                                ),
+                              });
+                            }}
+                            aria-label={`${label} options`}
+                            className="border-s border-slate-200 px-1.5 py-1 text-slate-500 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+                          >
+                            <ChevronDown className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+              </div>
+
+              {voucherDropdown && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setVoucherDropdown(null)}
+                  />
+                  <div
+                    style={{
+                      top: voucherDropdown.top,
+                      left: voucherDropdown.left,
+                    }}
+                    className="fixed z-50 w-52 rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg"
+                  >
+                    {quickVouchers
+                      .find((v) => v.key === voucherDropdown.key)
+                      ?.subOptions?.filter((s) => s.allowed)
+                      .map((sub) => (
+                        <button
+                          key={sub.href}
+                          type="button"
+                          onClick={() =>
+                            openQuickVoucher(sub.href, sub.modalTarget)
+                          }
+                          className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-start text-xs font-medium text-slate-700 hover:bg-[#eff6ff] hover:text-[#2b58c8] cursor-pointer"
+                        >
+                          <span>
+                            {locale === "ar" ? sub.labelAr : sub.labelEn}
+                          </span>
+                          <ChevronRight className="h-3.5 w-3.5 opacity-60 rtl:rotate-180" />
+                        </button>
+                      ))}
+                  </div>
+                </>
+              )}
+            </nav>
+          )}
+        </div>
 
         {authUser?.isPlatformOwner && isSupportMode && (
           <div className="no-print flex flex-wrap items-center justify-between gap-2 border-b border-indigo-200 bg-indigo-50 px-4 py-2 text-xs text-indigo-900">

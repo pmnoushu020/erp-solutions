@@ -7,6 +7,7 @@ import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatCurrency } from "@/lib/format";
 import { AmountInput } from "@/components/AmountInput";
 import { SearchableSelect } from "@/components/SearchableSelect";
+import { useQuickNewVoucher } from "@/hooks/useQuickNewVoucher";
 
 interface AccountOption { id: string; name: string; nameAr: string | null; type: string; }
 interface IncomeRecord {
@@ -111,6 +112,8 @@ export default function IncomesPage() {
     setError(null);
     setShowModal(true);
   };
+
+  useQuickNewVoucher(!loading, "/finance/incomes", openAdd);
 
   const openEdit = (i: IncomeRecord) => {
     setEditingId(i.id);
